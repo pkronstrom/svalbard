@@ -5,7 +5,7 @@ import { el, gb } from "/app.js";
 
 // Summits of art/editions-range.webp, left to right, as fractions of the
 // image's width and height.
-const SUMMITS = [[.074, .713], [.197, .638], [.317, .555], [.437, .467], [.558, .367], [.680, .272], [.806, .159], [.923, .030]];
+const SUMMITS = [[.064, .749], [.156, .688], [.242, .628], [.329, .568], [.415, .511], [.500, .448], [.587, .376], [.678, .290], [.767, .214], [.856, .130], [.945, .035]];
 // Room above the image for the tallest summit's label, as a fraction of
 // the image's height.
 const HEADROOM = .26;
@@ -13,7 +13,7 @@ const HEADROOM = .26;
 function summit(i, n) {
   if (n === SUMMITS.length) return SUMMITS[i];
   const t = n > 1 ? i / (n - 1) : 1; // another count of editions: along the range's slope
-  return [.074 + t * (.923 - .074), .713 - t * (.713 - .030)];
+  return [.064 + t * (.945 - .064), .749 - t * (.749 - .035)];
 }
 
 // editionsPlate pins presets to the summits, each label linking through
