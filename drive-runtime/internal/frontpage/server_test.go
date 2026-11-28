@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/pkronstrom/svalbard/drive-runtime/internal/apps"
 	"github.com/pkronstrom/svalbard/drive-runtime/internal/config"
 )
 
@@ -77,6 +78,45 @@ func TestDashboardServesInstalledAppsAndReapsThem(t *testing.T) {
 	stop()
 	requireClosed(t, client, workspace)
 	requireClosed(t, client, origin)
+}
+
+// Opening two datasets in one app starts one app server: both open actions
+// start the same job, and each dataset's address is that server's link
+// with the dataset's launch path, which is LaunchURL on the server's origin.
+func TestDatasetsOpenInOneAppServer(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, root, "manifest.yaml", "realized:\n  - id: fimea\n    relative_path: data/fimea.sqlite\n  - id: other\n    relative_path: data/other.sqlite\n")
+	writeFile(t, root, ".svalbard/recipes.json", `{"fimea": {"id": "fimea", "type": "sqlite"}, "other": {"id": "other", "type": "sqlite"}}`)
+	writeFile(t, root, "data/fimea.sqlite", "fimea rows")
+	writeFile(t, root, "data/other.sqlite", "other rows")
+	writeFile(t, root, "apps/sqliteviz/index.html", "<h1>SQLiteViz</h1>")
+	client, origin, stop := startDashboard(t, root, twoDatasetsMenu())
+	defer stop()
+	var inv inventory
+	readResponse(t, requestBody(t, client, origin+"/api/inventory", http.StatusOK), &inv)
+	fimea := findEntry(t, inv, "data/fimea.sqlite").Actions[0]
+	other := findEntry(t, inv, "data/other.sqlite").Actions[0]
+	if fimea.Service != other.Service {
+		t.Fatalf("the datasets open in different services: %s and %s", fimea.Service, other.Service)
+	}
+
+	postToDashboard(t, client, origin, "/api/services/"+fimea.Service, origin, "{}", http.StatusOK)
+	app := waitForState(t, client, origin, fimea.Service, "running").Links[0].URL
+	var again state
+	readResponse(t, postToDashboard(t, client, origin, "/api/services/"+other.Service, origin, "{}", http.StatusOK), &again)
+	if len(again.Links) != 1 || again.Links[0].URL != app {
+		t.Fatalf("opening the second dataset = %+v; want the running app at %s", again, app)
+	}
+	appOrigin := strings.TrimSuffix(app, "/apps/sqliteviz/")
+	for name, open := range map[string]entryAction{"fimea": fimea, "other": other} {
+		want, err := apps.LaunchURL(appOrigin, "sqliteviz", open.LaunchPath)
+		if err != nil || app+open.LaunchPath != want {
+			t.Errorf("%s address = %q; want %q (%v)", name, app+open.LaunchPath, want, err)
+		}
+		if body := requestBody(t, client, appOrigin+"/data/"+name+".sqlite", http.StatusOK); body != name+" rows" {
+			t.Errorf("%s data = %q", name, body)
+		}
+	}
 }
 
 func TestSearchOpensDocumentAtMatchingPage(t *testing.T) {

@@ -35,6 +35,9 @@ const activeRequests = new Set();
 let inventory;
 let selection;
 let model = "";
+// A dataset opened in an app, such as SQLiteViz, opens the app's one server
+// at the dataset's launch path.
+let launchPath = "";
 let route = "";
 let polling = false;
 let pollTimer;
@@ -486,7 +489,8 @@ async function act(item, stop = false) {
 // for a model or SQLiteViz for a database, and starts it there.
 let pendingOpen;
 function openWith(action) {
-  const owner = [...entries.values()].find(entry => entry.service === action.service && actionOf(entry, "serve"));
+  const owners = [...entries.values()].filter(entry => entry.service === action.service && actionOf(entry, "serve"));
+  const owner = owners.find(entry => !entry.launchPath) || owners[0];
   if (!owner) return;
   pendingOpen = action;
   location.hash = "#" + owner.route;
@@ -668,7 +672,7 @@ function renderItem() {
         controls.append(node("code", "", link.url));
         continue;
       }
-      const address = item.savedPath ? savedAddress(item, link.url) : link.url;
+      const address = item.savedPath ? savedAddress(item, link.url) : link.url + (launchPath || item.launchPath || "");
       if (!reading && item.view === "reader") reading = showReader(item.label, address, item.icon);
       const label = reading ? "New tab" : link.label;
       controls.append(externalLink(label, address));
@@ -772,6 +776,7 @@ function renderRoute() {
   const opening = pendingOpen && pendingOpen.service === selection?.service ? pendingOpen : undefined;
   pendingOpen = undefined;
   model = opening?.model || "";
+  launchPath = opening?.launchPath || "";
   if (queuedLaunch !== selection) queuedLaunch = undefined;
   closeReader();
   const details = byId("details");

@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/pkronstrom/svalbard/drive-runtime/internal/apps"
 	"github.com/pkronstrom/svalbard/drive-runtime/internal/config"
 	"github.com/pkronstrom/svalbard/drive-runtime/internal/inspect"
 	"github.com/pkronstrom/svalbard/drive-runtime/internal/llamaserve"
@@ -56,6 +57,9 @@ type entry struct {
 	Image        *previewImage `json:"image,omitempty"`
 	Actions      []entryAction `json:"actions,omitempty"`
 	View         string        `json:"view,omitempty"`
+	// LaunchPath opens an app's service at a path inside the app, such as
+	// a dataset loaded in SQLiteViz. The page joins it to the service's link.
+	LaunchPath string `json:"launchPath,omitempty"`
 }
 
 type model struct {
@@ -66,7 +70,6 @@ type model struct {
 type serviceSpec struct {
 	name   string
 	target string
-	path   string // an app's launch path, such as "index.html#/load?..."
 }
 
 type savedPage struct {
@@ -147,6 +150,14 @@ func buildInventory(root string, cfg config.RuntimeConfig) (inventory, map[strin
 				view.Kind = "launch"
 				spec := specFor(action)
 				view.Service = keyFor(spec)
+				// An app's launch path rides on the entry, not the service, so
+				// every dataset opened in one app shares its server and origin.
+				// A path that could leave the app is dropped.
+				if launch := action.Args["path"]; spec.name == "apps" && launch != "" {
+					if _, err := apps.LaunchURL("", spec.target, launch); err == nil {
+						view.LaunchPath = launch
+					}
+				}
 				dir := map[string]string{"browse": "zim", "documents": "books"}[spec.name]
 				if dir != "" && spec.target != "" && filepath.IsLocal(spec.target) {
 					view.Source = spec.target
@@ -192,7 +203,7 @@ func buildInventory(root string, cfg config.RuntimeConfig) (inventory, map[strin
 	}
 	inv.Groups = append(inv.Groups, sourceGroups(root)...)
 	if datasets := datasetGroup(root, metadata); len(datasets.Items) > 0 {
-		mergeDatasetEntries(&inv, services, datasets.Items)
+		mergeDatasetEntries(&inv, datasets.Items)
 		inv.Groups = append(inv.Groups, datasets)
 	}
 	addRecipeSizes(root, inv.Groups)
@@ -202,7 +213,7 @@ func buildInventory(root string, cfg config.RuntimeConfig) (inventory, map[strin
 // mergeDatasetEntries folds a menu entry that opens a dataset's recipe, such as
 // a registry opened in SQLiteViz, into the dataset, so the catalogue lists the
 // data once: under the menu entry's name, with its app as an action.
-func mergeDatasetEntries(inv *inventory, services map[string]serviceSpec, datasets []entry) {
+func mergeDatasetEntries(inv *inventory, datasets []entry) {
 	for i := range datasets {
 		d := &datasets[i]
 		for g := range inv.Groups {
@@ -214,7 +225,7 @@ func mergeDatasetEntries(inv *inventory, services map[string]serviceSpec, datase
 			menu := items[at]
 			d.Label, d.Subheader = menu.Label, cmp.Or(menu.Subheader, d.Subheader)
 			if menu.Service != "" {
-				d.Actions = append([]entryAction{{Kind: "open", Label: "Open in " + serviceOwner(inv, services, menu), Service: menu.Service}}, d.Actions...)
+				d.Actions = append([]entryAction{{Kind: "open", Label: "Open in " + serviceOwner(inv, menu), Service: menu.Service, LaunchPath: menu.LaunchPath}}, d.Actions...)
 			}
 			inv.Groups[g].Items = slices.Delete(items, at, at+1)
 			break
@@ -223,13 +234,13 @@ func mergeDatasetEntries(inv *inventory, services map[string]serviceSpec, datase
 }
 
 // serviceOwner names the entry that owns a menu entry's service, such as
-// SQLiteViz for a database opened in it. An app opened at a launch path runs
-// its own service, so its owner is the entry for the same app.
-func serviceOwner(inv *inventory, services map[string]serviceSpec, menu entry) string {
-	want := services[menu.Service]
+// SQLiteViz for a database opened in it. Other datasets opened in the same
+// app share its service, so only an entry without a launch path, the app
+// itself, names it.
+func serviceOwner(inv *inventory, menu entry) string {
 	for _, g := range inv.Groups {
 		for _, e := range g.Items {
-			if spec := services[e.Service]; e.Service != "" && e.ID != menu.ID && spec.name == want.name && spec.target == want.target {
+			if e.Service == menu.Service && e.ID != menu.ID && e.LaunchPath == "" {
 				return e.Label
 			}
 		}
@@ -265,7 +276,7 @@ func specFor(action config.BuiltinActionConfig) serviceSpec {
 	case "browse":
 		spec.target = action.Args["zim"]
 	case "apps":
-		spec.target, spec.path = action.Args["app"], action.Args["path"]
+		spec.target = action.Args["app"]
 	case "documents":
 		spec.target = action.Args["path"]
 	}
