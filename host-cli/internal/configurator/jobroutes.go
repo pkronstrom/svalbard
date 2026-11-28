@@ -76,12 +76,18 @@ func (s *Server) prepareJob(r *http.Request, root string, req jobRequest) (func(
 		s.mu.Lock()
 		d, ok := s.drafts[root]
 		var items []string
+		stale := false
 		if ok {
 			items = d.items()
+			stale = d.Rev != req.Rev
 		}
 		s.mu.Unlock()
 		if !ok {
 			return nil, errNoDraft
+		}
+		// The page reviewed a revision; changes since then were not reviewed.
+		if stale {
+			return nil, errStaleDraft
 		}
 		if req.Kind == "create" {
 			if !d.New {
@@ -216,6 +222,12 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 	flusher, _ := w.(http.Flusher)
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.WriteHeader(200)
+	// Open with the job's current state, so a tab that reconnects mid-job
+	// knows it is running before the job's own last event arrives.
+	if _, current, _ := s.jobs.Events(root, since); current != nil {
+		data, _ := json.Marshal(Event{Kind: "job", State: current.State, Error: current.Err})
+		fmt.Fprintf(w, "data: %s\n\n", data)
+	}
 	for {
 		events, job, changed := s.jobs.Events(root, since)
 		for _, ev := range events {

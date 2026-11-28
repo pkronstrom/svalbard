@@ -172,7 +172,8 @@ func TestApplyJobStreamsProgress(t *testing.T) {
 		json.Unmarshal([]byte(line), &ev)
 		kinds = append(kinds, ev.Kind+":"+ev.ID+ev.State)
 	}
-	if len(kinds) < 2 || kinds[0] != "progress:zim-wikem" || kinds[len(kinds)-1] != "job:done" {
+	// The stream opens with the job's state when it connected.
+	if len(kinds) < 3 || !strings.HasPrefix(kinds[0], "job:") || kinds[1] != "progress:zim-wikem" || kinds[len(kinds)-1] != "job:done" {
 		t.Fatalf("stream %v", kinds)
 	}
 }
@@ -224,5 +225,24 @@ func TestApplyOnAVaultLockedElsewhereIsRefusedAtOnce(t *testing.T) {
 	c.do("POST", "/api/vaults/open", `{"root":"/v"}`, &d)
 	if code := c.do("POST", "/api/jobs", `{"root":"/v","kind":"apply","rev":1}`, nil); code != 409 {
 		t.Fatalf("got %d, want 409", code)
+	}
+}
+
+func TestCreateFromAStaleReviewIsRefused(t *testing.T) {
+	vaults := vaultWith()
+	deps := testDeps(vaults)
+	deps.Lock = func(ctx context.Context, root string) (context.Context, func(), error) { return ctx, func() {}, nil }
+	deps.ApplyAndIndex = func(context.Context, string, apply.ProgressFunc, commands.IndexReport) error { return nil }
+	c := newTestServer(t, deps)
+	target := filepath.Join(t.TempDir(), "new")
+	var d DraftView
+	c.do("POST", "/api/vaults/new", `{"target":"`+target+`","items":["zim-wikem"]}`, &d)
+	// Another tab changes the draft after this one opened its review.
+	c.do("POST", "/api/draft", `{"root":"`+target+`","rev":1,"ids":["zim-nhs"],"on":true}`, &d)
+	if code := c.do("POST", "/api/jobs", `{"root":"`+target+`","kind":"create","rev":1}`, nil); code != 409 {
+		t.Fatalf("create from a stale review: got %d, want 409", code)
+	}
+	if vaults.inits != 0 {
+		t.Fatal("a stale create initialized the vault")
 	}
 }
