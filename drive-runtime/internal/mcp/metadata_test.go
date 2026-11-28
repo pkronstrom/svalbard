@@ -173,3 +173,41 @@ func TestLoadMetadataReadsHostGeneratedRecipes(t *testing.T) {
 		t.Errorf("osm-finland viewer = %+v", dm.Recipes["osm-finland"].Viewer)
 	}
 }
+
+// TestLoadMetadataReadsRelations reads the relations host-cli writes with
+// each recipe; a recipes.json from before relations loads with none.
+func TestLoadMetadataReadsRelations(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, ".svalbard"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	generated := `{
+  "fimea": {"id": "fimea", "type": "sqlite", "tags": [],
+    "relations": {"needs": [], "serves": [], "opens": [], "served_by": [], "opened_by": ["sqliteviz"], "companions": []}},
+  "sqliteviz": {"id": "sqliteviz", "type": "app", "tags": [],
+    "relations": {"needs": [], "serves": [], "opens": [{"type": "sqlite", "launch": "index.html#/load?data_url={item_url}"}], "served_by": [], "opened_by": [], "companions": []}},
+  "freesewing-docs": {"id": "freesewing-docs", "type": "zim", "tags": [],
+    "relations": {"needs": ["kiwix-serve"], "serves": [], "opens": [], "served_by": ["kiwix-serve"], "opened_by": [], "companions": ["freesewing-editor"]}},
+  "old": {"id": "old", "type": "zim", "tags": []}
+}`
+	if err := os.WriteFile(filepath.Join(dir, ".svalbard", "recipes.json"), []byte(generated), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	dm, err := mcp.LoadMetadata(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	docs := dm.Recipes["freesewing-docs"].Relations
+	if docs == nil || len(docs.Companions) != 1 || docs.Companions[0] != "freesewing-editor" || len(docs.ServedBy) != 1 || docs.ServedBy[0] != "kiwix-serve" || len(docs.Needs) != 1 {
+		t.Errorf("freesewing-docs relations = %+v", docs)
+	}
+	if fimea := dm.Recipes["fimea"].Relations; fimea == nil || len(fimea.OpenedBy) != 1 || fimea.OpenedBy[0] != "sqliteviz" {
+		t.Errorf("fimea relations = %+v", fimea)
+	}
+	if viewer := dm.Recipes["sqliteviz"].Relations; viewer == nil || len(viewer.Opens) != 1 || viewer.Opens[0] != (mcp.OpenSpec{Type: "sqlite", Launch: "index.html#/load?data_url={item_url}"}) {
+		t.Errorf("sqliteviz relations = %+v", viewer)
+	}
+	if old := dm.Recipes["old"]; old.ID != "old" || old.Relations != nil {
+		t.Errorf("recipe without relations = %+v", old)
+	}
+}

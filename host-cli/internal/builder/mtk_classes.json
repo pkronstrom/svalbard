@@ -1,0 +1,1890 @@
+{
+"10111": {
+"en": "Free height symbol (removed feature)",
+"fi": "Kulkukorkeusrajoitteen korkeus (poistunut kohde)"
+},
+"12101": {
+"en": "Road name",
+"fi": "Autotien nimi"
+},
+"12105": {
+"en": "Road bridge number (removed feature)",
+"fi": "Autotien siltanumero (poistunut kohde)"
+},
+"12106": {
+"en": "Road ferry number",
+"fi": "Autotien lauttanumero"
+},
+"12111": {
+"en": "Road Ia",
+"fi": "Autotie Ia"
+},
+"12112": {
+"en": "Road Ib",
+"fi": "Autotie Ib"
+},
+"12121": {
+"en": "Road IIa",
+"fi": "Autotie IIa"
+},
+"12122": {
+"en": "Road IIb",
+"fi": "Autotie IIb"
+},
+"12131": {
+"en": "Road IIIa",
+"fi": "Autotie IIIa"
+},
+"12132": {
+"en": "Road IIIb",
+"fi": "Autotie IIIb"
+},
+"12141": {
+"en": "Roadway",
+"fi": "Ajotie"
+},
+"12151": {
+"en": "Ferry",
+"fi": "Lautta"
+},
+"12152": {
+"en": "Small ferry",
+"fi": "Lossi"
+},
+"12153": {
+"en": "Median barrier opening",
+"fi": "Huoltoaukko ilman puomia"
+},
+"12154": {
+"en": "Median barrier gate",
+"fi": "Huoltoaukko puomilla"
+},
+"12155": {
+"en": "Special transport route without barrier",
+"fi": "Erikoiskuljetusyhteys ilman puomia"
+},
+"12156": {
+"en": "Special transport route with barrier",
+"fi": "Erikoiskuljetusyhteys puomilla"
+},
+"12181": {
+"en": "Local road number",
+"fi": "Paikallistien numero"
+},
+"12182": {
+"en": "State road number",
+"fi": "Maantien numero"
+},
+"12183": {
+"en": "E-road, highway or main road number",
+"fi": "E- valta- tai kantatien numero"
+},
+"12191": {
+"en": "Road number (removed feature)",
+"fi": "Autotien tienumero (poistunut kohde)"
+},
+"12192": {
+"en": "Ferry symbol",
+"fi": "Lauttasymboli"
+},
+"12193": {
+"en": "Small ferry symbol",
+"fi": "Lossisymboli"
+},
+"12200": {
+"en": "Obstruction",
+"fi": "Esterakennelma"
+},
+"12301": {
+"en": "Route name",
+"fi": "Kulkuväylän nimi"
+},
+"12302": {
+"en": "Route definition",
+"fi": "Kulkuväylän selite"
+},
+"12312": {
+"en": "Winter road",
+"fi": "Talvitie"
+},
+"12313": {
+"en": "Path",
+"fi": "Polku"
+},
+"12314": {
+"en": "Pedestrian and bicycle route",
+"fi": "Kävely- ja pyörätie"
+},
+"12316": {
+"en": "Track",
+"fi": "Ajopolku"
+},
+"12391": {
+"en": "Light-traffic route underpass symbol (removed feature)",
+"fi": "Kevytväylän alikulkusymboli (poistunut kohde)"
+},
+"12500": {
+"en": "Motor traffic site (removed feature)",
+"fi": "Autoliikennepaikka (poistunut kohde)"
+},
+"14110": {
+"en": "Railway (stored in subclasses)",
+"fi": "Rautatie (tallennettu alaluokkiin)"
+},
+"14111": {
+"en": "Railway, electrified",
+"fi": "Rautatie, sähköistetty"
+},
+"14112": {
+"en": "Railway, non-electrified",
+"fi": "Rautatie, sähköistämätön"
+},
+"14121": {
+"en": "Narrow-gauge railway",
+"fi": "Kapearaiteinen rautatie"
+},
+"14131": {
+"en": "Metro",
+"fi": "Metro"
+},
+"14141": {
+"en": "",
+"fi": "Raitiotie, erillinen raitioliikenteen väylä"
+},
+"14142": {
+"en": "",
+"fi": "Raitiotie, yhdistetty raide- ja ajoneuvoliikenteen väylä"
+},
+"14151": {
+"en": "",
+"fi": "Pikaraitiotie, erillinen raitioliikenteen väylä"
+},
+"14152": {
+"en": "",
+"fi": "Pikaraitiotie, yhdistetty raide- ja ajoneuvoliikenteen väylä"
+},
+"14191": {
+"en": "Railway, electrification symbol",
+"fi": "Rautatie, sähköistyssymboli"
+},
+"14192": {
+"en": "Closed railway symbol",
+"fi": "Rautatie, käytöstä poistetun symboli"
+},
+"14200": {
+"en": "Railway traffic site",
+"fi": "Rautatieliikennepaikka"
+},
+"14201": {
+"en": "Railway traffic site name",
+"fi": "Rautatieliikennepaikan nimi"
+},
+"14300": {
+"en": "Railway kilometre post (removed feature)",
+"fi": "Rautatiekilometripylväs (poistunut kohde)"
+},
+"14311": {
+"en": "Railway kilometre figure (removed feature)",
+"fi": "Rautatiepylvään kilometriluku (poistunut kohde)"
+},
+"16101": {
+"en": "Safety device name",
+"fi": "Turvalaitteen nimi"
+},
+"16102": {
+"en": "Safety device definition",
+"fi": "Turvalaitteen selite"
+},
+"16120": {
+"en": "Leading beacon",
+"fi": "Linjamerkki"
+},
+"16121": {
+"en": "Cairn",
+"fi": "Kummeli"
+},
+"16122": {
+"en": "Beacon tower",
+"fi": "Tunnusmajakka"
+},
+"16124": {
+"en": "Light",
+"fi": "Loisto"
+},
+"16125": {
+"en": "Leading light",
+"fi": "Linjaloisto"
+},
+"16126": {
+"en": "Lighthouse",
+"fi": "Merimajakka"
+},
+"16127": {
+"en": "Radar marker",
+"fi": "Tutkamerkki"
+},
+"16128": {
+"en": "Lighted radar marker",
+"fi": "Valaistu tutkamerkki"
+},
+"16141": {
+"en": "Navigation mark, left",
+"fi": "Merimerkki, vasen"
+},
+"16142": {
+"en": "Navigation mark, right",
+"fi": "Merimerkki, oikea"
+},
+"16143": {
+"en": "Navigation mark, north",
+"fi": "Merimerkki, pohjois"
+},
+"16144": {
+"en": "Navigation mark, south",
+"fi": "Merimerkki, etelä"
+},
+"16145": {
+"en": "Navigation mark, east",
+"fi": "Merimerkki, itä"
+},
+"16146": {
+"en": "Navigation mark, west",
+"fi": "Merimerkki, länsi"
+},
+"16147": {
+"en": "Navigation mark, rock",
+"fi": "Merimerkki, kari"
+},
+"16148": {
+"en": "Navigation mark, safe",
+"fi": "Merimerkki, turva"
+},
+"16149": {
+"en": "Navigation mark, special",
+"fi": "Merimerkki, erikois"
+},
+"16151": {
+"en": "Spar buoy, left",
+"fi": "Viittapoiju, vasen"
+},
+"16152": {
+"en": "Spar buoy, right",
+"fi": "Viittapoiju, oikea"
+},
+"16153": {
+"en": "Spar buoy, north",
+"fi": "Viittapoiju, pohjois"
+},
+"16154": {
+"en": "Spar buoy, south",
+"fi": "Viittapoiju, etelä"
+},
+"16155": {
+"en": "Spar buoy, east",
+"fi": "Viittapoiju, itä"
+},
+"16156": {
+"en": "Spar buoy, west",
+"fi": "Viittapoiju, länsi"
+},
+"16157": {
+"en": "Spar buoy, rock",
+"fi": "Viittapoiju, kari"
+},
+"16158": {
+"en": "Spar buoy, safe",
+"fi": "Viittapoiju, turva"
+},
+"16159": {
+"en": "Spar buoy, special",
+"fi": "Viittapoiju, erikois"
+},
+"16161": {
+"en": "Buoy, left",
+"fi": "Poiju, vasen"
+},
+"16162": {
+"en": "Buoy, right",
+"fi": "Poiju, oikea"
+},
+"16163": {
+"en": "Buoy, north",
+"fi": "Poiju, pohjois"
+},
+"16164": {
+"en": "Buoy, south",
+"fi": "Poiju, etelä"
+},
+"16165": {
+"en": "Buoy, east",
+"fi": "Poiju, itä"
+},
+"16166": {
+"en": "Buoy, west",
+"fi": "Poiju, länsi"
+},
+"16167": {
+"en": "Buoy, rock",
+"fi": "Poiju, kari"
+},
+"16168": {
+"en": "Buoy, safe",
+"fi": "Poiju, turva"
+},
+"16169": {
+"en": "Buoy, special",
+"fi": "Poiju, erikois"
+},
+"16171": {
+"en": "Lighted buoy, left",
+"fi": "Valopoiju, vasen"
+},
+"16172": {
+"en": "Lighted buoy, right",
+"fi": "Valopoiju, oikea"
+},
+"16173": {
+"en": "Lighted buoy, north",
+"fi": "Valopoiju, pohjois"
+},
+"16174": {
+"en": "Lighted buoy, south",
+"fi": "Valopoiju, etelä"
+},
+"16175": {
+"en": "Lighted buoy, east",
+"fi": "Valopoiju, itä"
+},
+"16176": {
+"en": "Lighted buoy, west",
+"fi": "Valopoiju, länsi"
+},
+"16177": {
+"en": "Lighted buoy, rock",
+"fi": "Valopoiju, kari"
+},
+"16178": {
+"en": "Lighted buoy, safe",
+"fi": "Valopoiju, turva"
+},
+"16179": {
+"en": "Lighted buoy, special",
+"fi": "Valopoiju, erikois"
+},
+"16181": {
+"en": "Ice buoy, left",
+"fi": "Jääpoiju, vasen"
+},
+"16182": {
+"en": "Ice buoy, right",
+"fi": "Jääpoiju, oikea"
+},
+"16183": {
+"en": "Ice buoy, north",
+"fi": "Jääpoiju, pohjois"
+},
+"16184": {
+"en": "Ice buoy, south",
+"fi": "Jääpoiju, etelä"
+},
+"16185": {
+"en": "Ice buoy, east",
+"fi": "Jääpoiju, itä"
+},
+"16186": {
+"en": "Ice buoy, west",
+"fi": "Jääpoiju, länsi"
+},
+"16187": {
+"en": "Ice buoy, rock",
+"fi": "Jääpoiju, kari"
+},
+"16188": {
+"en": "Ice buoy, safe",
+"fi": "Jääpoiju, turva"
+},
+"16189": {
+"en": "Ice buoy, special",
+"fi": "Jääpoiju, erikois"
+},
+"16191": {
+"en": "Lighted ice buoy, left",
+"fi": "Valojääpoiju, vasen"
+},
+"16192": {
+"en": "Lighted ice buoy, right",
+"fi": "Valojääpoiju, oikea"
+},
+"16193": {
+"en": "Lighted ice buoy, north",
+"fi": "Valojääpoiju, pohjois"
+},
+"16194": {
+"en": "Lighted ice buoy, south",
+"fi": "Valojääpoiju, etelä"
+},
+"16195": {
+"en": "Lighted ice buoy, east",
+"fi": "Valojääpoiju, itä"
+},
+"16196": {
+"en": "Lighted ice buoy, west",
+"fi": "Valojääpoiju, länsi"
+},
+"16197": {
+"en": "Lighted ice buoy, rock",
+"fi": "Valojääpoiju, kari"
+},
+"16198": {
+"en": "Lighted ice buoy, safe",
+"fi": "Valojääpoiju, turva"
+},
+"16199": {
+"en": "Lighted ice buoy, special",
+"fi": "Valojääpoiju, erikois"
+},
+"16201": {
+"en": "Edge mark, left",
+"fi": "Reunamerkki, vasen"
+},
+"16202": {
+"en": "Edge mark, right",
+"fi": "Reunamerkki, oikea"
+},
+"16203": {
+"en": "Edge mark, north",
+"fi": "Reunamerkki, pohjois"
+},
+"16204": {
+"en": "Edge mark, south",
+"fi": "Reunamerkki, etelä"
+},
+"16205": {
+"en": "Edge mark, east",
+"fi": "Reunamerkki, itä"
+},
+"16206": {
+"en": "Edge mark, west",
+"fi": "Reunamerkki, länsi"
+},
+"16211": {
+"en": "Lighted edge mark, left",
+"fi": "Valaistu reunamerkki, vasen"
+},
+"16212": {
+"en": "Lighted edge mark, right",
+"fi": "Valaistu reunamerkki, oikea"
+},
+"16213": {
+"en": "Lighted edge mark, north",
+"fi": "Valaistu reunamerkki, pohjois"
+},
+"16214": {
+"en": "Lighted edge mark, south",
+"fi": "Valaistu reunamerkki, etelä"
+},
+"16215": {
+"en": "Lighted edge mark, east",
+"fi": "Valaistu reunamerkki, itä"
+},
+"16216": {
+"en": "Lighted edge mark, west",
+"fi": "Valaistu reunamerkki, länsi"
+},
+"16503": {
+"en": "Channel bed level (2.2mm text)",
+"fi": "Kulkusyvyys (2.2mm teksti)"
+},
+"16504": {
+"en": "Channel bed level (1.8mm text",
+"fi": "Kulkusyvyys (1.8mm teksti)"
+},
+"16505": {
+"en": "Nominal direction of traffic",
+"fi": "Nimelliskulkusuunta"
+},
+"16506": {
+"en": "Recommended direction traffic",
+"fi": "Suositeltu kulkusuunta"
+},
+"16507": {
+"en": "Compulsory direction of traffic",
+"fi": "Pakollinen kulkusuunta"
+},
+"16508": {
+"en": "Channel under keel clearance",
+"fi": "Alikulkukorkeus"
+},
+"16511": {
+"en": "Shipping channel",
+"fi": "Laivaväylä"
+},
+"16512": {
+"en": "Boating route",
+"fi": "Venereitti"
+},
+"16521": {
+"en": "Channel line",
+"fi": "Laivaväylälinja"
+},
+"16522": {
+"en": "Boating route line",
+"fi": "Venereittilinja"
+},
+"16600": {
+"en": "Berth",
+"fi": "Ankkuripaikka"
+},
+"16703": {
+"en": "Depth of wreck",
+"fi": "Hylyn syvyys"
+},
+"16712": {
+"en": "Wreck, on surface",
+"fi": "Hylky, pinnalla"
+},
+"16721": {
+"en": "Wreck, depth unknown",
+"fi": "Hylky, syvyys tuntematon"
+},
+"16722": {
+"en": "Wreck, depth known",
+"fi": "Hylky, syvyys tunnettu"
+},
+"16800": {
+"en": "Tunnel mouth",
+"fi": "Tunnelin aukko"
+},
+"22100": {
+"en": "Transformer",
+"fi": "Muuntaja"
+},
+"22200": {
+"en": "Transformer station",
+"fi": "Muuntoasema"
+},
+"22300": {
+"en": "Electric line (stored in subclasses)",
+"fi": "Sähkölinja (tallennettu alaluokkiin)"
+},
+"22311": {
+"en": "Electric line, high voltage",
+"fi": "Sähkölinja, suurjännite"
+},
+"22312": {
+"en": "Electric line, delivery voltage",
+"fi": "Sähkölinja, jakelujännite"
+},
+"22391": {
+"en": "Electric line symbol (stored in sub-classes)",
+"fi": "Sähkölinjan symboli (tallennettu alaluokkiin)"
+},
+"22392": {
+"en": "High voltage line pole",
+"fi": "Suurjännitelinjan pylväs"
+},
+"22394": {
+"en": "High voltage line symbol",
+"fi": "Suurjännitelinjan symboli"
+},
+"22395": {
+"en": "Electricity delivery voltage line symbol",
+"fi": "Jakelujännitelinjan symboli"
+},
+"24100": {
+"en": "Telephone line (removed feature)",
+"fi": "Puhelinlinja (poistunut kohde)"
+},
+"24191": {
+"en": "Telephone line symbol (removed feature)",
+"fi": "Puhelinlinjan symboli (poistunut kohde)"
+},
+"24200": {
+"en": "Telephone (removed feature)",
+"fi": "Puhelupaikka (poistunut kohde)"
+},
+"256": {
+"en": "Map file boundary line (removed feature)",
+"fi": "Karttatiedoston reunaviiva (poistunut kohde)"
+},
+"26111": {
+"en": "Pipeline, gas",
+"fi": "Putkijohto, kaasu"
+},
+"26112": {
+"en": "Pipeline, solid material",
+"fi": "Putkijohto, kiinteä aine"
+},
+"26113": {
+"en": "Pipeline, heat",
+"fi": "Putkijohto, lämpö"
+},
+"26114": {
+"en": "Pipeline, water",
+"fi": "Putkijohto, vesi"
+},
+"26115": {
+"en": "Pipeline, water vapour",
+"fi": "Putkijohto, vesihöyry"
+},
+"26116": {
+"en": "Pipeline, sewer",
+"fi": "Putkijohto, viemäri"
+},
+"26117": {
+"en": "Pipeline, oil",
+"fi": "Putkijohto, öljy"
+},
+"26191": {
+"en": "Pipeline symbol, gas",
+"fi": "Putkijohdon symboli, kaasu"
+},
+"26192": {
+"en": "Pipeline symbol, solid material",
+"fi": "Putkijohdon symboli, kiinteä aine"
+},
+"26193": {
+"en": "Pipeline symbol, heat",
+"fi": "Putkijohdon symboli, lämpö"
+},
+"26194": {
+"en": "Pipeline symbol, water",
+"fi": "Putkijohdon symboli, vesi"
+},
+"26195": {
+"en": "Pipeline symbol, water vapour",
+"fi": "Putkijohdon symboli, vesihöyry"
+},
+"26196": {
+"en": "Pipeline symbol, sewer",
+"fi": "Putkijohdon symboli, viemäri"
+},
+"26197": {
+"en": "Pipeline symbol, oil",
+"fi": "Putkijohdon symboli, öljy"
+},
+"26200": {
+"en": "Water pumping station",
+"fi": "Vedenottamo"
+},
+"26202": {
+"en": "Water pumping station definition",
+"fi": "Vedenottamon selite"
+},
+"3001": {
+"en": "Remark",
+"fi": "Huomaute"
+},
+"30100": {
+"en": "Artificial shoreline",
+"fi": "Keinotekoinen rantaviiva"
+},
+"30211": {
+"en": "Definite boundary line",
+"fi": "Yksikäsitteinen reunaviiva"
+},
+"30212": {
+"en": "Indefinite boundary line",
+"fi": "Epämääräinen reunaviiva"
+},
+"30300": {
+"en": "Dam",
+"fi": "Pato"
+},
+"30400": {
+"en": "Lock gate",
+"fi": "Sulkuportti"
+},
+"30900": {
+"en": "Water area boundary line",
+"fi": "Vesialueiden välinen reuna"
+},
+"30999": {
+"en": "Terrain/1 technical line",
+"fi": "Maasto/1 tekninen viiva"
+},
+"32101": {
+"en": "Mineral resource extraction area name",
+"fi": "Maa-aineksenottoalueen nimi"
+},
+"32102": {
+"en": "Mineral resources extraction area definition",
+"fi": "Maa-aineksenottoalueen selite"
+},
+"32111": {
+"en": "Mineral resources extraction area, coarse-grained material",
+"fi": "Maa-aineksenottoalue, karkea kivennäisaines"
+},
+"32112": {
+"en": "Mineral resources extraction area, fine-grained material",
+"fi": "Maa-aineksenottoalue, hieno kivennäisaines"
+},
+"32113": {
+"en": "Resources extraction area, organic material",
+"fi": "Maa-aineksenottoalue, eloperäinen aines"
+},
+"32191": {
+"en": "Organic material symbol",
+"fi": "Eloperäinen ainessymboli"
+},
+"32192": {
+"en": "Fine mineral material symbol",
+"fi": "Hieno kivennäisainessymboli"
+},
+"32200": {
+"en": "Cemetery",
+"fi": "Hautausmaa"
+},
+"32201": {
+"en": "Cemetery name",
+"fi": "Hautausmaan nimi"
+},
+"32202": {
+"en": "Cemetery definition",
+"fi": "Hautausmaan selite"
+},
+"32291": {
+"en": "Cemetery symbol",
+"fi": "Hautausmaan symboli"
+},
+"32300": {
+"en": "Waste tip",
+"fi": "Kaatopaikka"
+},
+"32301": {
+"en": "Waste tip name",
+"fi": "Kaatopaikan nimi"
+},
+"32302": {
+"en": "Waste tip definition",
+"fi": "Kaatopaikan selite"
+},
+"32401": {
+"en": "Motor traffic site name",
+"fi": "Liikennealueen nimi"
+},
+"32402": {
+"en": "Motor traffic site definition",
+"fi": "Liikennealueen selite"
+},
+"32410": {
+"en": "Airfield runway (stored in subclasses)",
+"fi": "Lentokentän kiitotie (tallennettu alaluokkiin)"
+},
+"32411": {
+"en": "Airfield runway, paved",
+"fi": "Lentokentän kiitotie, päällystetty"
+},
+"32412": {
+"en": "Airfield runway, unpaved",
+"fi": "Lentokentän kiitotie, päällystämätön"
+},
+"32413": {
+"en": "Other airfield area",
+"fi": "Muu lentokenttäalue"
+},
+"32414": {
+"en": "Other air traffic area",
+"fi": "Muu lentoliikennealue"
+},
+"32415": {
+"en": "Other airfield area, paved",
+"fi": "Muu lentokenttäalue, päällystetty"
+},
+"32416": {
+"en": "Other airfield area, unpaved",
+"fi": "Muu lentokenttäalue, päällystämätön"
+},
+"32417": {
+"en": "Other air traffic area, paved",
+"fi": "Muu lentoliikennealue, päällystetty"
+},
+"32418": {
+"en": "Other air traffic area, unpaved",
+"fi": "Muu lentoliikennealue, päällystämätön"
+},
+"32421": {
+"en": "Motor traffic area",
+"fi": "Autoliikennealue"
+},
+"32431": {
+"en": "Railway yard (removed feature)",
+"fi": "Ratapiha (poistunut kohde)"
+},
+"32470": {
+"en": "",
+"fi": "Satama-alue"
+},
+"32500": {
+"en": "Quarry",
+"fi": "Louhos"
+},
+"32501": {
+"en": "Quarry name",
+"fi": "Louhoksen nimi"
+},
+"32502": {
+"en": "Quarry definition",
+"fi": "Louhoksen selite"
+},
+"32591": {
+"en": "Quarry symbol",
+"fi": "Louhoksen symboli"
+},
+"32602": {
+"en": "Cultivated land definition",
+"fi": "Maatalousmaan selite"
+},
+"32611": {
+"en": "Field",
+"fi": "Pelto"
+},
+"32612": {
+"en": "Garden",
+"fi": "Puutarha"
+},
+"32710": {
+"en": "Coniferous forest",
+"fi": "Havumetsä"
+},
+"32713": {
+"en": "Deciduous forest",
+"fi": "Lehtimetsä"
+},
+"32714": {
+"en": "Mixed forest",
+"fi": "Sekametsä"
+},
+"32715": {
+"en": "Brush",
+"fi": "Varvikko"
+},
+"32719": {
+"en": "Bushland",
+"fi": "Pensaikko"
+},
+"32721": {
+"en": "Drained forest area",
+"fi": "Metsämaan ojitus"
+},
+"32722": {
+"en": "Trenched area (removed feature)",
+"fi": "Vaotettu alue (poistunut kohde)"
+},
+"32800": {
+"en": "Meadow",
+"fi": "Niitty"
+},
+"32891": {
+"en": "Meadow symbol",
+"fi": "Niityn symboli"
+},
+"32900": {
+"en": "Park",
+"fi": "Puisto"
+},
+"32901": {
+"en": "Park name",
+"fi": "Puiston nimi"
+},
+"32902": {
+"en": "Park definition",
+"fi": "Puiston selite"
+},
+"33000": {
+"en": "Earth fill",
+"fi": "Täytemaa"
+},
+"33001": {
+"en": "Earth fill name",
+"fi": "Täytemaan nimi"
+},
+"33002": {
+"en": "Earth fill definition",
+"fi": "Täytemaan selite"
+},
+"33091": {
+"en": "Earth fill symbol",
+"fi": "Täytemaan symboli"
+},
+"33100": {
+"en": "Sports and recreation area",
+"fi": "Urheilu- ja virkistysalue"
+},
+"33101": {
+"en": "Sports and recreation asrea name",
+"fi": "Urheilu- ja virkistysalueen nimi"
+},
+"33102": {
+"en": "Sports and recreation area definition",
+"fi": "Urheilu- ja virkistysalueen selite"
+},
+"34100": {
+"en": "Rock - area",
+"fi": "Kallio - alue"
+},
+"34200": {
+"en": "Block field, sparse",
+"fi": "Harva louhikko"
+},
+"34300": {
+"en": "Sand",
+"fi": "Hietikko"
+},
+"34400": {
+"en": "Escarpment",
+"fi": "Jyrkänne"
+},
+"34500": {
+"en": "Fissure",
+"fi": "Kalliohalkeama"
+},
+"34600": {
+"en": "Stone, boulder",
+"fi": "Kivi"
+},
+"34601": {
+"en": "Boulder name",
+"fi": "Kiven nimi"
+},
+"34700": {
+"en": "Rocky area",
+"fi": "Kivikko"
+},
+"34800": {
+"en": "Slope",
+"fi": "Luiska"
+},
+"34900": {
+"en": "Significant natural feature",
+"fi": "Merkittävä luontokohde"
+},
+"34901": {
+"en": "Significant natural feature name",
+"fi": "Merkittävän luontokohteen nimi"
+},
+"34902": {
+"en": "Significant natural feature definition",
+"fi": "Merkittävän luontokohteen selite"
+},
+"35010": {
+"en": "Field or meadow name",
+"fi": "Pellon tai niityn nimi"
+},
+"35020": {
+"en": "Forest area name",
+"fi": "Metsäalueen nimi"
+},
+"35030": {
+"en": "Marsh name",
+"fi": "Suon nimi"
+},
+"35040": {
+"en": "Name of Hill",
+"fi": "Kohouman nimi"
+},
+"35050": {
+"en": "Depression name",
+"fi": "Painanteen nimi"
+},
+"35060": {
+"en": "Cape / peninsula name",
+"fi": "Niemen nimi"
+},
+"35070": {
+"en": "Island name",
+"fi": "Saaren nimi"
+},
+"35080": {
+"en": "Shallows name",
+"fi": "Matalikon nimi"
+},
+"35090": {
+"en": "Other terrain name",
+"fi": "Muu maastonimi"
+},
+"35100": {
+"en": "Tree",
+"fi": "Puu"
+},
+"35101": {
+"en": "Tree name",
+"fi": "Puun nimi"
+},
+"35102": {
+"en": "Tree definition",
+"fi": "Puun selite"
+},
+"35200": {
+"en": "Line of trees",
+"fi": "Puurivi"
+},
+"35300": {
+"en": "Paludified land",
+"fi": "Soistuma"
+},
+"35400": {
+"en": "Peatland, (stored in subclasses)",
+"fi": "Suo (tallennettu alaluokkiin)"
+},
+"35411": {
+"en": "Open bog, easy to traverse treeless",
+"fi": "Suo, helppokulkuinen puuton"
+},
+"35412": {
+"en": "Bog, easy to traverse forested",
+"fi": "Suo, helppokulkuinen metsää kasvava"
+},
+"35421": {
+"en": "Open fen, difficult to traverse treeless",
+"fi": "Suo, vaikeakulkuinen puuton"
+},
+"35422": {
+"en": "Fen, difficult to traverse forested",
+"fi": "Suo, vaikeakulkuinen metsää kasvava"
+},
+"35500": {
+"en": "Bog string",
+"fi": "Suojänne"
+},
+"36100": {
+"en": "Spring",
+"fi": "Lähde"
+},
+"36101": {
+"en": "Spring name",
+"fi": "Lähteen nimi"
+},
+"36200": {
+"en": "Lake water",
+"fi": "Järvivesi"
+},
+"36201": {
+"en": "Standing water name",
+"fi": "Vakaveden nimi"
+},
+"36211": {
+"en": "Sea water",
+"fi": "Merivesi"
+},
+"36291": {
+"en": "Water hight  level figure",
+"fi": "Vedenpinnan korkeusluku"
+},
+"36301": {
+"en": "Watercourse name",
+"fi": "Virtaveden nimi"
+},
+"36311": {
+"en": "Watercourse, width under 2m",
+"fi": "Virtavesi, alle 2m"
+},
+"36312": {
+"en": "Watercourse, 2-5m",
+"fi": "Virtavesi, 2-5m"
+},
+"36313": {
+"en": "Watercourse area",
+"fi": "Virtavesialue"
+},
+"36391": {
+"en": "Direction of water flow (stored in subclasses)",
+"fi": "Virtaveden juoksusuunta (tallennettu alaluokkiin)"
+},
+"36392": {
+"en": "Flowing direction for narrow flowing water",
+"fi": "Kapean virtaveden juoksusuunta"
+},
+"36393": {
+"en": "Flowing direction for wide flowing water",
+"fi": "Leveän virtaveden juoksusuunta"
+},
+"36400": {
+"en": "Water pit",
+"fi": "Vesikuoppa"
+},
+"36410": {
+"en": "Name of a part of standing water",
+"fi": "Vakaveden osan nimi"
+},
+"36420": {
+"en": "Name of part of watercourse",
+"fi": "Virtaveden osan nimi"
+},
+"36490": {
+"en": "Other water feature name",
+"fi": "Muu vesistökohteen nimi"
+},
+"36500": {
+"en": "Other topographic feature definition",
+"fi": "Muun maastokohteen selite"
+},
+"38100": {
+"en": "Bed of reeds",
+"fi": "Kaislikko"
+},
+"38200": {
+"en": "Rapids",
+"fi": "Koski"
+},
+"38201": {
+"en": "Rapids name",
+"fi": "Kosken nimi"
+},
+"38300": {
+"en": "Silting water area",
+"fi": "Maatuva vesialue"
+},
+"38400": {
+"en": "Flooded area",
+"fi": "Tulva-alue"
+},
+"38501": {
+"en": "Boulder in water name",
+"fi": "Vesikiven nimi"
+},
+"38511": {
+"en": "Boulder in water, underwater",
+"fi": "Vesikivi, vedenalainen"
+},
+"38512": {
+"en": "Boulder in water, on surface",
+"fi": "Vesikivi, pinnassa"
+},
+"38513": {
+"en": "Boulder in water, above surface",
+"fi": "Vesikivi, vedenpäällinen"
+},
+"38600": {
+"en": "Boulders in water",
+"fi": "Vesikivikko"
+},
+"38700": {
+"en": "Shallows",
+"fi": "Matalikko"
+},
+"38800": {
+"en": "Log floating device",
+"fi": "Uittolaite"
+},
+"38900": {
+"en": "Storage area",
+"fi": "Varastoalue"
+},
+"38901": {
+"en": "Storage area name",
+"fi": "Varastoalueen nimi"
+},
+"38902": {
+"en": "Storage area definition",
+"fi": "Varastoalueen selite"
+},
+"38991": {
+"en": "Storage area symbol",
+"fi": "Varastoalueen symboli"
+},
+"39000": {
+"en": "Log chute",
+"fi": "Uittoränni"
+},
+"39110": {
+"en": "Open forestland",
+"fi": "Avoin metsämaa"
+},
+"39120": {
+"en": "Brush",
+"fi": "Varvikko"
+},
+"39130": {
+"en": "Open reliction",
+"fi": "Avoin vesijättö"
+},
+"39211": {
+"en": "Residential building area, 3+ floors (removed feature)",
+"fi": "Kerrostaloalue (poistunut kohde)"
+},
+"39212": {
+"en": "Residential building area, 1-2 floors (removed feature)",
+"fi": "Pientaloalue (poistunut kohde)"
+},
+"39213": {
+"en": "Industrial building area (removed feature)",
+"fi": "Teollisuusalue (poistunut kohde)"
+},
+"39500": {
+"en": "Forest boundary",
+"fi": "Metsän raja"
+},
+"39502": {
+"en": "Forest boundary line definition",
+"fi": "Metsän rajan selite"
+},
+"40100": {
+"en": "Densely built area boundary line",
+"fi": "Taajaan rakennetun alueen reunaviiva"
+},
+"40200": {
+"en": "Densely built area",
+"fi": "Taajaan rakennettu alue"
+},
+"42101": {
+"en": "Building name",
+"fi": "Rakennuksen nimi"
+},
+"42102": {
+"en": "Building definition",
+"fi": "Rakennuksen selite"
+},
+"42110": {
+"en": "Residential building, number of floors unspecified",
+"fi": "Asuinrakennus, ? krs"
+},
+"42111": {
+"en": "Residental building, 1-2 floors",
+"fi": "Asuinrakennus, 1-2 krs"
+},
+"42112": {
+"en": "Residential building, 3-n floors",
+"fi": "Asuinrakennus, 3-n krs"
+},
+"42120": {
+"en": "Office or public building, number of floors unspecified",
+"fi": "Liike- tai julkinen rakennus, ? krs"
+},
+"42121": {
+"en": "Office or public building, 1-2 floors",
+"fi": "Liike- tai julkinen rakennus, 1-2 krs"
+},
+"42122": {
+"en": "Office or public building, 3-n floors",
+"fi": "Liike- tai julkinen rakennus, 3-n krs"
+},
+"42130": {
+"en": "Holiday building, number of floors unspecified",
+"fi": "Lomarakennus, ? krs"
+},
+"42131": {
+"en": "Holiday building, 1-2 floors",
+"fi": "Lomarakennus, 1-2 krs"
+},
+"42132": {
+"en": "Holiday building, 3-n floors",
+"fi": "Lomarakennus, 3-n krs"
+},
+"42140": {
+"en": "Industrial building, number of floors unspecified",
+"fi": "Teollinen rakennus, ? krs"
+},
+"42141": {
+"en": "Industrial building, 1-2 floors",
+"fi": "Teollinen rakennus, 1-2 krs"
+},
+"42142": {
+"en": "Industrial building, 3-n floors",
+"fi": "Teollinen rakennus, 3-n krs"
+},
+"42150": {
+"en": "Religious building, number of floors unspecified",
+"fi": "Kirkollinen rakennus, ? krs"
+},
+"42151": {
+"en": "Religious building, 1-2 floors",
+"fi": "Kirkollinen rakennus, 1-2 krs"
+},
+"42152": {
+"en": "Religious building, 3-n floors",
+"fi": "Kirkollinen rakennus, 3-n krs"
+},
+"42160": {
+"en": "Other building, number of floors unspecified",
+"fi": "Muu rakennus, ? krs"
+},
+"42161": {
+"en": "Other building, 1-2 floors",
+"fi": "Muu rakennus, 1-2 krs"
+},
+"42162": {
+"en": "Other building, 3-n floors",
+"fi": "Muu rakennus, 3-n krs"
+},
+"42170": {
+"en": "Church",
+"fi": "Kirkko"
+},
+"42200": {
+"en": "Building area boundary line",
+"fi": "Rakennusalueen reunaviiva"
+},
+"42201": {
+"en": "Building complex name",
+"fi": "Rakennusryhmän nimi"
+},
+"42202": {
+"en": "Complex of buildings definition",
+"fi": "Rakennusryhmän selite"
+},
+"42210": {
+"en": "Residential building, number of floors unspecified",
+"fi": "Asuinrakennus, ? krs"
+},
+"42211": {
+"en": "Residental building, 1-2 floors",
+"fi": "Asuinrakennus, 1-2 krs"
+},
+"42212": {
+"en": "Residential building, 3-n floors",
+"fi": "Asuinrakennus, 3-n krs"
+},
+"42220": {
+"en": "Office or public building, number of floors unspecified",
+"fi": "Liike- tai julkinen rakennus, ? krs"
+},
+"42221": {
+"en": "Office or public building, 1-2 floors",
+"fi": "Liike- tai julkinen rakennus, 1-2 krs"
+},
+"42222": {
+"en": "Office or public building, 3-n floors",
+"fi": "Liike- tai julkinen rakennus, 3-n krs"
+},
+"42230": {
+"en": "Holiday building, number of floors unspecified",
+"fi": "Lomarakennus, ? krs"
+},
+"42231": {
+"en": "Holiday building, 1-2 floors",
+"fi": "Lomarakennus, 1-2 krs"
+},
+"42232": {
+"en": "Holiday building, 3-n floors",
+"fi": "Lomarakennus, 3-n krs"
+},
+"42240": {
+"en": "Industrial building, number of floors unspecified",
+"fi": "Teollinen rakennus, ? krs"
+},
+"42241": {
+"en": "Industrial building, 1-2 floors",
+"fi": "Teollinen rakennus, 1-2 krs"
+},
+"42242": {
+"en": "Industrial building, 3-n floors",
+"fi": "Teollinen rakennus, 3-n krs"
+},
+"42250": {
+"en": "Religious building, number of floors unspecified",
+"fi": "Kirkollinen rakennus, ? krs"
+},
+"42251": {
+"en": "Religious building, 1-2 floors",
+"fi": "Kirkollinen rakennus, 1-2 krs"
+},
+"42252": {
+"en": "Religious building, 3-n floors",
+"fi": "Kirkollinen rakennus, 3-n krs"
+},
+"42260": {
+"en": "Other building, number of floors unspecified",
+"fi": "Muu rakennus, ? krs"
+},
+"42261": {
+"en": "Other building, 1-2 floors",
+"fi": "Muu rakennus, 1-2 krs"
+},
+"42262": {
+"en": "Other building, 3-n floors",
+"fi": "Muu rakennus, 3-n krs"
+},
+"42270": {
+"en": "Church",
+"fi": "Kirkko"
+},
+"44100": {
+"en": "Breakwater",
+"fi": "Aallonmurtaja"
+},
+"44202": {
+"en": "Fence definition",
+"fi": "Aidan selite"
+},
+"44211": {
+"en": "Fence, artificial material",
+"fi": "Aita,tekoaines"
+},
+"44213": {
+"en": "Fence, planted",
+"fi": "Aita, istutettu"
+},
+"44300": {
+"en": "Basin - area",
+"fi": "Allas - alue"
+},
+"44301": {
+"en": "Basin name",
+"fi": "Altaan nimi"
+},
+"44302": {
+"en": "Basin definition",
+"fi": "Altaan selite"
+},
+"44402": {
+"en": "Cableway definition",
+"fi": "Ilmaradan selite"
+},
+"44500": {
+"en": "Cableway",
+"fi": "Ilmarata"
+},
+"44591": {
+"en": "Cableway support pole",
+"fi": "Ilmaradan kannatinpylväs"
+},
+"44600": {
+"en": "Bell tower",
+"fi": "Kellotapuli"
+},
+"44700": {
+"en": "Approach light",
+"fi": "Lähestymisvalo"
+},
+"44800": {
+"en": "Mast",
+"fi": "Masto"
+},
+"44803": {
+"en": "Mast height",
+"fi": "Maston korkeus"
+},
+"44900": {
+"en": "Monument",
+"fi": "Muistomerkki"
+},
+"44901": {
+"en": "Monument name",
+"fi": "Muistomerkin nimi"
+},
+"44902": {
+"en": "Monument definition",
+"fi": "Muistomerkin selite"
+},
+"45000": {
+"en": "Observation tower",
+"fi": "Näkötorni"
+},
+"45002": {
+"en": "Observation tower definition",
+"fi": "Näkötornin selite"
+},
+"45111": {
+"en": "Pier, width under 5 m",
+"fi": "Pistolaituri, alle 5 m"
+},
+"45112": {
+"en": "Pier, width at least 5 m",
+"fi": "Pistolaituri, vähintään 5 m"
+},
+"45200": {
+"en": "Gate",
+"fi": "Portti"
+},
+"45300": {
+"en": "Chimney",
+"fi": "Savupiippu"
+},
+"45303": {
+"en": "Chimney height",
+"fi": "Savupiipun korkeus"
+},
+"45400": {
+"en": "Tar-burning pit",
+"fi": "Tervahauta"
+},
+"45402": {
+"en": "Tar-burning pit definition",
+"fi": "Tervahaudan selite"
+},
+"45500": {
+"en": "Wind power generator",
+"fi": "Tuulivoimala"
+},
+"45502": {
+"en": "Wind power generator definition",
+"fi": "Tuulivoimalan selite"
+},
+"45700": {
+"en": "Construction",
+"fi": "Rakennelma"
+},
+"45702": {
+"en": "Construction definition",
+"fi": "Rakennelman selite"
+},
+"45710": {
+"en": "Campfire site",
+"fi": "Tulentekopaikka"
+},
+"45800": {
+"en": "Water tower",
+"fi": "Vesitorni"
+},
+"45802": {
+"en": "Water tower definition",
+"fi": "Vesitornin selite"
+},
+"48111": {
+"en": "Settlement name - town or city",
+"fi": "Kaupungin nimi"
+},
+"48112": {
+"en": "Settlement name - other municipality",
+"fi": "Muun kunnan nimi"
+},
+"48120": {
+"en": "Settlement name - village, part of town or neighbourhood",
+"fi": "Kylän, kaupunginosan tai kulmakunnan nimi"
+},
+"48130": {
+"en": "Settlement name - house",
+"fi": "Talon nimi"
+},
+"48190": {
+"en": "Other settlement name",
+"fi": "Muu asutusnimi"
+},
+"52100": {
+"en": "Contour line",
+"fi": "Korkeuskäyrä"
+},
+"52191": {
+"en": "Elevation contour height value",
+"fi": "Korkeuskäyrän korkeusarvo"
+},
+"52192": {
+"en": "Elevation contour declination line",
+"fi": "Korkeuskäyrän viettoviiva"
+},
+"52193": {
+"en": "Assistant elevation contour declination line",
+"fi": "Apukäyrän viettoviiva"
+},
+"52210": {
+"en": "Elevation point",
+"fi": "Korkeuspiste (poistunut kohde)"
+},
+"54100": {
+"en": "Depth contour",
+"fi": "Syvyyskäyrä"
+},
+"54191": {
+"en": "Depth countour depth value",
+"fi": "Syvyyskäyrän syvyysarvo"
+},
+"54192": {
+"en": "Depth contour declination line",
+"fi": "Syvyyskäyrän viettoviiva"
+},
+"54210": {
+"en": "Depth point",
+"fi": "Syvyyspiste"
+},
+"62100": {
+"en": "Firing danger area boundary line",
+"fi": "Ampuma-alueen reunaviiva"
+},
+"62102": {
+"en": "Military command area definition",
+"fi": "Sotilasalueen selite"
+},
+"62200": {
+"en": "Restricted area",
+"fi": "Suoja-alue"
+},
+"62202": {
+"en": "Restricted area definition",
+"fi": "Suoja-alueen selite"
+},
+"72000": {
+"en": "Protected area boundary line",
+"fi": "Suojelualueen reunaviiva"
+},
+"72100": {
+"en": "Primeval forest area (removed feature)",
+"fi": "Aarnialue (poistunut kohde)"
+},
+"72102": {
+"en": "Primeval forest definition (removed feature)",
+"fi": "Aarnialueen selite (poistunut kohde)"
+},
+"72200": {
+"en": "Nature reserve area",
+"fi": "Luonnonsuojelualue"
+},
+"72201": {
+"en": "Nature reserve name",
+"fi": "Luonnonsuojelualueen nimi"
+},
+"72202": {
+"en": "Nature reserve name definition",
+"fi": "Luonnonsuojelualueen selite"
+},
+"72301": {
+"en": "Protected feature name (removed feature)",
+"fi": "Rauhoitetun kohteen nimi (poistunut kohde)"
+},
+"72302": {
+"en": "Protected feature definition (removed feature)",
+"fi": "Rauhoitetun kohteen selite (poistunut kohde)"
+},
+"72303": {
+"en": "Natural monument name",
+"fi": "Luonnonmuistomerkin nimi"
+},
+"72304": {
+"en": "Natural monument definition",
+"fi": "Luonnonmuistomerkin selite"
+},
+"72310": {
+"en": "Protected boulder",
+"fi": "Rauhoitettu kivi"
+},
+"72320": {
+"en": "Protected tree",
+"fi": "Rauhoitettu puu"
+},
+"72330": {
+"en": "Ancient relic",
+"fi": "Muinaisjäännös"
+},
+"72340": {
+"en": "Other protected feature",
+"fi": "Muu rauhoitettu kohde"
+},
+"72400": {
+"en": "Protected area (removed feature)",
+"fi": "Rauhoitettu alue (poistunut kohde)"
+},
+"72401": {
+"en": "Protected area name (removed feature)",
+"fi": "Rauhoitetun alueen nimi (poistunut kohde)"
+},
+"72402": {
+"en": "Protected area definition (removed feature)",
+"fi": "Rauhoitetun alueen selite (poistunut kohde)"
+},
+"72403": {
+"en": "Ancient relic name",
+"fi": "Muinaisjäännöksen nimi"
+},
+"72404": {
+"en": "Ancient relic definition",
+"fi": "Muinaisjäännöksen selite"
+},
+"72410": {
+"en": "Protected boulder",
+"fi": "Rauhoitettu kivi"
+},
+"72420": {
+"en": "Protected tree",
+"fi": "Rauhoitettu puu"
+},
+"72440": {
+"en": "Other protected feature",
+"fi": "Muu rauhoitettu kohde"
+},
+"72500": {
+"en": "Protected forest",
+"fi": "Suojametsä"
+},
+"72501": {
+"en": "Protection forest definition",
+"fi": "Suojametsän selite"
+},
+"72502": {
+"en": "Natural park name",
+"fi": "Luonnonpuiston nimi"
+},
+"72600": {
+"en": "Natural forest (removed feature)",
+"fi": "Luonnonhoitometsä (poistunut kohde)"
+},
+"72601": {
+"en": "National park name",
+"fi": "Kansallispuiston nimi"
+},
+"72602": {
+"en": "Special natural forest definition (removed feature)",
+"fi": "Luonnonhoitometsän selite (poistunut kohde)"
+},
+"72603": {
+"en": "National park definition",
+"fi": "Kansallispuiston selite"
+},
+"72604": {
+"en": "Natural park definition",
+"fi": "Luonnonpuiston selite"
+},
+"72700": {
+"en": "Wilderness area",
+"fi": "Erämaa-alue"
+},
+"72701": {
+"en": "Wilderness area name",
+"fi": "Erämaa-alueen nimi"
+},
+"72702": {
+"en": "Wilderness area definition",
+"fi": "Erämaa-alueen selite"
+},
+"72800": {
+"en": "Hiking area",
+"fi": "Retkeilyalue"
+},
+"72801": {
+"en": "Hiking area name",
+"fi": "Retkeilyalueen nimi"
+},
+"72802": {
+"en": "Hiking area definition",
+"fi": "Retkeilyalueen selite"
+},
+"74330": {
+"en": "Ancient relic",
+"fi": "Muinaisjäännös"
+},
+"82100": {
+"en": "Outer limit of territorial sea",
+"fi": "Aluemeren ulkoraja"
+},
+"82102": {
+"en": "Outer limit of territorial sea definition",
+"fi": "Aluemeren ulkorajan selite"
+},
+"82200": {
+"en": "Extreme limit of border zone",
+"fi": "Rajavyöhykkeen takaraja"
+},
+"82202": {
+"en": "Extreme limit of border zone definition",
+"fi": "Rajavyöhykkeen takarajan selite"
+},
+"82300": {
+"en": "Outer boundary of inland territorial waters",
+"fi": "Sisäisten aluevesien ulkoraja"
+},
+"82302": {
+"en": "Outer limit of inland territorial waters definition",
+"fi": "Sisäisten aluevesien ulkorajan selite"
+},
+"82400": {
+"en": "Inner and outer archipelago boundary",
+"fi": "Ulko- ja sisäsaariston raja"
+},
+"82402": {
+"en": "Inner and outer archipelago boundary definition",
+"fi": "Ulko- ja sisäsaariston rajan selite"
+},
+"82500": {
+"en": "National border marker",
+"fi": "Valtakunnan rajapyykki"
+},
+"82501": {
+"en": "National border marker name",
+"fi": "Valtakunnan rajapyykin nimi"
+},
+"84111": {
+"en": "State border",
+"fi": "Valtakunnan raja"
+},
+"84112": {
+"en": "Regional State Administrative Agency boundary",
+"fi": "Aluehallintoviraston toimialueen raja"
+},
+"84113": {
+"en": "Municipal border",
+"fi": "Kunnan raja"
+},
+"84114": {
+"en": "Non-demarcated border",
+"fi": "Käymätön raja"
+},
+"84115": {
+"en": "Provincial border",
+"fi": "Maakunnan raja"
+},
+"84200": {
+"en": "Municipality",
+"fi": "Kunta"
+},
+"84301": {
+"en": "Main town of province (non-maintainable feature)",
+"fi": "Läänin pääkaupunki (ei ylläpidettävä kohde)"
+},
+"84302": {
+"en": "Other city or town",
+"fi": "Muu kaupunki"
+},
+"84303": {
+"en": "Other municipality",
+"fi": "Muu kunta"
+},
+"85100": {
+"en": "Municipal administrative boundary definition",
+"fi": "Kunnan hallintorajan selite"
+},
+"92401": {
+"en": "Border marker name",
+"fi": "Rajapyykin nimi"
+},
+"9325": {
+"en": "Fence symbol (removed feature)",
+"fi": "Aitasymboli (poistunut kohde)"
+},
+"95111": {
+"en": "Triangle point, I class",
+"fi": "Kolmiopiste, I luokka"
+},
+"95112": {
+"en": "Triangle point, II class",
+"fi": "Kolmiopiste, II luokka"
+},
+"95113": {
+"en": "Triangle point, III class",
+"fi": "Kolmiopiste, III luokka"
+},
+"95211": {
+"en": "Benchmark, I class",
+"fi": "Korkeuskiintopiste, I luokka"
+},
+"95212": {
+"en": "Benchmark, II class",
+"fi": "Korkeuskiintopiste, II luokka"
+},
+"95213": {
+"en": "Benchmark,, III class",
+"fi": "Korkeuskiintopiste, III luokka"
+},
+"95214": {
+"en": "Benchmark, IV class",
+"fi": "Korkeuskiintopiste, IV luokka"
+},
+"95300": {
+"en": "Water scale",
+"fi": "Vesiasteikko"
+},
+"95302": {
+"en": "Water level height scale definition",
+"fi": "Vesiasteikon selite"
+},
+"96001": {
+"en": "Postal address",
+"fi": "Lähiosoite"
+},
+"96002": {
+"en": "Passage place",
+"fi": "Kulkupaikka"
+},
+"96010": {
+"en": "Rescue code point",
+"fi": "Pelastuskoodipiste"
+}
+}

@@ -19,6 +19,7 @@ func TestNativeInvocationRoundTrip(t *testing.T) {
 		{name: "browse", in: invocation("browse", map[string]string{"zim": "wiki.zim"})},
 		{name: "browse without archive", in: invocation("browse", nil)},
 		{name: "apps", in: invocation("apps", map[string]string{"app": "sqliteviz"})},
+		{name: "apps with launch path", in: invocation("apps", map[string]string{"app": "sqliteviz", "path": "index.html#/load?data_url={origin}%2Fdata%2Ffimea.sqlite&data_format=sqlite"})},
 		{name: "maps", in: invocation("maps", nil)},
 		{name: "chat", in: invocation("chat", map[string]string{"model": "gemma.gguf"})},
 		{name: "chat without model", in: invocation("chat", nil)},

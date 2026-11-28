@@ -123,7 +123,7 @@ func buildRasterSheets(root string, recipe catalog.Item, _ *catalog.Catalog, opt
 	// The sheets, tiles and MBTiles are several times the map's size and
 	// would otherwise stay on the vault. Files the tools container created
 	// may belong to root on Linux, so a failed removal only warns.
-	if err := os.RemoveAll(workdir); err != nil {
+	if err := removeBuildFiles(workdir); err != nil {
 		slog.Warn("raster-sheets: could not remove build files", "dir", workdir, "err", err)
 	}
 	return []manifest.RealizedEntry{{

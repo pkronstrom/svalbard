@@ -8,6 +8,8 @@ depth: comprehensive
 size_gb: 0.28
 description: FreeSewing documentation — sewing techniques, measurements and instructions for every FreeSewing design (crawled from freesewing.eu)
 strategy: build
+menu:
+  label: FreeSewing documentation
 
 # A crawl of the docs and design pages only; the showcase and blog are mostly
 # photos. The sitemap seeds the per-design option pages, which no page links

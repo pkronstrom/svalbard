@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -271,8 +272,8 @@ type typeDefault struct {
 	ActionID  string
 	// ArgsFunc builds action args from an entry. Nil means no args.
 	ArgsFunc func(e manifest.RealizedEntry) map[string]string
-	// OpenWithTool lists the entry only when a realized tool opens its type,
-	// and opens it in the first such tool.
+	// OpenWithTool lists the entry only when a realized app opens its type,
+	// and opens it in the first such app; each further app adds a row.
 	OpenWithTool bool
 }
 
@@ -443,9 +444,12 @@ func writeActionsConfig(root string, entries []manifest.RealizedEntry, presetNam
 		if !ok {
 			continue
 		}
-		// A database is listed once a tool that opens it is installed.
-		if td.OpenWithTool && len(relations[e.ID].OpenedBy) == 0 {
-			continue
+		// A database is listed once an app that opens it is installed.
+		var tools []string
+		if td.OpenWithTool {
+			if tools = appTools(relations[e.ID].OpenedBy, recipes); len(tools) == 0 {
+				continue
+			}
 		}
 
 		// Resolve menu metadata: recipe spec → type defaults → humanize.
@@ -521,7 +525,7 @@ func writeActionsConfig(root string, entries []manifest.RealizedEntry, presetNam
 		if actionID == "agent" {
 			args = map[string]string{"client": e.ID}
 		} else if td.OpenWithTool {
-			args = map[string]string{"app": relations[e.ID].OpenedBy[0]}
+			args = openWithArgs(e, recipes[tools[0]])
 		} else if td.ArgsFunc != nil {
 			args = td.ArgsFunc(e)
 		}
@@ -535,10 +539,23 @@ func writeActionsConfig(root string, entries []manifest.RealizedEntry, presetNam
 			Order:       order,
 			Action:      builtinAction(actionID, args),
 		})
+		for n := 1; n < len(tools); n++ {
+			tool := tools[n]
+			toolLabel := menuLabel(tool, menus)
+			grouped[group] = append(grouped[group], menuItem{
+				ID:          e.ID + "@" + tool,
+				Label:       label + " — open with " + toolLabel,
+				Description: "Open " + label + " in " + toolLabel + ".",
+				Subheader:   subheader,
+				Order:       order + n,
+				Action:      builtinAction(actionID, openWithArgs(e, recipes[tool])),
+			})
+		}
 	}
 	if documents := documentItems(entries, recipes, names); len(documents) > 0 {
 		grouped["library"] = append(grouped["library"], documents...)
 	}
+	noteCompanions(grouped, relations, menus)
 
 	// Add default "Chat" item (no model arg, auto-selects) when chat models exist.
 	// It leads the chat models, after the AI clients, so neither heading is
@@ -859,4 +876,76 @@ func relationsForEntries(entries []manifest.RealizedEntry, recipes map[string]ca
 		ids = append(ids, e.ID)
 	}
 	return catalog.ResolveRelations(known, ids)
+}
+
+// appTools keeps the tools that are apps: only an app can be handed an item
+// to open.
+func appTools(tools []string, recipes map[string]catalog.Item) []string {
+	var apps []string
+	for _, tool := range tools {
+		if recipes[tool].Type == "app" {
+			apps = append(apps, tool)
+		}
+	}
+	return apps
+}
+
+// openWithArgs opens e in tool: the tool's launch path for e's type, with
+// {item_url} filled in (see itemURL), rides along when the tool declares one.
+func openWithArgs(e manifest.RealizedEntry, tool catalog.Item) map[string]string {
+	args := map[string]string{"app": tool.ID}
+	for _, open := range tool.Opens {
+		if open.Type == e.Type && open.Launch != "" {
+			args["path"] = strings.ReplaceAll(open.Launch, "{item_url}", itemURL(e.RelativePath))
+			break
+		}
+	}
+	return args
+}
+
+// itemURL is a file's absolute URL on the app server, escaped as a query
+// value: {origin}, which the drive replaces with the server's escaped origin,
+// then the file's escaped path, escaped again. A tool decodes the query once
+// and fetches what it got, so a "#" or "%" in a file name stays in the path.
+func itemURL(relativePath string) string {
+	segments := strings.Split(filepath.ToSlash(relativePath), "/")
+	for i, segment := range segments {
+		segments[i] = url.PathEscape(segment)
+	}
+	return "{origin}" + url.QueryEscape("/"+strings.Join(segments, "/"))
+}
+
+// menuLabel is a recipe's menu label, else its humanized ID.
+func menuLabel(id string, menus map[string]catalog.MenuSpec) string {
+	if m, ok := menus[id]; ok && m.Label != "" {
+		return m.Label
+	}
+	return humanize(id)
+}
+
+// noteCompanions notes on each recipe's row the realized recipes that go
+// with it, named as their own rows are. The menu has no submenus, so the
+// partners' rows stay where their types put them.
+func noteCompanions(grouped map[string][]menuItem, relations map[string]catalog.Relations, menus map[string]catalog.MenuSpec) {
+	labels := make(map[string]string)
+	for _, items := range grouped {
+		for _, item := range items {
+			labels[item.ID] = item.Label
+		}
+	}
+	for _, items := range grouped {
+		for i := range items {
+			partners := relations[items[i].ID].Companions
+			if len(partners) == 0 || items[i].Note != "" {
+				continue
+			}
+			names := make([]string, len(partners))
+			for j, partner := range partners {
+				if names[j] = labels[partner]; names[j] == "" {
+					names[j] = menuLabel(partner, menus)
+				}
+			}
+			items[i].Note = "goes with " + strings.Join(names, ", ")
+		}
+	}
 }

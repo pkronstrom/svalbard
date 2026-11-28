@@ -41,3 +41,26 @@ func TestExecuteToolCommandKillsTheContainerOnCancel(t *testing.T) {
 		t.Errorf("killed %q, want %s", lines[1], name)
 	}
 }
+
+// Paths reach the container as its mounts, including named inputs such as
+// gdal raster calc's L=/path; other key=value options are left alone.
+func TestExecuteToolCommandTranslatesNamedPaths(t *testing.T) {
+	dir := t.TempDir()
+	root, work := filepath.Join(dir, "vault"), filepath.Join(dir, "work")
+	record := filepath.Join(dir, "calls")
+	fake := filepath.Join(dir, "docker")
+	if err := os.WriteFile(fake, []byte("#!/bin/sh\necho \"$@\" > '"+record+"'\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	previous := dockerClient
+	dockerClient = fake
+	t.Cleanup(func() { dockerClient = previous })
+	args := []string{"-i", "L=" + filepath.Join(work, "a.tif"), "-L", "water:" + filepath.Join(work, "w.json"), "/vsizip/" + filepath.Join(work, "s.zip"), filepath.Join(root, "maps", "out.pmtiles"), "-wo", "INIT_DEST=0", "--opt=" + work}
+	if _, err := executeToolCommand(context.Background(), root, work, "image", "gdal", args); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(record)
+	if !strings.HasSuffix(strings.TrimSpace(string(data)), "image gdal -i L=/work/a.tif -L water:/work/w.json /vsizip//work/s.zip /vault/maps/out.pmtiles -wo INIT_DEST=0 --opt="+work) {
+		t.Fatalf("docker args = %s", data)
+	}
+}

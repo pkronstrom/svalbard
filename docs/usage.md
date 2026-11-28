@@ -407,7 +407,7 @@ menu:
 
 ### Personal recipes
 
-The same folder takes any other recipe that does not belong in the public catalog, such as a personal mirror or a source that may not be redistributed: one recipe YAML per file, in the format of `recipes/`, with a `type` and something to download (`url`, `url_pattern`, `platforms`, `bundle`, `build` or `packages`). Development builds also read the repo's gitignored `local/recipes/`. `svalbard add <id>` and custom presets use them like built-ins, and the vault keeps a copy as it does for a collection. A file is skipped with a warning if its id matches a built-in or an earlier personal recipe, starts with `local:` (reserved for imports), or it has no `type` or nothing to download.
+The same folder takes any other recipe that does not belong in the public catalog, such as a personal mirror or a source that may not be redistributed: one recipe YAML per file, in the format of `recipes/`, with a `type` and something to download (`url`, `url_pattern`, `platforms`, `bundle`, `build` or `packages`). Development builds also read the repo's gitignored `local/recipes/`. `svalbard add <id>` and custom presets use them like built-ins, and the vault keeps a copy as it does for a collection. A file is skipped with a warning if its id matches a built-in or an earlier personal recipe, starts with `local:` (reserved for imports), or it has no `type` or nothing to download. A personal recipe may name `companions:` (other recipes that go with it), but one that sets `serves` or `opens`, or names a companion the catalog does not have, is skipped with a warning.
 
 ## The wiki
 

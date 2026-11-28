@@ -111,13 +111,7 @@ func NewRootCommand() *cobra.Command {
 			if required := m.Desired.Items[requested:]; len(required) > 0 {
 				fmt.Fprintf(out, "Includes required: %s\n", strings.Join(required, ", "))
 			}
-			for _, s := range commands.Suggestions(cat, m.Desired.Items, added) {
-				label := "Goes with"
-				if s.Kind == "opens" {
-					label = "Also opens this"
-				}
-				fmt.Fprintf(out, "%s: %s (svalbard add %s)\n", label, s.ID, s.ID)
-			}
+			printSuggestions(out, cat, m.Desired.Items, added)
 			fmt.Fprintf(out, "Run %q to download\n", applyCommand(vaultFlag))
 			for _, warning := range commands.DrafterWarnings(cat, m.Desired.Items) {
 				fmt.Fprintln(cmd.ErrOrStderr(), warning)
@@ -432,6 +426,18 @@ func newInitCommand() *cobra.Command {
 	return cmd
 }
 
+// printSuggestions prints the tools and companions that go with the added
+// items and that desired does not hold yet.
+func printSuggestions(out io.Writer, cat *catalog.Catalog, desired, added []string) {
+	for _, s := range commands.Suggestions(cat, desired, added) {
+		label := "Goes with"
+		if s.Kind == "opens" {
+			label = "Also opens this"
+		}
+		fmt.Fprintf(out, "%s: %s (svalbard add %s)\n", label, s.ID, s.ID)
+	}
+}
+
 // initWithoutWizard creates a vault from flags, with the same result the
 // wizard produces for the same choices.
 func initWithoutWizard(cmd *cobra.Command, args []string, presetName string, add []string) error {
@@ -479,6 +485,9 @@ func initWithoutWizard(cmd *cobra.Command, args []string, presetName string, add
 		sizeOf(cat, ids, platforms), strings.Join(platforms, ", "))
 	if cluster, err := commands.ClusterSize(path); err == nil {
 		commands.WriteClusterWarning(cmd.ErrOrStderr(), commands.EstimateSpace(cat, ids, platforms, cluster))
+	}
+	if addedIDs, err := commands.ExpandItemRefs(cat, add); err == nil {
+		printSuggestions(out, cat, ids, addedIDs)
 	}
 	if runApply, _ := cmd.Flags().GetBool("apply"); !runApply {
 		fmt.Fprintf(out, "Run \"svalbard apply --vault %s\" to download\n", path)
@@ -613,7 +622,7 @@ func newCatalogCommand() *cobra.Command {
 			if len(args) == 1 {
 				if _, ok := cat.RecipeByID(args[0]); ok {
 					for _, line := range commands.RelationLines(cat, args[0]) {
-						fmt.Fprintln(cmd.OutOrStdout(), "  "+line)
+						fmt.Fprintln(cmd.OutOrStdout(), "  "+args[0]+": "+line)
 					}
 				}
 			}

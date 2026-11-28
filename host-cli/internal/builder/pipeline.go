@@ -59,6 +59,12 @@ func buildPipeline(root string, recipe catalog.Item, _ *catalog.Catalog, opts Op
 		return nil, err
 	}
 
+	if recipe.Build.Builder != "" {
+		if err := stageBuilder(workdir, recipe.Build.Builder); err != nil {
+			return nil, fmt.Errorf("pipeline %s: %w", recipe.ID, err)
+		}
+	}
+
 	// Build template vars from recipe build config + well-known paths.
 	vars := buildTemplateVars(root, recipe, workdir, outputDir, outputFile)
 	procedures, err := CompileProcedures(recipe.Build.Steps, vars)
@@ -73,6 +79,18 @@ func buildPipeline(root string, recipe catalog.Item, _ *catalog.Catalog, opts Op
 	entry, err := recordOutput(root, recipe, typeDir, outputDir, outputFile)
 	if err != nil {
 		return nil, err
+	}
+	// The output is in place, so the build files (an npm builder's
+	// node_modules alone can be hundreds of MB) leave the stick. A failed
+	// build returns above and keeps them for a look or a resumed retry.
+	if !removableWorkdir(root, recipe.ID, workdir) {
+		slog.Warn("pipeline: not removing build files outside the recipe's own staging folder", "id", recipe.ID, "dir", workdir)
+	} else {
+		if err := removeBuildFiles(workdir); err != nil {
+			slog.Warn("pipeline: could not remove build files", "id", recipe.ID, "err", err)
+			emit(opts, BuildEvent{RecipeID: recipe.ID, State: EventLog, Message: err.Error()})
+		}
+		_ = os.Remove(filepath.Dir(workdir))
 	}
 	return []manifest.RealizedEntry{entry}, nil
 }
@@ -89,12 +107,38 @@ func buildTemplateVars(root string, recipe catalog.Item, workdir, outputDir, out
 	}
 	if recipe.Build != nil {
 		vars["source_url"] = recipe.Build.SourceURL
+		if recipe.Build.Builder != "" {
+			vars["builder"] = builderDir(workdir)
+		}
 		// Inject arbitrary build config values (bbox, maxzoom, etc.)
 		for k, v := range recipe.Build.Config {
 			vars[k] = v
 		}
 	}
 	return vars
+}
+
+// builderDir is where a recipe's builder files are staged. It sits inside the
+// workdir, so Docker steps see it as /work/builder.
+func builderDir(workdir string) string {
+	return filepath.Join(workdir, "builder")
+}
+
+// stageBuilder replaces <workdir>/builder with a fresh copy of the named
+// builder from the embedded catalog, so no file from an earlier run survives.
+func stageBuilder(workdir, name string) error {
+	files, err := catalog.BuilderFiles(name)
+	if err != nil {
+		return err
+	}
+	dir := builderDir(workdir)
+	if err := removeBuildFiles(dir); err != nil {
+		return fmt.Errorf("builder %q: %w", name, err)
+	}
+	if err := os.CopyFS(dir, files); err != nil {
+		return fmt.Errorf("builder %q: %w", name, err)
+	}
+	return nil
 }
 
 // resolve replaces {var} placeholders in s with values from vars.
@@ -170,11 +214,15 @@ func readMagic(path string) ([]byte, error) {
 }
 
 // stepExec finds a tool and runs it with args.
-// Resolution order: drive bin/<platform>/ → PATH → Docker.
+// Resolution order: drive bin/<platform>/ → PATH → Docker. Tools that
+// hostToolAllowed rejects always run in Docker.
 // dockerImage overrides the default svalbard-tools container when non-empty.
 // workdir is the build temp directory, mounted into Docker as /work.
 func stepExec(ctx context.Context, root, workdir, tool string, args []string, dockerImage string) error {
-	toolPath := findTool(root, tool)
+	toolPath := ""
+	if hostToolAllowed(tool) {
+		toolPath = findTool(root, tool)
+	}
 	slog.Info("exec", "tool", tool, "args", args)
 
 	if toolPath != "" {
@@ -197,9 +245,34 @@ func stepExec(ctx context.Context, root, workdir, tool string, args []string, do
 	if err != nil {
 		return err
 	}
-	// Translate host paths to container paths:
-	//   vault root → /vault
-	//   workdir    → /work
+	translated := containerArgs(root, workdir, args)
+	slog.Info("exec via docker", "tool", tool, "image", image)
+	dockerArgs := []string{"run", "--rm"}
+	dockerArgs = append(dockerArgs, ContainerUserArgs(image)...)
+	dockerArgs = append(dockerArgs, "-v", root+":/vault")
+	written := vaultPaths(translated)
+	if workdir != "" {
+		dockerArgs = append(dockerArgs, "-v", workdir+":/work")
+		written = append([]string{"/work"}, written...)
+	}
+	dockerArgs = append(dockerArgs, image)
+	dockerArgs = append(dockerArgs, ContainerCommand(image, tool, translated, written)...)
+	cmd := exec.CommandContext(ctx, dockerClient, dockerArgs...)
+	var buf bytes.Buffer
+	cmd.Stderr = &buf
+	cmd.Stdout = &buf
+	if err := cmd.Run(); err != nil {
+		slog.Warn("docker exec failed", "tool", tool, "image", image, "output", tailOf(buf.String(), 2000))
+		return fmt.Errorf("%w\n%s", err, tailOf(buf.String(), 500))
+	}
+	return nil
+}
+
+// containerArgs translates host paths in args to the container mounts:
+//
+//	vault root → /vault
+//	workdir    → /work
+func containerArgs(root, workdir string, args []string) []string {
 	translated := make([]string, len(args))
 	for i, arg := range args {
 		if workdir != "" && strings.HasPrefix(arg, workdir+string(filepath.Separator)) {
@@ -216,25 +289,18 @@ func stepExec(ctx context.Context, root, workdir, tool string, args []string, do
 		}
 		translated[i] = arg
 	}
-	slog.Info("exec via docker", "tool", tool, "image", image)
-	dockerArgs := []string{
-		"run", "--rm",
-		"-v", root + ":/vault",
+	return translated
+}
+
+// vaultPaths are the args that name a path under the /vault mount.
+func vaultPaths(args []string) []string {
+	var paths []string
+	for _, arg := range args {
+		if strings.HasPrefix(arg, "/vault/") {
+			paths = append(paths, arg)
+		}
 	}
-	if workdir != "" {
-		dockerArgs = append(dockerArgs, "-v", workdir+":/work")
-	}
-	dockerArgs = append(dockerArgs, image, tool)
-	dockerArgs = append(dockerArgs, translated...)
-	cmd := exec.CommandContext(ctx, "docker", dockerArgs...)
-	var buf bytes.Buffer
-	cmd.Stderr = &buf
-	cmd.Stdout = &buf
-	if err := cmd.Run(); err != nil {
-		slog.Warn("docker exec failed", "tool", tool, "image", image, "output", tailOf(buf.String(), 2000))
-		return fmt.Errorf("%w\n%s", err, tailOf(buf.String(), 500))
-	}
-	return nil
+	return paths
 }
 
 // tailOf returns the last n characters of s.
@@ -268,7 +334,7 @@ func stepVerify(path string, notEmpty bool, minSize int64) error {
 }
 
 func toolsImage(tool, requested string) (string, error) {
-	if requested != "" && requested != BaseToolsImage && requested != BrowserToolsImage {
+	if requested != "" && requested != BaseToolsImage && requested != BrowserToolsImage && requested != NodeToolsImage {
 		return "", fmt.Errorf("tool %s requests unsupported image %s", tool, requested)
 	}
 	if requested != "" {
@@ -277,8 +343,22 @@ func toolsImage(tool, requested string) (string, error) {
 	switch tool {
 	case "zimit", "warc2zim", "browsertrix-crawler":
 		return BrowserToolsImage, nil
+	case "npm", "npx", "node":
+		return NodeToolsImage, nil
 	default:
 		return BaseToolsImage, nil
+	}
+}
+
+// hostToolAllowed reports whether a tool may run from the drive or the host
+// PATH. Node and browser tools always run in their pinned container, so a
+// host install never changes what gets built.
+func hostToolAllowed(tool string) bool {
+	switch tool {
+	case "npm", "npx", "node", "zimit", "warc2zim", "browsertrix-crawler":
+		return false
+	default:
+		return true
 	}
 }
 

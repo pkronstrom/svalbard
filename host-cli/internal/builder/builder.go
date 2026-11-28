@@ -21,9 +21,10 @@ import (
 )
 
 const (
-	ToolsImageVersion  = "0.6.0"
+	ToolsImageVersion  = "0.9.0"
 	BaseToolsImage     = "ghcr.io/pkronstrom/svalbard-tools:" + ToolsImageVersion
 	BrowserToolsImage  = "ghcr.io/pkronstrom/svalbard-tools:" + ToolsImageVersion + "-browser"
+	NodeToolsImage     = "ghcr.io/pkronstrom/svalbard-tools:" + ToolsImageVersion + "-node"
 	DefaultDockerImage = BaseToolsImage
 )
 
@@ -76,6 +77,10 @@ func Dispatch(recipe catalog.Item) (Func, bool) {
 		return buildRasterSheets, true
 	case "osm-extract":
 		return buildOSMExtract, true
+	case "forest-habitats":
+		return buildForestHabitats, true
+	case "mml-topo":
+		return buildMMLTopo, true
 	case "web-launcher":
 		return func(root string, recipe catalog.Item, _ *catalog.Catalog, opts Options) ([]manifest.RealizedEntry, error) {
 			return weblauncher.Install(root, recipe.ID, recipe.Type, opts.Platforms)
@@ -95,6 +100,9 @@ func Dispatch(recipe catalog.Item) (Func, bool) {
 // and executes it. This provides backward compatibility for existing recipes
 // that use family: app-bundle with source_url or assets.
 func buildAppBundleAsPipeline(root string, recipe catalog.Item, cat *catalog.Catalog, opts Options) ([]manifest.RealizedEntry, error) {
+	// Build points at the catalog's spec; the steps belong to this build only.
+	spec := *recipe.Build
+	recipe.Build = &spec
 	switch {
 	case recipe.Build.SourceURL != "":
 		recipe.Build.Steps = []catalog.BuildStep{

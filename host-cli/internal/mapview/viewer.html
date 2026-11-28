@@ -31,6 +31,16 @@ input { accent-color:#35585e; }
 .maplibregl-ctrl-scale { border-color:#171b1c !important; background:rgb(247 247 242 / .85) !important; color:#171b1c; font:11px/1.3 "Plex Mono",ui-monospace,monospace; }
 .maplibregl-ctrl-attrib { background:rgb(247 247 242 / .85) !important; font:11px/1.4 "Plex Mono",ui-monospace,monospace; }
 .maplibregl-ctrl-attrib a { color:#4c5a59; }
+/* A tapped feature's details, as a catalogue slip pinned to the map. */
+.maplibregl-popup-content { font:16px/1.35 "EB Garamond",Georgia,serif; color:#171b1c; max-width:min(320px,80vw); max-height:45dvh; overflow:auto; padding:10px 28px 10px 12px; border:1px solid #687774; border-radius:0; box-shadow:none; background:#f7f7f2; }
+.maplibregl-popup-close-button { width:28px; height:28px; font-size:20px; color:#29474b; }
+.maplibregl-popup-tip { display:none; }
+.feature-details h2 { margin:0 0 4px; font:12px/1.6 "Plex Mono",ui-monospace,monospace; text-transform:uppercase; letter-spacing:.1em; color:#4c5a59; }
+.feature-details h3 { margin:0 0 6px; font:400 18px/1.25 "EB Garamond",Georgia,serif; }
+.feature-details dl { display:grid; grid-template-columns:auto 1fr; gap:3px 10px; margin:0; font-size:15px; }
+.feature-details dt { color:#4c5a59; font:12px/1.7 "Plex Mono",ui-monospace,monospace; }
+.feature-details dd { margin:0; overflow-wrap:anywhere; }
+.feature-details + .feature-details { margin-top:10px; padding-top:8px; border-top:1px solid #c1c9c3; }
 @media(max-width:580px){body{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto;height:100dvh}#map{height:100%}aside{max-height:30dvh;border-left:0;border-top:1px solid #687774;padding:6px 12px}#coordinates{margin:4px 0}}
 </style>
 </head>
@@ -148,6 +158,42 @@ function protomapsLayers(source) {
   ];
 }
 
+// The topographic database as a maastokartta in the atlas palette: water,
+// farmland and mires under contours, roads and paths by class, then
+// buildings, outdoor features and names. Water has no outline: MTK splits
+// lakes along its map sheet edges, and an outline would draw those seams.
+function topoLayers(source, names) {
+  const layer = (id, type, sourceLayer, extra) => names.includes(sourceLayer) ? [{id:source+'-'+id, type, source, 'source-layer':sourceLayer, ...extra}] : [];
+  const polygons = ['==',['geometry-type'],'Polygon'];
+  const roadWidth = cls => ['interpolate',['exponential',1.4],['zoom'],8,['case',['<',cls,12131],1.2,0.5],15,['case',['<',cls,12131],5,['<',cls,12141],3.2,1.8]];
+  return [
+    ...layer('farmland','fill','farmland',{paint:{'fill-color':'#f1ecd2','fill-opacity':0.9}}),
+    ...layer('meadow','fill','meadow',{paint:{'fill-color':atlas.grass}}),
+    ...layer('built-up','fill','built_up',{paint:{'fill-color':atlas.urban,'fill-opacity':0.8}}),
+    ...layer('rock','fill','rock',{paint:{'fill-color':'#e2ded3'}}),
+    ...layer('mire','fill','mire',{paint:{'fill-color':'#e4eae0','fill-opacity':0.9}}),
+    ...layer('mire-stipple','fill','mire',{paint:{'fill-pattern':'stipple'}}),
+    ...layer('water','fill','water',{filter:polygons,paint:{'fill-color':atlas.sea}}),
+    ...layer('protected','line','protected',{paint:{'line-color':'#5f8a4f','line-width':zoomed(6,0.8,14,2.4),'line-dasharray':[3,2],'line-opacity':0.8}}),
+    ...layer('contour','line','contour',{paint:{'line-color':atlas.boundary,'line-opacity':0.6,
+      // Every fourth 5 m contour (20 m) is an index contour, drawn heavier.
+      'line-width':['interpolate',['exponential',1.4],['zoom'],11,['case',['==',['%',['coalesce',['get','elevation_m'],1],20],0],0.5,0.2],15,['case',['==',['%',['coalesce',['get','elevation_m'],1],20],0],1.1,0.5]]}}),
+    ...layer('stream','line','stream',{paint:{'line-color':atlas.river,'line-width':zoomed(11,0.5,15,1.4)}}),
+    ...layer('cliff','line','cliff',{paint:{'line-color':atlas.ink,'line-width':zoomed(12,0.7,15,1.6)}}),
+    ...layer('powerline','line','powerline',{paint:{'line-color':atlas.minor,'line-width':0.6}}),
+    ...layer('railway','line','railway',{paint:{'line-color':atlas.ink,'line-width':zoomed(7,0.8,15,2.2),'line-dasharray':[4,2]}}),
+    ...layer('path','line','path',{paint:{'line-color':atlas.path,'line-width':zoomed(12,0.7,16,1.8),'line-dasharray':[2,1.5]}}),
+    ...layer('road-casing','line','road',{minzoom:11,paint:{'line-color':atlas.ink,'line-opacity':0.35,'line-gap-width':roadWidth(['get','_class']),'line-width':0.6}}),
+    ...layer('road','line','road',{paint:{'line-color':['case',['<',['get','_class'],12131],'#e7c68a','#fbfaf4'],'line-width':roadWidth(['get','_class'])}}),
+    ...layer('building','fill','building',{minzoom:13,paint:{'fill-color':atlas.building,'fill-outline-color':atlas.buildingLine}}),
+    ...layer('outdoor','circle','outdoor',{paint:{'circle-color':'#b5562f','circle-radius':zoomed(12,2,16,5),'circle-stroke-color':atlas.halo,'circle-stroke-width':1}}),
+    ...layer('spot-height','symbol','spot_height',{layout:{'text-field':['to-string',['get','elevation_m']],'text-font':mono,'text-size':10},paint:{'text-color':atlas.muted,...halo}}),
+    ...layer('labels','symbol','label',{layout:{'text-field':['get','name'],'text-font':serif,
+      'text-size':['interpolate',['linear'],['zoom'],8,10,15,['min',22,['max',11,['/',['coalesce',['get','_size'],120],10]]]],
+      'symbol-sort-key':['-',0,['coalesce',['get','_size'],0]],'text-padding':4,'text-max-width':8},paint:{'text-color':atlas.label,...halo}})
+  ];
+}
+
 // Any other basemap or overlay is styled per source layer.
 function paints(config, name) {
   if (config.Category !== 'basemap') {
@@ -173,6 +219,7 @@ function vectorLayers(config, source, metadata) {
   if (!names.length && config.SourceLayer) names.push(config.SourceLayer);
   if (!names.length) throw Error('Archive does not identify any vector layers');
   if (config.Category === 'basemap' && ['earth','water','roads','places'].every(n => names.includes(n))) return protomapsLayers(source);
+  if (['mire','contour'].every(n => names.includes(n))) return topoLayers(source, names);
   // Other archives list layers alphabetically. Paint land and water before buildings and roads.
   const order = ['earth','landcover','landuse','water','buildings','boundaries','transit','roads','places'];
   const rank = name => order.includes(name) ? order.indexOf(name) : 3.5;
@@ -347,6 +394,40 @@ async function start() {
     });
     fit.disabled=!loaded.some(a=>a.input.checked);
     fit.onclick=fitVisible;
+    // Tap or click an overlay feature to read its properties.
+    const overlayOf = new Map();
+    for (const a of loaded) if (a.config.Category !== 'basemap') for (const layer of a.layers) overlayOf.set(layer.id, a);
+    const visibleOverlays = () => [...overlayOf.keys()].filter(id => overlayOf.get(id).input.checked);
+    const hitBox = point => [[point.x-6,point.y-6],[point.x+6,point.y+6]];
+    map.on('mousemove', event => {
+      const ids = visibleOverlays();
+      map.getCanvas().style.cursor = ids.length && map.queryRenderedFeatures(hitBox(event.point),{layers:ids}).length ? 'pointer' : '';
+    });
+    let popup;
+    map.on('click', event => {
+      const ids = visibleOverlays();
+      if (!ids.length) return;
+      const seen = new Set(), sections = [];
+      // Areas answer for the exact point; small points and thin lines get a margin.
+      // At low zoom one point can sit under several merged areas; the topmost
+      // area answers for its overlay. Nearby points each get their own slip.
+      let hits = map.queryRenderedFeatures(event.point,{layers:ids});
+      const exact = hits.length > 0;
+      if (!exact) hits = map.queryRenderedFeatures(hitBox(event.point),{layers:ids});
+      for (const feature of hits) {
+        const a = overlayOf.get(feature.layer.id);
+        const area = /Polygon/.test(feature.geometry.type);
+        const key = exact || area ? a.source : a.source + ':' + (feature.id ?? JSON.stringify(feature.properties));
+        if (seen.has(key) || sections.length >= 3) continue;
+        seen.add(key);
+        sections.push(featureDetails(a.config, feature.properties));
+      }
+      popup?.remove();
+      if (!sections.length) return;
+      const body = document.createElement('div');
+      body.append(...sections);
+      popup = new maplibregl.Popup({maxWidth:'none', focusAfterOpen:false}).setLngLat(event.lngLat).setDOMContent(body).addTo(map);
+    });
     for (const a of loaded) {
       a.input.disabled = false;
       a.input.addEventListener('change', () => {
@@ -358,6 +439,35 @@ async function start() {
       });
     }
   });
+}
+// One overlay feature as a slip: the layer, the feature's name, then its
+// other properties. Identifiers, projected coordinates and tile bookkeeping
+// are left out.
+function featureDetails(config, properties) {
+  const section = document.createElement('section');
+  section.className = 'feature-details';
+  const heading = document.createElement('h2');
+  heading.textContent = config.Name;
+  section.append(heading);
+  const entries = Object.entries(properties || {}).filter(([key, value]) =>
+    value !== null && value !== '' && !/^(id|fid|ogc_fid|gml_id|objectid|x|y|easting|northing|_.*|tippecanoe.*)$/i.test(key));
+  const nameKey = entries.find(([key]) => /^(name|nimi|label|title)$/i.test(key));
+  if (nameKey) {
+    const title = document.createElement('h3');
+    title.textContent = String(nameKey[1]);
+    section.append(title);
+  }
+  const list = document.createElement('dl');
+  for (const [key, value] of entries.slice(0, 14)) {
+    if (nameKey && key === nameKey[0]) continue;
+    const term = document.createElement('dt'), detail = document.createElement('dd');
+    term.textContent = key.replace(/[_-]+/g, ' ').replace(/^./, c => c.toUpperCase());
+    const text = String(value);
+    detail.textContent = text.length > 300 ? text.slice(0, 297) + '…' : text;
+    list.append(term, detail);
+  }
+  if (list.childElementCount) section.append(list);
+  return section;
 }
 start().catch(error => report(error.message));
 </script>

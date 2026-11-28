@@ -20,7 +20,20 @@ type BuildSpec struct {
 	Steps               []BuildStep       `yaml:"steps,omitempty"`
 	ArchiveRules        []ArchiveRule     `yaml:"archive_rules,omitempty"`
 	Bands               []RasterBand      `yaml:"bands,omitempty"`
+	Habitats            []BuildHabitat    `yaml:"habitats,omitempty"`
 	Config              map[string]string `yaml:"-"`
+}
+
+// BuildHabitat is one forest-habitats class and what a forager finds there.
+// Mushrooms are listed by the dominant tree (pine, spruce, birch), since most
+// edible mushrooms grow with particular trees.
+type BuildHabitat struct {
+	Code      int               `yaml:"code" json:"code"`
+	Name      string            `yaml:"name" json:"name"`
+	Berries   string            `yaml:"berries,omitempty" json:"berries,omitempty"`
+	Herbs     string            `yaml:"herbs,omitempty" json:"herbs,omitempty"`
+	Mushrooms map[string]string `yaml:"mushrooms,omitempty" json:"mushrooms,omitempty"`
+	Caution   string            `yaml:"caution,omitempty" json:"caution,omitempty"`
 }
 
 // RasterBand is one zoom range of a raster-sheets build and the directory of
@@ -33,8 +46,9 @@ type RasterBand struct {
 
 // BuildAsset is one URL copied into an app or data bundle.
 type BuildAsset struct {
-	URL  string `yaml:"url"`
-	Dest string `yaml:"dest"`
+	URL    string `yaml:"url"`
+	Dest   string `yaml:"dest"`
+	SHA256 string `yaml:"sha256,omitempty" json:",omitempty"`
 }
 
 // BuildTable describes a table produced by a structured reference builder.
@@ -75,7 +89,7 @@ func (b *BuildSpec) UnmarshalYAML(value *yaml.Node) error {
 		"family": true, "source_url": true, "output": true, "builder": true,
 		"assets": true, "tables": true, "layers": true, "requires": true,
 		"network": true, "estimated_download_gb": true, "estimated_work_gb": true,
-		"steps": true, "archive_rules": true, "bands": true,
+		"steps": true, "archive_rules": true, "bands": true, "habitats": true,
 	}
 	for key, node := range raw {
 		if known[key] {

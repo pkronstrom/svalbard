@@ -1,6 +1,6 @@
 id: sqliteviz
 type: app
-opens: [sqlite]
+opens: [{type: sqlite, launch: "index.html#/load?data_url={item_url}&data_format=sqlite"}]
 display_group: tools
 tags: [data, database]
 depth: reference-only

@@ -3,25 +3,105 @@ type: pmtiles
 display_group: maps
 tags: [food, foraging, survival]
 depth: comprehensive
-size_gb: 0.04
+size_gb: 0.05
 description: >
-  Foraging habitat map — edible berries, mushrooms, and herbs by Finnish
-  forest type. Derived from LUKE MS-NFI 2023 forest inventory rasters.
-strategy: download
-path: generated/foraging-habitats-fi.pmtiles
-# url: <remote-url-tbd>
-builder: foraging-habitats-fi-pmtiles.py
-layer_name: foraging
+  Foraging habitat map: which berries, mushrooms and herbs grow where, by
+  Finnish forest and mire type, at 500 m. Derived from the LUKE MS-NFI 2023
+  forest inventory.
+strategy: build
+
+# Built from the six national 16 m rasters (5.3 GB, kept on the host for the
+# next build; SVALBARD_CACHE_DIRS is searched first). Species associations are
+# indicative and come from the habitats table below.
+build:
+  family: forest-habitats
+  estimated_download_gb: 5.3
+  estimated_work_gb: 1
+  cell_size: 500
+  simplify: 150
+  layer_name: foraging
+  min_zoom: 5
+  max_zoom: 12
+  note: "Suuntaa-antava / Indicative only: tunnista ennen käyttöä / identify before eating"
+  caution_spruce: "Korvasieni (false morel): myrkyllinen raakana, vaatii esikäsittelyn / toxic raw, must be parboiled"
+  caution_pine: "Korvasieni (false morel): myrkyllinen raakana, vaatii esikäsittelyn / toxic raw, must be parboiled"
+  assets:
+    - url: https://www.nic.funet.fi/index/geodata/luke/vmi/2023/maaluokka_vmi1x_1923.tif
+      dest: maaluokka.tif
+      sha256: 0fbe5aed93a3c5985f13e09713d3da5788ba6f6c9d5fdcd7ba996f2ca5104916
+    - url: https://www.nic.funet.fi/index/geodata/luke/vmi/2023/paatyyppi_vmi1x_1923.tif
+      dest: paatyyppi.tif
+      sha256: c5bf32615727b6bdc79564a12d2a5e2ec9ce8e70dcab8cfb38452712766da47e
+    - url: https://www.nic.funet.fi/index/geodata/luke/vmi/2023/kasvupaikka_vmi1x_1923.tif
+      dest: kasvupaikka.tif
+      sha256: 72672f9d71fe4dfef1b26362a9cb1d738ebe61791bfd1f938b4b49ba475fb6b9
+    - url: https://www.nic.funet.fi/index/geodata/luke/vmi/2023/manty_vmi1x_1923.tif
+      dest: manty.tif
+      sha256: 38ee7b6e23957931ae1632686d917ed1460185582965293d790061b1f72c12ef
+    - url: https://www.nic.funet.fi/index/geodata/luke/vmi/2023/kuusi_vmi1x_1923.tif
+      dest: kuusi.tif
+      sha256: e2acda8e574162100453dde555ab8af28da79794e987569fbe152569c32f0f53
+    - url: https://www.nic.funet.fi/index/geodata/luke/vmi/2023/koivu_vmi1x_1923.tif
+      dest: koivu.tif
+      sha256: 6db4b55fda633646cebbfa6f2a95536754475fdd4b6332bcfc6d6933c4caf291
+  habitats:
+    - code: 1
+      name: Lehtometsä / Herb-rich forest
+      berries: Vadelma (raspberry) Jul–Aug
+      herbs: Nokkonen (nettle) May–Jul, Vuohenputki (ground elder) May–Jun, Ketunleipä (wood sorrel) May–Sep, Mesiangervo (meadowsweet, tea) Jun–Aug
+      caution: "Kielo (lily of the valley) ja sudenmarja (herb-Paris): myrkyllisiä / poisonous"
+    - code: 2
+      name: Lehtomainen kangas / Mixed berry forest (OMT)
+      berries: Mustikka (bilberry) Jul–Aug, Vadelma (raspberry) Jul–Aug
+      herbs: Ketunleipä (wood sorrel) May–Sep
+      mushrooms:
+        birch: Kantarelli (chanterelle) Jul–Sep
+    - code: 3
+      name: Mustikkametsä / Bilberry forest (MT)
+      berries: Mustikka (bilberry) Jul–Aug, best habitat
+      mushrooms:
+        spruce: Herkkutatti (cep) Aug–Oct, Suppilovahvero (trumpet chanterelle) Sep–Nov
+        birch: Kantarelli (chanterelle) Jul–Sep, Koivunpunikkitatti (birch bolete) Jul–Oct
+        pine: Kangastatti (pine bolete) Aug–Oct
+    - code: 4
+      name: Puolukkametsä / Lingonberry forest (VT)
+      berries: Puolukka (lingonberry) Aug–Oct, best habitat; Mustikka (bilberry) Jul–Aug
+      mushrooms:
+        spruce: Suppilovahvero (trumpet chanterelle) Sep–Nov
+        pine: Voitatti (slippery jack) Aug–Oct, Kangasrousku (rufous milkcap) Aug–Oct
+    - code: 5
+      name: Kuiva kangas ja kalliomaa / Dry heath and rocky ground (CT, ClT)
+      berries: Puolukka (lingonberry) Aug–Oct, Variksenmarja (crowberry) Aug–Sep
+      herbs: Kanerva (heather, tea) Jun–Aug
+      mushrooms:
+        pine: Voitatti (slippery jack) Aug–Oct
+    - code: 6
+      name: Korpi ja räme / Spruce and pine mire forest
+      berries: Lakka (cloudberry) Jul–Aug, Juolukka (bog bilberry) Aug–Sep, Karpalo (cranberry) Sep–Oct
+      herbs: Suopursu (Labrador tea), small amounts only
+      caution: "Myrkkykeiso (water hemlock): erittäin myrkyllinen / extremely poisonous"
+    - code: 7
+      name: Avosuo / Open bog
+      berries: Lakka (cloudberry) Jul–Aug, Karpalo (cranberry) Sep–Oct
+      herbs: Rahkasammal (sphagnum moss), wound dressing
+      caution: "Myrkkykeiso (water hemlock): erittäin myrkyllinen / extremely poisonous"
+    - code: 8
+      name: Tunturi ja lakimetsä / Fell and summit forest
+      berries: Variksenmarja (crowberry) Aug–Sep, Mustikka (bilberry) Aug, Puolukka (lingonberry) Aug–Sep, Juolukka (bog bilberry) Aug–Sep
 
 viewer:
   name: Foraging Habitats
   name_fi: Keräilykartta
   category: food
+  style:
+    polygons:
+      fill-color: ["match", ["get", "_habitat"], 1, "#6b8e3a", 2, "#7f9f5f", 3, "#3f5f8a", 4, "#a8443e", 5, "#c2a35a", 6, "#7a6a3a", 7, "#d48f2a", 8, "#8b7fa6", "#999999"]
+      fill-opacity: 0.32
 
 license:
   id: CC-BY-4.0
   attribution: >
     Derived from LUKE Multi-source National Forest Inventory 2023 (CC BY 4.0).
-    Species associations are indicative — identify before consuming.
-    Lajiyhdistelmät ovat suuntaa-antavia — tunnista ennen käyttöä.
+    Species associations are indicative; identify before eating.
+    Lajiyhdistelmät ovat suuntaa-antavia; tunnista ennen käyttöä.
   url: https://www.luke.fi/en/statistics

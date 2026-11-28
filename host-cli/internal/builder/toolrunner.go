@@ -20,15 +20,30 @@ var runToolCommand toolCommandFunc = executeToolCommand
 var dockerClient = "docker"
 
 func executeToolCommand(ctx context.Context, root, workdir, image, tool string, args []string) (string, error) {
-	translated := make([]string, len(args))
-	for index, arg := range args {
+	translate := func(arg string) string {
 		switch {
 		case pathWithin(arg, workdir):
-			translated[index] = translatePath(arg, workdir, "/work")
+			return translatePath(arg, workdir, "/work")
 		case pathWithin(arg, root):
-			translated[index] = translatePath(arg, root, "/vault")
-		default:
-			translated[index] = arg
+			return translatePath(arg, root, "/vault")
+		}
+		return arg
+	}
+	translated := make([]string, len(args))
+	for index, arg := range args {
+		translated[index] = translate(arg)
+		// A named input such as gdal raster calc's A=/path/file.tif or
+		// tippecanoe's -L layer:/path/file.json.
+		// GDAL's archive paths, such as /vsizip//path/file.zip.
+		for _, prefix := range []string{"/vsizip/", "/vsitar/", "/vsigzip/"} {
+			if value, ok := strings.CutPrefix(arg, prefix); ok && translated[index] == arg {
+				translated[index] = prefix + translate(value)
+			}
+		}
+		for _, separator := range []string{"=", ":"} {
+			if name, value, ok := strings.Cut(arg, separator); ok && translated[index] == arg && isIdentifier(name) {
+				translated[index] = name + separator + translate(value)
+			}
 		}
 	}
 	suffix := make([]byte, 6)
@@ -36,8 +51,10 @@ func executeToolCommand(ctx context.Context, root, workdir, image, tool string, 
 		return "", err
 	}
 	name := "svalbard-tool-" + hex.EncodeToString(suffix)
-	dockerArgs := []string{"run", "--rm", "--name", name, "-v", root + ":/vault", "-v", workdir + ":/work", image, tool}
-	dockerArgs = append(dockerArgs, translated...)
+	dockerArgs := []string{"run", "--rm", "--name", name}
+	dockerArgs = append(dockerArgs, ContainerUserArgs(image)...)
+	dockerArgs = append(dockerArgs, "-v", root+":/vault", "-v", workdir+":/work", image)
+	dockerArgs = append(dockerArgs, ContainerCommand(image, tool, translated, append([]string{"/work"}, vaultPaths(translated)...))...)
 	cmd := exec.CommandContext(ctx, dockerClient, dockerArgs...)
 	// Cancelling kills the docker client, not the container, which would go
 	// on writing to the vault after the build gave up on it.
@@ -56,3 +73,15 @@ func executeToolCommand(ctx context.Context, root, workdir, image, tool string, 
 }
 
 func toolArg(path string) string { return filepath.Clean(path) }
+
+func isIdentifier(name string) bool {
+	if name == "" {
+		return false
+	}
+	for _, r := range name {
+		if !(r == '_' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9') {
+			return false
+		}
+	}
+	return true
+}
