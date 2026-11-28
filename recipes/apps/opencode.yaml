@@ -6,7 +6,7 @@ tags:
 - agentic
 - coding
 depth: reference-only
-size_gb: 0.063
+size_gb: 0.08
 platforms:
   linux-x86_64: https://github.com/anomalyco/opencode/releases/download/v1.19.6/opencode-linux-x64-baseline-musl.tar.gz
   linux-arm64: https://github.com/anomalyco/opencode/releases/download/v1.19.6/opencode-linux-arm64-musl.tar.gz

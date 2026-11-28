@@ -1,0 +1,31 @@
+id: openstax-nursing
+type: pdf
+display_group: practical
+tags:
+- medicine
+- first-aid
+- pharmacy
+depth: comprehensive
+size_gb: 0.405
+description: OpenStax nursing textbooks — Fundamentals of Nursing, Clinical Nursing Skills, Pharmacology, Medical-Surgical Nursing, Maternal-Newborn Nursing and Nutrition for Nurses
+
+# OpenStax rebuilds these PDFs in place for errata, so the pins point at
+# Wayback Machine captures, which never change.
+bundle:
+  - url: https://web.archive.org/web/20261118002625id_/https://assets.openstax.org/oscms-prodcms/media/documents/Fundamentals_of_Nursing_-_WEB.pdf
+    sha256: 3818e4964b45513119d676c06e5dc3e81cb4424ae8db53891bff2619773a1cb9
+  - url: https://web.archive.org/web/20261118002534id_/https://assets.openstax.org/oscms-prodcms/media/documents/Clinical-Nursing-Skills-WEB.pdf
+    sha256: cd5224b3f6c3096362c33a3e3af1f08f04a593e85ba444b82955689c50157175
+  - url: https://web.archive.org/web/20261118002704id_/https://assets.openstax.org/oscms-prodcms/media/documents/Pharmacology-WEB.pdf
+    sha256: 7946bd1fc784ecc7bcfb0469fcacb9a89b3ac9c559773b7af0f4e1bc05a696fc
+  - url: https://web.archive.org/web/20261117100723id_/https://assets.openstax.org/oscms-prodcms/media/documents/Medical-Surgical_Nursing-WEB.pdf
+    sha256: b91956fbef2a405f3c31a2cf19481df9d6b404bddbeb567f2012035a32ff868a
+  - url: https://web.archive.org/web/20261117100721id_/https://assets.openstax.org/oscms-prodcms/media/documents/Maternal-Newborn_Nursing-WEB.pdf
+    sha256: d4e4b9ef18e0c5f7b06a958432f3128fc85819b64e4b24ffe0bd07a3f1798703
+  - url: https://web.archive.org/web/20261117100725id_/https://assets.openstax.org/oscms-prodcms/media/documents/Nutrition_for_Nurses-WEB.pdf
+    sha256: 3038dcc0947a304e0ccce4f629e90f4525298fa5c9dd6d2e19e1b24b4686670a
+
+license:
+  id: CC-BY-NC-SA-4.0
+  attribution: OpenStax, Rice University — access for free at openstax.org
+  url: https://openstax.org/subjects/nursing

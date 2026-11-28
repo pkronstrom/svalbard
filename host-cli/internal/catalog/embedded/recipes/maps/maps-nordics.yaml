@@ -1,0 +1,13 @@
+id: maps-nordics
+type: zim
+display_group: maps
+tags:
+- navigation
+- basemap
+depth: standard
+size_gb: 5.67
+url_pattern: https://download.kiwix.org/zim/maps/maps_en_nordics_{date}.zim
+description: OpenStreetMap vector map of Finland, Sweden, Norway, Denmark, the Faroe Islands and Iceland with place search, viewed in kiwix-serve
+license:
+  id: ODbL-1.0
+  attribution: OpenStreetMap contributors; packed by openZIM maps2zim

@@ -9,8 +9,3 @@ sources:
 # ── Archives ──
 - gutenberg
 - stackoverflow
-# ── Q&A ──
-- stackexchange-serverfault
-- stackexchange-superuser
-- stackexchange-askubuntu
-- stackexchange-unix

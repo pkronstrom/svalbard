@@ -1,9 +1,15 @@
 name: finland-2tb
 label: Repository
-description: Maximum Finnish-first archive with full encyclopedias and broad language coverage
+description: Maximum Finnish-first archive with full encyclopedias and pictured Swedish Wikipedia
 target_size_gb: 2048
 region: finland
 extends:
   - default-2tb
   - finland-1tb
-sources: []
+sources:
+# ── Repeat the Finnish swaps the default tier undoes ──
+- -wikipedia-en-simple
+- -beready-uk
+# ── Swedish upgrade ──
+- -wikipedia-sv-nopic
+- wikipedia-sv-all

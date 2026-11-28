@@ -1,11 +1,20 @@
 name: finland-1tb
 label: Archivist
-description: Full Finnish-first archive with pictured encyclopedias, Survivor Library, and local AI
+description: Full Finnish-first archive with pictured encyclopedias, full Swedish Wikipedia, Survivor Library, and local AI
 target_size_gb: 1024
 region: finland
 extends:
   - default-1tb
   - finland-512
 sources:
-# ── Drop editions superseded by the default tier ──
+# ── Repeat the Finnish swaps the default tier undoes ──
+- -wikipedia-en-simple
+- -beready-uk
+# ── Repeat the default tier's upgrades ──
 - -wikipedia-en-nopic
+- -wikipedia-en-top-maxi
+- -wikipedia-en-medicine-compact
+- -maps-europe
+# ── Swedish upgrade ──
+- -wikipedia-sv-top-maxi
+- wikipedia-sv-nopic

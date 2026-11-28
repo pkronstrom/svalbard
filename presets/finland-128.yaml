@@ -1,11 +1,18 @@
 name: finland-128
 label: Scholar
-description: Finnish + English full-text references, practical guides, and Finnish maps for a 128GB drive
+description: Finnish + English full-text references, practical guides, the full Finland basemap, and small local models for a 128GB drive
 target_size_gb: 128
 region: finland
 extends:
   - default-128
   - finland-64
 sources:
-# ── Drop editions superseded by the default tier ──
+# ── Repeat the Finnish swaps the default tier undoes ──
+- -wikipedia-en-simple
+- -beready-uk
+# ── Repeat the default tier's upgrades ──
 - -wikipedia-en-top-maxi
+- -wikivoyage-en
+# ── Full Finland basemap in place of Uusimaa ──
+- -osm-uusimaa
+- osm-finland

@@ -12,6 +12,8 @@ sources:
 - scoutwiki-fi
 # ── Finnish reference ──
 - wikipedia-fi-top-mini
-# ── Finnish preparedness ──
+# ── Finnish preparedness and outdoors ──
 - suomi-fi-varautuminen
 - spek-72-tuntia
+- metsahallitus-retkeily
+- ruokavirasto-sienet
