@@ -5,7 +5,7 @@ app for the `freesewing-editor` recipe. The recipe copies this folder into its
 build workdir and runs two steps in Svalbard's `-node` tools container:
 
 ```sh
-npm ci --prefix <this folder> --no-audit --no-fund
+npm ci --prefix <this folder> --no-audit --no-fund --ignore-scripts
 node <this folder>/build.mjs <outdir>
 ```
 
