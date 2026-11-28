@@ -127,3 +127,71 @@ func TestUserRecipeCompanionToBuiltinLoads(t *testing.T) {
 		t.Errorf(`Companions("notes") = %v, want [ifixit pair]`, got)
 	}
 }
+
+func relationRecipes() map[string]Item {
+	return map[string]Item{
+		"kiwix":     {ID: "kiwix", Type: "binary", Serves: []string{"zim"}},
+		"docs":      {ID: "docs", Type: "zim", Companions: []string{"editor"}},
+		"editor":    {ID: "editor", Type: "app"},
+		"sqliteviz": {ID: "sqliteviz", Type: "app", Opens: []OpenSpec{{Type: "sqlite"}}},
+		"fimea":     {ID: "fimea", Type: "sqlite"},
+		"7z":        {ID: "7z", Type: "binary"},
+		"archive":   {ID: "archive", Type: "zim", Deps: []string{"7z"}},
+	}
+}
+
+func TestResolveRelationsFillsBothDirections(t *testing.T) {
+	rel := ResolveRelations(relationRecipes(), []string{"kiwix", "docs", "editor", "sqliteviz", "fimea", "7z", "archive"})
+	if got := rel["docs"]; !reflect.DeepEqual(got.ServedBy, []string{"kiwix"}) || !reflect.DeepEqual(got.Companions, []string{"editor"}) {
+		t.Errorf("docs = %+v", got)
+	}
+	if got := rel["editor"].Companions; !reflect.DeepEqual(got, []string{"docs"}) {
+		t.Errorf("editor.Companions = %v", got)
+	}
+	if got := rel["fimea"].OpenedBy; !reflect.DeepEqual(got, []string{"sqliteviz"}) {
+		t.Errorf("fimea.OpenedBy = %v", got)
+	}
+	if got := rel["sqliteviz"].Opens; !reflect.DeepEqual(got, []OpenSpec{{Type: "sqlite"}}) {
+		t.Errorf("sqliteviz.Opens = %v", got)
+	}
+	if got := rel["kiwix"].Serves; !reflect.DeepEqual(got, []string{"zim"}) {
+		t.Errorf("kiwix.Serves = %v", got)
+	}
+	if got := rel["archive"].Needs; !reflect.DeepEqual(got, []string{"7z"}) {
+		t.Errorf("archive.Needs = %v", got)
+	}
+}
+
+func TestResolveRelationsDropsUnrealizedTargets(t *testing.T) {
+	rel := ResolveRelations(relationRecipes(), []string{"docs", "fimea"})
+	if got := rel["docs"]; len(got.Companions) != 0 || len(got.ServedBy) != 0 || got.Companions == nil {
+		t.Errorf("docs = %+v, want empty non-nil lists", got)
+	}
+	if got := rel["fimea"].OpenedBy; got == nil || len(got) != 0 {
+		t.Errorf("fimea.OpenedBy = %#v, want []", got)
+	}
+}
+
+func TestResolveRelationsToolWithoutDataKeepsOpens(t *testing.T) {
+	rel := ResolveRelations(relationRecipes(), []string{"sqliteviz"})
+	if _, ok := rel["fimea"]; ok {
+		t.Error("unrealized fimea has relations")
+	}
+	if got := rel["sqliteviz"].Opens; !reflect.DeepEqual(got, []OpenSpec{{Type: "sqlite"}}) {
+		t.Errorf("sqliteviz.Opens = %v", got)
+	}
+}
+
+func TestToolsForSortsAndMatchesType(t *testing.T) {
+	cat, err := relationCatalog(t, map[string]string{
+		"b-tool": "id: b-tool\ntype: app\nopens: [sqlite]\n",
+		"a-tool": "id: a-tool\ntype: app\nopens: [{type: sqlite, launch: x}]\n",
+		"other":  "id: other\ntype: app\nopens: [gpkg]\n",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := cat.ToolsFor("sqlite"); !reflect.DeepEqual(got, []string{"a-tool", "b-tool"}) {
+		t.Errorf("ToolsFor(sqlite) = %v", got)
+	}
+}

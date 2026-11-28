@@ -2,6 +2,7 @@ package catalog
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -118,5 +119,95 @@ func (c *Catalog) Companions(id string) []string {
 		}
 	}
 	sort.Strings(out)
+	return out
+}
+
+// ToolsFor returns the sorted IDs of recipes that open typ.
+func (c *Catalog) ToolsFor(typ string) []string {
+	return toolsFor(c.recipes, typ)
+}
+
+func toolsFor(recipes map[string]Item, typ string) []string {
+	var out []string
+	for id, item := range recipes {
+		for _, open := range item.Opens {
+			if open.Type == typ {
+				out = append(out, id)
+				break
+			}
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// Relations are one realized recipe's links to other realized recipes, as
+// written to the vault for the drive menu and web page. Every list is sorted
+// and non-nil.
+type Relations struct {
+	Needs      []string   `json:"needs"`
+	Serves     []string   `json:"serves"`
+	Opens      []OpenSpec `json:"opens"`
+	ServedBy   []string   `json:"served_by"`
+	OpenedBy   []string   `json:"opened_by"`
+	Companions []string   `json:"companions"`
+}
+
+// ResolveRelations returns the relations of each realized recipe, limited to
+// other realized recipes, with both directions filled in. Engines come from
+// the recipes' serves fields, so no catalog is needed.
+func ResolveRelations(recipes map[string]Item, realized []string) map[string]Relations {
+	present := make(map[string]bool, len(realized))
+	for _, id := range realized {
+		if _, ok := recipes[id]; ok {
+			present[id] = true
+		}
+	}
+	engines := make(map[string]string)
+	for id, item := range recipes {
+		for _, typ := range item.Serves {
+			engines[typ] = id
+		}
+	}
+	keep := func(ids []string) []string {
+		out := []string{}
+		seen := map[string]bool{}
+		for _, id := range ids {
+			if present[id] && !seen[id] {
+				seen[id] = true
+				out = append(out, id)
+			}
+		}
+		sort.Strings(out)
+		return out
+	}
+
+	out := make(map[string]Relations, len(present))
+	for id := range present {
+		item := recipes[id]
+		var partners []string
+		partners = append(partners, item.Companions...)
+		for other, o := range recipes {
+			if slices.Contains(o.Companions, id) {
+				partners = append(partners, other)
+			}
+		}
+		var servedBy []string
+		if engine, ok := engines[item.Type]; ok && engine != id {
+			servedBy = append(servedBy, engine)
+		}
+		serves := append([]string{}, item.Serves...)
+		sort.Strings(serves)
+		opens := append([]OpenSpec{}, item.Opens...)
+		sort.Slice(opens, func(i, j int) bool { return opens[i].Type < opens[j].Type })
+		out[id] = Relations{
+			Needs:      keep(item.Deps),
+			Serves:     serves,
+			Opens:      opens,
+			ServedBy:   keep(servedBy),
+			OpenedBy:   keep(toolsFor(recipes, item.Type)),
+			Companions: keep(partners),
+		}
+	}
 	return out
 }
