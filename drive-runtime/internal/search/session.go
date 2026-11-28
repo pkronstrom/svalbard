@@ -48,6 +48,7 @@ type Session struct {
 	mu           sync.Mutex
 	embedBackend *SemanticBackend
 	kiwixServer  *exec.Cmd
+	kiwixExited  chan struct{} // closed once kiwixServer has exited and been waited for
 	kiwixPort    int
 	documents    *documentServer // started by the first document that is opened
 }
@@ -307,9 +308,9 @@ func (s *Session) Close() error {
 		s.documents.Close()
 		s.documents = nil
 	}
-	if s.kiwixServer != nil && s.kiwixServer.Process != nil {
+	if s.kiwixServer != nil {
 		_ = s.kiwixServer.Process.Kill()
-		_ = s.kiwixServer.Wait()
+		<-s.kiwixExited
 		s.kiwixServer = nil
 	}
 	if s.db != nil {
@@ -333,11 +334,14 @@ func (s *Session) KiwixPort() int {
 }
 
 func (s *Session) ensureKiwix(ctx context.Context) error {
-	if s.kiwixServer != nil && s.kiwixServer.Process != nil {
-		if s.kiwixServer.ProcessState == nil || !s.kiwixServer.ProcessState.Exited() {
+	if s.kiwixServer != nil {
+		select {
+		case <-s.kiwixExited:
+			// It died; start another below.
+			s.kiwixServer = nil
+		default:
 			return nil
 		}
-		s.kiwixServer = nil
 	}
 	port, err := netutil.FindAvailablePort("127.0.0.1", 8080)
 	if err != nil {
@@ -359,7 +363,12 @@ func (s *Session) ensureKiwix(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	exited := make(chan struct{})
+	go func() {
+		_ = cmd.Wait()
+		close(exited)
+	}()
 	s.kiwixPort = port
-	s.kiwixServer = cmd
+	s.kiwixServer, s.kiwixExited = cmd, exited
 	return nil
 }

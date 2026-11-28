@@ -13,6 +13,7 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 
 	_ "github.com/ncruces/go-sqlite3/driver"
 )
@@ -377,5 +378,47 @@ func writeTestKiwix(t *testing.T, root string) {
 	}
 	if err := os.Symlink(os.Args[0], filepath.Join(binDir, "kiwix-serve")); err != nil {
 		t.Fatalf("symlink test Kiwix: %v", err)
+	}
+}
+
+// A kiwix-serve that dies is noticed, and the next link starts a new one
+// instead of pointing at a dead port.
+func TestSessionRestartsKiwixThatDied(t *testing.T) {
+	root := newSearchDrive(t)
+	writeTestKiwix(t, root)
+	if err := os.MkdirAll(filepath.Join(root, "zim"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "zim", "wiki.zim"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("SVALBARD_TEST_KIWIX", "1")
+	session, err := NewSession(root, func(string) error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = session.Close() })
+	if err := session.EnsureKiwix(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	first := session.kiwixServer
+	if err := first.Process.Kill(); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		if err := session.EnsureKiwix(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		session.mu.Lock()
+		current := session.kiwixServer
+		session.mu.Unlock()
+		if current != first {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("a dead kiwix-serve was kept")
+		}
+		time.Sleep(50 * time.Millisecond)
 	}
 }
