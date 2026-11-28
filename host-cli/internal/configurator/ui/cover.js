@@ -49,6 +49,11 @@ async function openVault(root) {
 
 const when = (iso) => new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 
+// holds says what a vault holds: what it takes on its drive, or that
+// nothing is downloaded yet.
+const holds = (v) => v.installed ? plural(v.items || 0, "item") + " · takes " + gb(v.usedGB ?? v.used_gb ?? 0)
+  : plural(v.items || 0, "item") + " chosen · nothing downloaded yet";
+
 // capped shows the first few rows of a list and a control for the rest.
 function capped(key, rows, few = 3) {
   if (rows.length <= few || app.ui.showAll === key) return rows;
@@ -61,12 +66,12 @@ function capped(key, rows, few = 3) {
 function vaultRows() {
   const byRoot = new Map();
   for (const v of app.state.vaults || []) {
-    byRoot.set(v.root, { root: v.root, name: v.name || v.volume, connected: !v.error, items: v.items, updates: v.updates, opened: "" });
+    byRoot.set(v.root, { root: v.root, name: v.name || v.volume, connected: !v.error, items: v.items, installed: v.installed, usedGB: v.used_gb, updates: v.updates, opened: "" });
   }
   for (const r of app.state.recents || []) {
     const known = byRoot.get(r.root);
     if (known) known.opened = r.opened;
-    else byRoot.set(r.root, { root: r.root, name: r.name || r.label, connected: r.available, items: r.items, usedGB: r.used_gb, opened: r.opened });
+    else byRoot.set(r.root, { root: r.root, name: r.name || r.label, connected: r.available, items: r.items, installed: r.installed, usedGB: r.used_gb, opened: r.opened });
   }
   // Connected vaults first, the latest opened and then the largest leading.
   const rows = [...byRoot.values()].sort((a, b) => (b.connected - a.connected)
@@ -75,7 +80,7 @@ function vaultRows() {
   return rows.map((v) => el("li", {}, el("button", { class: "entry", type: "button", disabled: !v.connected, onclick: () => openVault(v.root) },
     el("span", {}, el("span", { class: "title" }, v.name || tilde(v.root)), el("span", { class: "sub" }, tilde(v.root))),
     el("span", { class: "meta" }, v.connected
-      ? plural(v.items || 0, "item") + (v.usedGB ? " · " + gb(v.usedGB) : "") + (v.updates ? " · " + plural(v.updates, "update") : "")
+      ? holds(v) + (v.updates ? " · " + plural(v.updates, "update") : "")
       : "Not connected" + (v.opened ? " · " + when(v.opened) : "")),
     icon("arrow"))));
 }
@@ -168,7 +173,8 @@ export function renderOpen() {
       vaults.length ? el("ul", { class: "register" }, vaults.map((v) => el("li", {},
         el("button", { class: "entry", type: "button", disabled: !!v.error, onclick: () => openVault(v.root) },
           el("span", {}, el("span", { class: "title" }, v.name || v.volume || v.root), el("span", { class: "sub" }, v.root + (v.preset ? " · from " + v.preset : ""))),
-          el("span", { class: "meta" }, v.error ? "Cannot read: " + v.error : plural(v.items, "item") + (v.updates ? " · " + plural(v.updates, "update") : "") + " · " + gb(v.free_gb) + " free"),
+          el("span", { class: "meta" }, v.error ? "Cannot read: " + v.error
+            : holds(v) + " · " + gb(v.free_gb) + " free" + (v.updates ? " · " + plural(v.updates, "update") : "")),
           icon("arrow")))))
         : el("p", { class: "muted" }, "No vault was found on a connected drive."),
       el("form", { class: "open-path", onsubmit: (e) => { e.preventDefault(); const p = path.value.trim(); if (!p.startsWith("/")) return banner("Enter the full path, starting with /.", "error"); openVault(p); } },

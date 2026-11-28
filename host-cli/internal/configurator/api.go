@@ -57,14 +57,16 @@ func newDraftID() string {
 
 // vaultInfo is a vault the cover lists.
 type vaultInfo struct {
-	Root    string  `json:"root"`
-	Volume  string  `json:"volume"`
-	Name    string  `json:"name"`
-	Preset  string  `json:"preset"`
-	Items   int     `json:"items"`
-	Updates int     `json:"updates"`
-	FreeGB  float64 `json:"free_gb"`
-	Error   string  `json:"error,omitempty"`
+	Root      string  `json:"root"`
+	Volume    string  `json:"volume"`
+	Name      string  `json:"name"`
+	Preset    string  `json:"preset"`
+	Items     int     `json:"items"`     // chosen
+	Installed int     `json:"installed"` // on the drive
+	Updates   int     `json:"updates"`
+	UsedGB    float64 `json:"used_gb"` // what the vault takes on its drive
+	FreeGB    float64 `json:"free_gb"`
+	Error     string  `json:"error,omitempty"`
 }
 
 type volumeInfo struct {
@@ -83,7 +85,8 @@ type recentInfo struct {
 	Recent
 	Available bool    `json:"available"`
 	Name      string  `json:"name,omitempty"`
-	Items     int     `json:"items"`
+	Items     int     `json:"items"`     // chosen
+	Installed int     `json:"installed"` // on the drive
 	UsedGB    float64 `json:"used_gb"`
 }
 
@@ -130,7 +133,7 @@ func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 			if sum, err := s.deps.Summary(root); err != nil {
 				info.Error = err.Error()
 			} else {
-				info.Name, info.Preset, info.Items, info.Updates, info.FreeGB = sum.Name, sum.Preset, sum.Desired, sum.Updates, sum.FreeGB
+				info.Name, info.Preset, info.Items, info.Installed, info.Updates, info.UsedGB, info.FreeGB = sum.Name, sum.Preset, sum.Desired, sum.Realized, sum.Updates, sum.UsedGB, sum.FreeGB
 			}
 		}
 		vaults = append(vaults, info)
@@ -144,7 +147,7 @@ func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 			info := recentInfo{Recent: rec, Available: err == nil}
 			if info.Available && s.deps.Summary != nil {
 				if sum, err := s.deps.Summary(rec.Root); err == nil {
-					info.Name, info.Items, info.UsedGB = sum.Name, sum.Realized, sum.UsedGB
+					info.Name, info.Items, info.Installed, info.UsedGB = sum.Name, sum.Desired, sum.Realized, sum.UsedGB
 				}
 			}
 			recents = append(recents, info)

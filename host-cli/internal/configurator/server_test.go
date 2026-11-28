@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"github.com/pkronstrom/svalbard/host-cli/internal/apply"
+	"github.com/pkronstrom/svalbard/host-cli/internal/volumes"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -506,5 +507,27 @@ func TestBrowseListsFolders(t *testing.T) {
 	}
 	if code := c.do("GET", "/api/browse?path=relative", "", nil); code != 400 {
 		t.Fatalf("relative path: %d, want 400", code)
+	}
+}
+
+func TestStateReportsHowMuchAVaultTakes(t *testing.T) {
+	drive := t.TempDir()
+	os.MkdirAll(filepath.Join(drive, "svalbard"), 0o755)
+	os.WriteFile(filepath.Join(drive, "svalbard", "manifest.yaml"), []byte("version: 2\n"), 0o644)
+	deps := testDeps(vaultWith())
+	deps.Volumes = func() []volumes.Volume { return []volumes.Volume{{Path: drive, Name: "STICK", FreeGB: 2000}} }
+	deps.Summary = func(root string) (commands.VaultSummary, error) {
+		return commands.VaultSummary{Root: root, Name: "svalbard", Realized: 6, UsedGB: 2, FreeGB: 2000}, nil
+	}
+	c := newTestServer(t, deps)
+	var state struct {
+		Vaults []struct {
+			UsedGB    float64 `json:"used_gb"`
+			Installed int
+		}
+	}
+	c.do("GET", "/api/state", "", &state)
+	if len(state.Vaults) != 1 || state.Vaults[0].UsedGB != 2 || state.Vaults[0].Installed != 6 {
+		t.Fatalf("vaults %+v, want one taking 2 GB", state.Vaults)
 	}
 }
