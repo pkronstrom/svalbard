@@ -85,7 +85,19 @@
     "missing": []
   },
   "default-128": {
-    "auto": [],
+    "auto": [
+      "js-core",
+      "py-docs"
+    ],
+    "missing": []
+  },
+  "default-16": {
+    "auto": [
+      "js-core",
+      "py-docs",
+      "svalbard-python",
+      "uv"
+    ],
     "missing": []
   },
   "default-1tb": {
@@ -114,6 +126,13 @@
     "missing": []
   },
   "default-32": {
+    "auto": [
+      "js-core",
+      "py-docs"
+    ],
+    "missing": []
+  },
+  "default-4": {
     "auto": [],
     "missing": []
   },
@@ -125,6 +144,13 @@
     "missing": []
   },
   "default-64": {
+    "auto": [
+      "js-core",
+      "py-docs"
+    ],
+    "missing": []
+  },
+  "default-8": {
     "auto": [],
     "missing": []
   },
@@ -158,7 +184,21 @@
     "missing": []
   },
   "finland-128": {
-    "auto": [],
+    "auto": [
+      "js-core",
+      "py-docs"
+    ],
+    "missing": []
+  },
+  "finland-16": {
+    "auto": [
+      "dufs",
+      "go-pmtiles",
+      "js-core",
+      "py-docs",
+      "svalbard-python",
+      "uv"
+    ],
     "missing": []
   },
   "finland-1tb": {
@@ -187,6 +227,13 @@
     "missing": []
   },
   "finland-32": {
+    "auto": [
+      "js-core",
+      "py-docs"
+    ],
+    "missing": []
+  },
+  "finland-4": {
     "auto": [],
     "missing": []
   },
@@ -198,6 +245,13 @@
     "missing": []
   },
   "finland-64": {
+    "auto": [
+      "js-core",
+      "py-docs"
+    ],
+    "missing": []
+  },
+  "finland-8": {
     "auto": [],
     "missing": []
   },
@@ -312,6 +366,12 @@
   },
   "recipe:chisel": {
     "auto": [],
+    "missing": []
+  },
+  "recipe:cia-world-factbook": {
+    "auto": [
+      "kiwix-serve"
+    ],
     "missing": []
   },
   "recipe:cyberchef": {
@@ -561,6 +621,12 @@
   },
   "recipe:framework-espidf": {
     "auto": [],
+    "missing": []
+  },
+  "recipe:freesewing-docs": {
+    "auto": [
+      "kiwix-serve"
+    ],
     "missing": []
   },
   "recipe:fzf": {
@@ -901,6 +967,24 @@
     ],
     "missing": []
   },
+  "recipe:maps-europe": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:maps-nordics": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:maps-world": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
   "recipe:mdn": {
     "auto": [
       "kiwix-serve"
@@ -998,6 +1082,10 @@
     "missing": []
   },
   "recipe:opencode": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:openstax-nursing": {
     "auto": [],
     "missing": []
   },
@@ -1690,6 +1778,10 @@
     ],
     "missing": []
   },
+  "recipe:web-launcher": {
+    "auto": [],
+    "missing": []
+  },
   "recipe:who-basic-emergency-care": {
     "auto": [],
     "missing": []
@@ -1808,6 +1900,30 @@
     ],
     "missing": []
   },
+  "recipe:wikipedia-sv-all": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:wikipedia-sv-nopic": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:wikipedia-sv-top-maxi": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:wikipedia-sv-top-nopic": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
   "recipe:wikiquote-fi": {
     "auto": [
       "kiwix-serve"
@@ -1838,6 +1954,12 @@
     ],
     "missing": []
   },
+  "recipe:wikivoyage-en-maxi": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
   "recipe:wikivoyage-fi": {
     "auto": [
       "kiwix-serve"
@@ -1851,6 +1973,12 @@
     "missing": []
   },
   "recipe:wiktionary-fi": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:wiktionary-sv": {
     "auto": [
       "kiwix-serve"
     ],

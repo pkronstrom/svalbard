@@ -2,14 +2,13 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
 	"os/signal"
 	"path/filepath"
 	"slices"
-	"sort"
-	"strconv"
 	"strings"
 	"syscall"
 
@@ -17,7 +16,6 @@ import (
 	"github.com/pkronstrom/svalbard/host-cli/internal/catalog"
 	"github.com/pkronstrom/svalbard/host-cli/internal/commands"
 	"github.com/pkronstrom/svalbard/host-cli/internal/manifest"
-	"github.com/pkronstrom/svalbard/host-cli/internal/searchdb"
 	"github.com/pkronstrom/svalbard/host-cli/internal/toolkit"
 	"github.com/pkronstrom/svalbard/host-cli/internal/volumes"
 	hosttui "github.com/pkronstrom/svalbard/host-tui"
@@ -65,12 +63,7 @@ func NewRootCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			mPath := filepath.Join(vaultRoot, "manifest.yaml")
-			m, err := manifest.Load(mPath)
-			if err != nil {
-				return err
-			}
-			cat, err := loadCatalog(cmd.ErrOrStderr())
+			cat, err := commands.LoadCatalog(cmd.ErrOrStderr())
 			if err != nil {
 				return err
 			}
@@ -78,34 +71,41 @@ func NewRootCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			// An item this vault already holds can be selected again even after
-			// the catalog dropped it; that is how a removal is taken back.
-			unknown := slices.DeleteFunc(commands.UnknownItems(cat, ids), func(id string) bool {
-				return slices.ContainsFunc(m.Realized.Entries, func(e manifest.RealizedEntry) bool { return e.ID == id })
+			var before, requested int
+			m, err := commands.EditDesired(cmd.Context(), vaultRoot, func(m *manifest.Manifest) error {
+				// An item this vault already holds can be selected again even after
+				// the catalog dropped it; that is how a removal is taken back.
+				unknown := slices.DeleteFunc(commands.UnknownItems(cat, ids), func(id string) bool {
+					return slices.ContainsFunc(m.Realized.Entries, func(e manifest.RealizedEntry) bool { return e.ID == id })
+				})
+				if len(unknown) > 0 {
+					return fmt.Errorf("not in the catalog: %s; run \"svalbard catalog\" to list ids", strings.Join(unknown, ", "))
+				}
+				deps, missing := commands.RequiredDependencies(cat, ids)
+				if len(missing) > 0 {
+					return fmt.Errorf("missing catalog recipes: %s", strings.Join(missing, ", "))
+				}
+				before = len(m.Desired.Items)
+				if err := commands.AddItems(m, ids); err != nil {
+					return err
+				}
+				requested = len(m.Desired.Items)
+				if err := commands.AddItems(m, deps); err != nil {
+					return err
+				}
+				if len(m.Desired.Items) == before {
+					return commands.ErrNoChange
+				}
+				return nil
 			})
-			if len(unknown) > 0 {
-				return fmt.Errorf("not in the catalog: %s; run \"svalbard catalog\" to list ids", strings.Join(unknown, ", "))
-			}
-			deps, missing := commands.RequiredDependencies(cat, ids)
-			if len(missing) > 0 {
-				return fmt.Errorf("missing catalog recipes: %s", strings.Join(missing, ", "))
-			}
-			before := len(m.Desired.Items)
-			if err := commands.AddItems(&m, ids); err != nil {
-				return err
-			}
-			requested := len(m.Desired.Items)
-			if err := commands.AddItems(&m, deps); err != nil {
-				return err
-			}
-			added := m.Desired.Items[before:]
-			if len(added) == 0 {
+			if errors.Is(err, commands.ErrNoChange) {
 				fmt.Fprintln(cmd.OutOrStdout(), "Already selected; nothing added")
 				return nil
 			}
-			if err := manifest.Save(mPath, m); err != nil {
+			if err != nil {
 				return err
 			}
+			added := m.Desired.Items[before:]
 			out := cmd.OutOrStdout()
 			fmt.Fprintf(out, "Added %d item(s) to desired state (%s)\n", len(added), sizeOf(cat, added, m.Desired.Options.HostPlatforms))
 			if required := m.Desired.Items[requested:]; len(required) > 0 {
@@ -130,12 +130,7 @@ func NewRootCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			mPath := filepath.Join(vaultRoot, "manifest.yaml")
-			m, err := manifest.Load(mPath)
-			if err != nil {
-				return err
-			}
-			cat, err := loadCatalog(cmd.ErrOrStderr())
+			cat, err := commands.LoadCatalog(cmd.ErrOrStderr())
 			if err != nil {
 				return err
 			}
@@ -143,16 +138,21 @@ func NewRootCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			withdrawn := commands.BuildStatus(cat, m).Withdrawn
-			before := len(m.Desired.Items)
-			if err := commands.RemoveItems(&m, ids); err != nil {
-				return err
-			}
-			removed := before - len(m.Desired.Items)
-			if removed == 0 {
-				return fmt.Errorf("none of %s is selected in this vault; run \"svalbard status\"", strings.Join(args, ", "))
-			}
-			if err := manifest.Save(mPath, m); err != nil {
+			var withdrawn []string
+			var removed int
+			m, err := commands.EditDesired(cmd.Context(), vaultRoot, func(m *manifest.Manifest) error {
+				withdrawn = commands.BuildStatus(cat, *m).Withdrawn
+				before := len(m.Desired.Items)
+				if err := commands.RemoveItems(m, ids); err != nil {
+					return err
+				}
+				removed = before - len(m.Desired.Items)
+				if removed == 0 {
+					return fmt.Errorf("none of %s is selected in this vault; run \"svalbard status\"", strings.Join(args, ", "))
+				}
+				return nil
+			})
+			if err != nil {
 				return err
 			}
 			out := cmd.OutOrStdout()
@@ -184,7 +184,7 @@ func NewRootCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			cat, err := loadVaultCatalog(cmd.ErrOrStderr(), vaultRoot)
+			cat, err := commands.LoadVaultCatalog(cmd.ErrOrStderr(), vaultRoot)
 			if err != nil {
 				return err
 			}
@@ -217,7 +217,7 @@ func NewRootCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			cat, err := loadVaultCatalog(cmd.ErrOrStderr(), vaultRoot)
+			cat, err := commands.LoadVaultCatalog(cmd.ErrOrStderr(), vaultRoot)
 			if err != nil {
 				return err
 			}
@@ -248,7 +248,7 @@ func NewRootCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			cat, err := loadVaultCatalog(cmd.ErrOrStderr(), vaultRoot)
+			cat, err := commands.LoadVaultCatalog(cmd.ErrOrStderr(), vaultRoot)
 			if err != nil {
 				return err
 			}
@@ -256,7 +256,7 @@ func NewRootCommand() *cobra.Command {
 			if m, err := manifest.Load(filepath.Join(vaultRoot, "manifest.yaml")); err == nil {
 				commands.WriteSkipped(cmd.ErrOrStderr(), cat, m)
 			}
-			return applyAndIndex(ctx, vaultRoot, cat, cmd.OutOrStdout(), videos)
+			return commands.ApplyAndIndex(ctx, vaultRoot, cat, applyLines(cmd.OutOrStdout()), commands.IndexReport{Out: cmd.OutOrStdout(), Videos: videos})
 		},
 	}
 	addVideoOptions(applyCmd)
@@ -335,6 +335,7 @@ func NewRootCommand() *cobra.Command {
 		newUpdateCommand(),
 		newSkillCommand(),
 		indexCmd,
+		newLaunchCommand(),
 	)
 
 	return root
@@ -466,7 +467,7 @@ func initWithoutWizard(cmd *cobra.Command, args []string, presetName string, add
 		}
 	}
 
-	cat, err := loadCatalog(cmd.ErrOrStderr())
+	cat, err := commands.LoadCatalog(cmd.ErrOrStderr())
 	if err != nil {
 		return err
 	}
@@ -475,7 +476,7 @@ func initWithoutWizard(cmd *cobra.Command, args []string, presetName string, add
 	if err != nil {
 		return err
 	}
-	if err := commands.InitVaultWithOptions(path, ids, presetName, region, platforms); err != nil {
+	if err := commands.InitVaultWithOptions(cmd.Context(), path, ids, presetName, region, platforms); err != nil {
 		return err
 	}
 
@@ -494,7 +495,7 @@ func initWithoutWizard(cmd *cobra.Command, args []string, presetName string, add
 	}
 	ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	return applyAndIndex(ctx, path, cat, out)
+	return commands.ApplyAndIndex(ctx, path, cat, applyLines(out), commands.IndexReport{Out: out})
 }
 
 // newUpdateCommand reacquires installed items from their current recipes.
@@ -522,7 +523,7 @@ func newUpdateCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			cat, err := loadVaultCatalog(cmd.ErrOrStderr(), vaultRoot)
+			cat, err := commands.LoadVaultCatalog(cmd.ErrOrStderr(), vaultRoot)
 			if err != nil {
 				return err
 			}
@@ -535,7 +536,7 @@ func newUpdateCommand() *cobra.Command {
 				if all || replace {
 					return fmt.Errorf("--mark-current downloads nothing, so it takes neither --all nor --replace; without item ids it marks every item of unknown version")
 				}
-				marked, differing, err := commands.MarkCurrent(vaultRoot, cat, args)
+				marked, differing, err := commands.MarkCurrent(cmd.Context(), vaultRoot, cat, args)
 				if err != nil {
 					return err
 				}
@@ -584,10 +585,7 @@ func newUpdateCommand() *cobra.Command {
 					return nil
 				}
 			}
-			if err := commands.UpdateVault(ctx, vaultRoot, cat, ids, replace, applyLines(out)); err != nil {
-				return err
-			}
-			return indexAfter(ctx, vaultRoot, "Update", out)
+			return commands.UpdateAndIndex(ctx, vaultRoot, cat, ids, replace, applyLines(out), commands.IndexReport{Out: out})
 		},
 	}
 	cmd.Flags().Bool("all", false, "update every item that has an update available")
@@ -607,7 +605,7 @@ func newCatalogCommand() *cobra.Command {
 			"Every word given must appear in one of those fields.",
 		Example: "  svalbard catalog\n  svalbard catalog wikipedia en\n  svalbard catalog --json map",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			cat, err := loadCatalog(cmd.ErrOrStderr())
+			cat, err := commands.LoadCatalog(cmd.ErrOrStderr())
 			if err != nil {
 				return err
 			}
@@ -654,7 +652,7 @@ func newImportCommand() *cobra.Command {
 				return fmt.Errorf("resolving source path: %w", err)
 			}
 
-			id, err := commands.ImportAndMaybeAdd(vaultRoot, source, nameFlag, addFlag, vaultRoot)
+			id, err := commands.ImportAndMaybeAdd(cmd.Context(), vaultRoot, source, nameFlag, addFlag, vaultRoot)
 			if err != nil {
 				return err
 			}
@@ -715,7 +713,7 @@ func newPresetCommand() *cobra.Command {
 		Use:   "list",
 		Short: "List available presets and packs",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			cat, err := loadCatalog(cmd.ErrOrStderr())
+			cat, err := commands.LoadCatalog(cmd.ErrOrStderr())
 			if err != nil {
 				return err
 			}
@@ -733,7 +731,7 @@ func newPresetCommand() *cobra.Command {
 		Short: "List the items a preset or pack contains",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			cat, err := loadCatalog(cmd.ErrOrStderr())
+			cat, err := commands.LoadCatalog(cmd.ErrOrStderr())
 			if err != nil {
 				return err
 			}
@@ -757,7 +755,7 @@ func newPresetCommand() *cobra.Command {
 			"the user preset dir (~/.config/svalbard/presets/<target>.yaml); a path is used as is.",
 		Args: cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			cat, err := loadCatalog(cmd.ErrOrStderr())
+			cat, err := commands.LoadCatalog(cmd.ErrOrStderr())
 			if err != nil {
 				return err
 			}
@@ -779,41 +777,11 @@ func newPresetCommand() *cobra.Command {
 	return cmd
 }
 
-// loadCatalog loads the catalog and prints one warning to w for each user
-// recipe and user preset it skipped.
-func loadCatalog(w io.Writer) (*catalog.Catalog, error) {
-	cat, err := catalog.LoadCatalog()
-	if err != nil {
-		return nil, fmt.Errorf("loading catalog: %w", err)
-	}
-	for _, skipped := range cat.SkippedUserRecipes() {
-		fmt.Fprintf(w, "warning: %s\n", skipped)
-	}
-	for _, skipped := range cat.SkippedUserPresets() {
-		fmt.Fprintf(w, "warning: %s\n", skipped)
-	}
-	return cat, nil
-}
-
-// loadVaultCatalog is loadCatalog for a command that works on a vault. A
-// user recipe the vault holds but this computer does not define is loaded
-// from the copy the vault keeps of it, and w is told so.
-func loadVaultCatalog(w io.Writer, vaultRoot string) (*catalog.Catalog, error) {
-	cat, err := loadCatalog(w)
-	if err != nil {
-		return nil, err
-	}
-	for _, id := range cat.LoadVaultRecipes(catalog.VaultRecipeDir(vaultRoot)) {
-		fmt.Fprintf(w, "note: %s is not defined on this computer; using the vault's copy of its recipe\n", id)
-	}
-	return cat, nil
-}
-
 // buildWizardConfig loads the catalog and detected volumes to prepare
 // a WizardConfig for the interactive init wizard. Skipped user presets are
 // reported to warn before the TUI takes over the terminal.
 func buildWizardConfig(prefillPath string, warn io.Writer) (hosttui.WizardConfig, error) {
-	cat, err := loadCatalog(warn)
+	cat, err := commands.LoadCatalog(warn)
 	if err != nil {
 		return hosttui.WizardConfig{}, err
 	}
@@ -871,101 +839,30 @@ func buildWizardConfig(prefillPath string, warn io.Writer) (hosttui.WizardConfig
 // wizardCatalog lists the presets and pack groups the wizard and browse
 // screens offer, with sizes estimated for a vault that targets platforms.
 func wizardCatalog(cat *catalog.Catalog, platforms []string) ([]hosttui.PresetOption, []hosttui.PackGroup) {
-	// Build preset options for all regions
+	view := commands.BuildCatalogView(cat, platforms)
 	var presetOpts []hosttui.PresetOption
-	for _, region := range cat.Regions() {
-		for _, p := range cat.PresetsForRegion(region) {
-			resolved, err := cat.ResolvePreset(p.Name)
-			if err != nil {
-				continue
-			}
-			presetOpts = append(presetOpts, hosttui.PresetOption{
-				Name:         p.Name,
-				Description:  p.Description,
-				ContentGB:    resolved.ContentSizeGB(platforms),
-				TargetSizeGB: p.TargetSizeGB,
-				Region:       p.Region,
-				SourceIDs:    resolved.Sources,
-				Custom:       p.IsUser(),
-			})
-		}
-	}
-
-	// Build pack groups
-	groupMap := make(map[string]*hosttui.PackGroup)
-	for _, p := range cat.Packs() {
-		resolved, err := cat.ResolvePreset(p.Name)
-		if err != nil {
-			continue
-		}
-		pg, ok := groupMap[p.DisplayGroup]
-		if !ok {
-			pg = &hosttui.PackGroup{Name: p.DisplayGroup}
-			groupMap[p.DisplayGroup] = pg
-		}
-		pack := hosttui.Pack{
-			Name:        p.Name,
-			Description: p.Description,
-		}
-		for _, item := range resolved.Items {
-			pack.Sources = append(pack.Sources, hosttui.PackSource{
-				ID:          item.ID,
-				Type:        item.Type,
-				Strategy:    item.Strategy,
-				Description: item.Description,
-				SizeGB:      item.SizeGBFor(platforms),
-				Notes:       commands.RelationLines(cat, item.ID),
-			})
-		}
-		pg.Packs = append(pg.Packs, pack)
-	}
-
-	// Collect IDs that are in packs.
-	inPack := make(map[string]bool)
-	for _, pg := range groupMap {
-		for _, pack := range pg.Packs {
-			for _, src := range pack.Sources {
-				inPack[src.ID] = true
-			}
-		}
-	}
-
-	// Add individual recipes that aren't in any pack.
-	var loose []hosttui.PackSource
-	for _, item := range cat.AllRecipes() {
-		if inPack[item.ID] {
-			continue
-		}
-		loose = append(loose, hosttui.PackSource{
-			ID:          item.ID,
-			Type:        item.Type,
-			Strategy:    item.Strategy,
-			Description: item.Description,
-			SizeGB:      item.SizeGBFor(platforms),
-			Notes:       commands.RelationLines(cat, item.ID),
+	for _, p := range view.Presets {
+		presetOpts = append(presetOpts, hosttui.PresetOption{
+			Name: p.Name, Description: p.Description, ContentGB: p.ContentGB,
+			TargetSizeGB: p.TargetGB, Region: p.Region, SourceIDs: p.Items, Custom: p.Custom,
 		})
 	}
-	if len(loose) > 0 {
-		pg, ok := groupMap["Other"]
-		if !ok {
-			pg = &hosttui.PackGroup{Name: "Other"}
-			groupMap["Other"] = pg
-		}
-		pg.Packs = append(pg.Packs, hosttui.Pack{
-			Name:        "individual-items",
-			Description: "Recipes not included in any pack",
-			Sources:     loose,
-		})
-	}
-
 	var packGroups []hosttui.PackGroup
-	for _, pg := range groupMap {
-		packGroups = append(packGroups, *pg)
+	for _, g := range view.Groups {
+		group := hosttui.PackGroup{Name: g.Name}
+		for _, p := range g.Packs {
+			pack := hosttui.Pack{Name: p.Name, Description: p.Description}
+			for _, id := range p.Items {
+				item := view.Items[id]
+				pack.Sources = append(pack.Sources, hosttui.PackSource{
+					ID: item.ID, Type: item.Type, Strategy: item.Strategy,
+					Description: item.Description, SizeGB: item.SizeGB, Notes: item.Relations,
+				})
+			}
+			group.Packs = append(group.Packs, pack)
+		}
+		packGroups = append(packGroups, group)
 	}
-	sort.Slice(packGroups, func(i, j int) bool {
-		return packGroups[i].Name < packGroups[j].Name
-	})
-
 	return presetOpts, packGroups
 }
 
@@ -998,51 +895,20 @@ func buildDashboardDeps(vaultFlag string, wizConfig *hosttui.WizardConfig) *host
 		if err != nil {
 			return hosttui.VaultStatus{}, err
 		}
-		mPath := filepath.Join(root, "manifest.yaml")
-		m, err := manifest.Load(mPath)
+		cat, catErr := commands.LoadVaultCatalog(io.Discard, root)
+		if catErr != nil {
+			cat = nil
+		}
+		s, err := commands.SummarizeVault(root, cat)
 		if err != nil {
 			return hosttui.VaultStatus{}, err
 		}
-
-		realizedByID := make(map[string]bool, len(m.Realized.Entries))
-		for _, e := range m.Realized.Entries {
-			realizedByID[e.ID] = true
-		}
-		realized := 0
-		for _, id := range m.Desired.Items {
-			if realizedByID[id] {
-				realized++
-			}
-		}
-
-		presetName := ""
-		if len(m.Desired.Presets) > 0 {
-			presetName = m.Desired.Presets[0]
-		}
-
-		status := hosttui.VaultStatus{
-			VaultPath:     root,
-			VaultName:     m.Vault.Name,
-			PresetName:    presetName,
-			DesiredCount:  len(m.Desired.Items),
-			RealizedCount: realized,
-			PendingCount:  len(m.Desired.Items) - realized,
-			LastApplied:   m.Realized.AppliedAt,
-			DiskFreeGB:    volumes.FreeSpaceGB(root),
-		}
-		for _, e := range m.Realized.Entries {
-			status.DiskUsedGB += float64(e.SizeBytes) / (1 << 30)
-		}
-		if cat, err := loadVaultCatalog(io.Discard, root); err == nil {
-			report := commands.BuildStatus(cat, m)
-			status.UpdateCount = len(report.Updates)
-			status.WithdrawnCount = len(report.Withdrawn)
-			// Items with nothing to install on this vault's platforms
-			// do not keep it from reading as synced.
-			status.DesiredCount -= len(report.OtherPlatform) + len(report.Unavailable)
-			status.PendingCount = report.Pending
-		}
-		return status, nil
+		return hosttui.VaultStatus{
+			VaultPath: s.Root, VaultName: s.Name, PresetName: s.Preset,
+			DesiredCount: s.Desired, RealizedCount: s.Realized, PendingCount: s.Pending,
+			UpdateCount: s.Updates, WithdrawnCount: s.Withdrawn,
+			DiskUsedGB: s.UsedGB, DiskFreeGB: s.FreeGB, LastApplied: s.LastApplied,
+		}, nil
 	}
 
 	deps.LoadUpdates = func() (hosttui.PlanSummary, error) {
@@ -1054,7 +920,7 @@ func buildDashboardDeps(vaultFlag string, wizConfig *hosttui.WizardConfig) *host
 		if err != nil {
 			return hosttui.PlanSummary{}, err
 		}
-		cat, err := loadVaultCatalog(io.Discard, root)
+		cat, err := commands.LoadVaultCatalog(io.Discard, root)
 		if err != nil {
 			return hosttui.PlanSummary{}, err
 		}
@@ -1074,7 +940,7 @@ func buildDashboardDeps(vaultFlag string, wizConfig *hosttui.WizardConfig) *host
 		if err != nil {
 			return err
 		}
-		cat, err := loadVaultCatalog(io.Discard, root)
+		cat, err := commands.LoadVaultCatalog(io.Discard, root)
 		if err != nil {
 			return err
 		}
@@ -1110,7 +976,7 @@ func buildDashboardDeps(vaultFlag string, wizConfig *hosttui.WizardConfig) *host
 		if err != nil {
 			return hosttui.PlanSummary{}, err
 		}
-		cat, err := loadVaultCatalog(io.Discard, root)
+		cat, err := commands.LoadVaultCatalog(io.Discard, root)
 		if err != nil {
 			return hosttui.PlanSummary{}, err
 		}
@@ -1143,17 +1009,15 @@ func buildDashboardDeps(vaultFlag string, wizConfig *hosttui.WizardConfig) *host
 		if err != nil {
 			return err
 		}
-		mPath := filepath.Join(root, "manifest.yaml")
-		m, err := manifest.Load(mPath)
-		if err != nil {
-			return err
-		}
-		m.Desired.Items = ids
-		return manifest.Save(mPath, m)
+		_, err = commands.EditDesired(context.Background(), root, func(m *manifest.Manifest) error {
+			m.Desired.Items = ids
+			return nil
+		})
+		return err
 	}
 
 	deps.InitVault = func(path string, items []string, presetName, region string, platforms []string) error {
-		return commands.InitVaultWithOptions(path, items, presetName, region, platforms)
+		return commands.InitVaultWithOptions(context.Background(), path, items, presetName, region, platforms)
 	}
 
 	deps.RunApply = func(ctx context.Context, onProgress func(hosttui.ApplyEvent)) error {
@@ -1161,7 +1025,7 @@ func buildDashboardDeps(vaultFlag string, wizConfig *hosttui.WizardConfig) *host
 		if err != nil {
 			return err
 		}
-		cat, err := loadVaultCatalog(io.Discard, root)
+		cat, err := commands.LoadVaultCatalog(io.Discard, root)
 		if err != nil {
 			return err
 		}
@@ -1175,7 +1039,7 @@ func buildDashboardDeps(vaultFlag string, wizConfig *hosttui.WizardConfig) *host
 		return commands.ApplyVault(ctx, root, cat, progress)
 	}
 
-	deps.RunImport = func(_ context.Context, source string) (hosttui.ImportResult, error) {
+	deps.RunImport = func(ctx context.Context, source string) (hosttui.ImportResult, error) {
 		root, err := ResolveVaultRoot(vaultFlag)
 		if err != nil {
 			return hosttui.ImportResult{}, err
@@ -1184,7 +1048,7 @@ func buildDashboardDeps(vaultFlag string, wizConfig *hosttui.WizardConfig) *host
 		if err != nil {
 			return hosttui.ImportResult{}, err
 		}
-		id, err := commands.ImportAndMaybeAdd(root, abs, "", true, root)
+		id, err := commands.ImportAndMaybeAdd(ctx, root, abs, "", true, root)
 		if err != nil {
 			return hosttui.ImportResult{}, err
 		}
@@ -1196,44 +1060,15 @@ func buildDashboardDeps(vaultFlag string, wizConfig *hosttui.WizardConfig) *host
 		if err != nil {
 			return hosttui.IndexStatus{}, err
 		}
-		dbPath := filepath.Join(root, "data", "search.db")
-		status := hosttui.IndexStatus{}
-		if _, statErr := os.Stat(dbPath); statErr == nil {
-			status.KeywordEnabled = true
-			// Try to get stats from the DB
-			db, dbErr := searchdb.Open(dbPath)
-			if dbErr == nil {
-				defer db.Close()
-				sc, ac, _ := db.Stats()
-				status.KeywordSources = sc
-				status.KeywordArticles = ac
-				if ts, err := db.GetMeta("indexed_at"); err == nil {
-					status.KeywordLastBuilt = ts
-				}
-				if model, err := db.GetMeta("embedding_model"); err == nil {
-					status.EmbeddingModel = model
-				}
-				if dimsStr, err := db.GetMeta("embedding_dims"); err == nil && dimsStr != "" {
-					if d, convErr := strconv.Atoi(dimsStr); convErr == nil {
-						status.EmbeddingDims = d
-					}
-				}
-			}
+		s, err := commands.ReadIndexState(root)
+		if err != nil {
+			return hosttui.IndexStatus{}, err
 		}
-		// Check for embedding model presence in models/embed/
-		embedDir := filepath.Join(root, "models", "embed")
-		if entries, err := os.ReadDir(embedDir); err == nil {
-			for _, e := range entries {
-				if !e.IsDir() && strings.HasSuffix(e.Name(), ".gguf") {
-					status.SemanticEnabled = true
-					break
-				}
-			}
-		}
-		if !status.SemanticEnabled {
-			status.SemanticStatus = "model not installed"
-		}
-		return status, nil
+		return hosttui.IndexStatus{
+			KeywordEnabled: s.Keyword, KeywordSources: s.Sources, KeywordArticles: s.Articles,
+			KeywordLastBuilt: s.LastBuilt, SemanticEnabled: s.Semantic, SemanticStatus: s.SemanticNote,
+			EmbeddingModel: s.Model, EmbeddingDims: s.Dims,
+		}, nil
 	}
 
 	deps.RunIndex = func(ctx context.Context, indexType string, onProgress func(hosttui.IndexEvent)) error {

@@ -4,7 +4,7 @@ display_group: reference
 tags:
 - maps
 depth: comprehensive
-size_gb: 0.445
+size_gb: 0.534
 url_pattern: https://download.kiwix.org/zim/other/openstreetmap-wiki_en_all_nopic_{date}.zim
 description: OpenStreetMap Wiki — tagging and tooling reference (no pictures)
 license:

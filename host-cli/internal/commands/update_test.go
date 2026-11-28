@@ -137,10 +137,10 @@ func TestMarkCurrentTracksUnknownItemsWithoutDownloading(t *testing.T) {
 	}
 
 	// An item with a real update is not silently marked current.
-	if _, _, err := MarkCurrent(root, cat, []string{"wikipedia-en-nopic"}); err == nil || !strings.Contains(err.Error(), "update available") {
+	if _, _, err := MarkCurrent(context.Background(), root, cat, []string{"wikipedia-en-nopic"}); err == nil || !strings.Contains(err.Error(), "update available") {
 		t.Errorf("marking an item with an update = %v, want a refusal", err)
 	}
-	marked, differing, err := MarkCurrent(root, cat, nil)
+	marked, differing, err := MarkCurrent(context.Background(), root, cat, nil)
 	if err != nil || !reflect.DeepEqual(marked, []string{"ifixit"}) || len(differing) != 0 {
 		t.Fatalf("MarkCurrent = %v, %v, %v", marked, differing, err)
 	}
@@ -179,7 +179,7 @@ func TestMarkCurrentKeepsGeoPackageHashesApart(t *testing.T) {
 			if err := manifest.Save(root+"/manifest.yaml", m); err != nil {
 				t.Fatal(err)
 			}
-			marked, differing, err := MarkCurrent(root, cat, []string{"ne"})
+			marked, differing, err := MarkCurrent(context.Background(), root, cat, []string{"ne"})
 			if err != nil {
 				t.Fatal(err)
 			}

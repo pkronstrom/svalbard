@@ -14,6 +14,11 @@ import (
 // and saves the updated manifest back to disk.
 func ApplyVault(ctx context.Context, root string, cat *catalog.Catalog, onProgress ...apply.ProgressFunc) error {
 	slog.Info("apply vault", "root", root)
+	ctx, release, err := LockVault(ctx, root)
+	if err != nil {
+		return err
+	}
+	defer release()
 	mPath := filepath.Join(root, "manifest.yaml")
 
 	m, err := manifest.Load(mPath)

@@ -1,21 +1,19 @@
 name: finland-32
-description: Survival essentials with Finnish-language support and Finnish maps for a 32GB USB stick
+label: Expedition
+description: Survival essentials with Finnish-language support, Finnish map layers, and a small local AI for a 32GB USB stick
 target_size_gb: 32
 region: finland
 extends:
   - default-32
+  - finland-16
   - fi-maps
 sources:
-# ── Finnish reference ──
-- wikipedia-fi-top-nopic
-- wiktionary-fi
-- wikibooks-fi
-- wikisource-fi
-- wikivoyage-fi
-- phet-fi
-# ── Finnish practical ──
-- fimea
-- scoutwiki-fi
-# ── Finnish preparedness ──
-- suomi-fi-varautuminen
-- spek-72-tuntia
+# ── Repeat the default tier's upgrades ──
+- -wikipedia-en-medicine-mini
+- -wikipedia-en-top-mini
+# ── Finnish reference and guides in place of English and UK ones ──
+- -wikipedia-en-simple
+- -beready-uk
+# ── Full Finland basemap from 64GB; Uusimaa until then ──
+- -osm-finland
+- -openstreetmap-wiki

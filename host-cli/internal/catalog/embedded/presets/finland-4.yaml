@@ -1,0 +1,15 @@
+name: finland-4
+label: Companion
+description: Finnish field kit with Finnish top articles, dictionary, and travel guide for a 4GB USB stick
+target_size_gb: 4
+region: finland
+extends:
+  - default-4
+  - finland-2
+sources:
+# ── Finnish reference in place of Simple English Wikipedia ──
+- -wikipedia-en-simple
+- -wikipedia-fi-top-mini
+- wikipedia-fi-top-nopic
+- wiktionary-fi
+- wikivoyage-fi

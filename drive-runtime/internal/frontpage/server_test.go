@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"github.com/pkronstrom/svalbard/drive-runtime/internal/search"
 	"io"
 	"net/http"
 	"os"
@@ -344,6 +345,62 @@ func installTestAtlas(t *testing.T, root string) {
 	}
 	if err := out.Close(); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestSearchStaysKeywordUnlessMeaningIsAsked(t *testing.T) {
+	hybrid := search.SessionInfo{BestMode: search.ModeHybrid}
+	keyword := search.SessionInfo{BestMode: search.ModeKeyword}
+	for _, c := range []struct {
+		info    search.SessionInfo
+		meaning bool
+		want    search.Mode
+	}{
+		{hybrid, false, search.ModeKeyword}, // fast by default: no embedding model is started
+		{hybrid, true, search.ModeHybrid},
+		{keyword, true, search.ModeKeyword}, // asked, but the drive has no meaning search
+	} {
+		if got := searchMode(c.info, c.meaning); got != c.want {
+			t.Errorf("searchMode(%s, meaning %v) = %s, want %s", c.info.BestMode, c.meaning, got, c.want)
+		}
+	}
+}
+
+func TestSearchReportsWhetherMeaningSearchExists(t *testing.T) {
+	root := t.TempDir()
+	if err := os.Mkdir(filepath.Join(root, "data"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	db, err := sql.Open("sqlite3", filepath.Join(root, "data", "search.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = db.Exec(`
+		CREATE TABLE sources (id INTEGER PRIMARY KEY, filename TEXT NOT NULL);
+		CREATE TABLE articles (id INTEGER PRIMARY KEY, source_id INTEGER, path TEXT, title TEXT, body TEXT);
+		CREATE VIRTUAL TABLE articles_fts USING fts5(title, body, content='articles', content_rowid='id');
+		CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+		INSERT INTO sources VALUES (1, 'zim/sewing.zim');
+		INSERT INTO articles VALUES (1, 1, 'A/Seams', 'Seams', 'How to sew a seam.');
+		INSERT INTO articles_fts(rowid, title, body) VALUES (1, 'Seams', 'How to sew a seam.');
+	`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	cfg := config.RuntimeConfig{Groups: []config.MenuGroup{{Label: "Search", Items: []config.MenuItem{
+		{Label: "Search all content", Action: config.BuiltinAction("search", nil)},
+	}}}}
+	client, origin, stop := startDashboard(t, root, cfg)
+	defer stop()
+	var results struct {
+		Hits    []struct{ Title string }
+		Mode    string
+		Meaning bool
+	}
+	readResponse(t, postToDashboard(t, client, origin, "/api/search", origin, `{"query":"seam","meaning":true}`, http.StatusOK), &results)
+	if len(results.Hits) != 1 || results.Mode != string(search.ModeKeyword) || results.Meaning {
+		t.Fatalf("search on a keyword-only drive: %+v", results)
 	}
 }
 

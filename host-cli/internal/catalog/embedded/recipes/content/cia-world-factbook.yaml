@@ -1,0 +1,13 @@
+id: cia-world-factbook
+type: zim
+display_group: reference
+tags:
+- general-reference
+- encyclopedia
+depth: standard
+size_gb: 0.41
+url_pattern: https://download.kiwix.org/zim/other/theworldfactbook_en_all_{date}.zim
+description: 'CIA World Factbook — country profiles: geography, people, government, economy, energy, transport (final February 2026 edition; the CIA discontinued it)'
+license:
+  id: US-PD
+  attribution: Central Intelligence Agency

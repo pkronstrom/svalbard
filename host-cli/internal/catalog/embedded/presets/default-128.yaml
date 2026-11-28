@@ -1,21 +1,23 @@
 name: default-128
-description: Region-neutral full-text Wikipedia, education, and practical archive for a 128GB drive
+label: Scholar
+description: Region-neutral full-text Wikipedia, education, practical archive, and a choice of small local models for a 128GB drive
 target_size_gb: 128
 region: default
 extends:
   - default-64
+  - ai/models-8gb-ram
+  - ai/artifacts
 sources:
 # ── Wikipedia upgrade ──
 - -wikipedia-en-top-maxi
 - wikipedia-en-nopic
+# ── Travel upgrade ──
+- -wikivoyage-en
+- wikivoyage-en-maxi
 # ── Education ──
 - openstreetmap-wiki
-# ── Preparedness ──
-- canadian-prepper-winter
 # ── Q&A ──
 - stackexchange-dsp
 - stackexchange-iot
-# ── Dictionary ──
-- wiktionary-en
 # ── Programming docs ──
 - mdn

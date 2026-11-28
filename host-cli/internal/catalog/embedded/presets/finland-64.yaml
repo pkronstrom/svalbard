@@ -1,17 +1,22 @@
 name: finland-64
-description: Finnish + English reference, trades, practical guides, and Finnish maps for a 64GB drive
+label: Pioneer
+description: Finnish + English reference, trades, practical guides and Swedish basics for a 64GB drive
 target_size_gb: 64
 region: finland
 extends:
   - default-64
   - finland-32
 sources:
+# ── Repeat the Finnish swaps the default tier undoes ──
+- -wikipedia-en-simple
+- -beready-uk
+# ── Repeat the default tier's upgrades ──
+- -wikipedia-en-top-nopic
 # ── Finnish reference upgrade ──
 - -wikipedia-fi-top-nopic
 - wikipedia-fi-nopic
-- gutenberg-fi
-# ── Drop editions superseded by the default tier ──
-- -wikipedia-en-top-nopic
-# ── Finnish reference ──
 - wikiversity-fi
 - wikiquote-fi
+# ── Swedish ──
+- wikipedia-sv-top-nopic
+- wiktionary-sv

@@ -1,6 +1,7 @@
 package commands
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"testing"
@@ -25,7 +26,7 @@ func TestImportAndMaybeAddWithoutAdd(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	id, err := ImportAndMaybeAdd(workspace, srcPath, "", false, vaultRoot)
+	id, err := ImportAndMaybeAdd(context.Background(), workspace, srcPath, "", false, vaultRoot)
 	if err != nil {
 		t.Fatalf("ImportAndMaybeAdd returned error: %v", err)
 	}
@@ -60,7 +61,7 @@ func TestImportAndMaybeAddWithAdd(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	id, err := ImportAndMaybeAdd(workspace, srcPath, "", true, vaultRoot)
+	id, err := ImportAndMaybeAdd(context.Background(), workspace, srcPath, "", true, vaultRoot)
 	if err != nil {
 		t.Fatalf("ImportAndMaybeAdd returned error: %v", err)
 	}
@@ -107,7 +108,7 @@ func TestImportAndAddZIMUsesSearchableArchiveDirectory(t *testing.T) {
 	if err := os.WriteFile(source, []byte("fixture"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ImportAndMaybeAdd(root, source, "", true, root); err != nil {
+	if _, err := ImportAndMaybeAdd(context.Background(), root, source, "", true, root); err != nil {
 		t.Fatal(err)
 	}
 	m, err := manifest.Load(filepath.Join(root, "manifest.yaml"))

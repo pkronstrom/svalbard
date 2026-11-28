@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/pkronstrom/svalbard/drive-runtime/internal/config"
+	"github.com/pkronstrom/svalbard/launcher"
 )
 
 func TestDesktopReadyHandoffAndGracefulClose(t *testing.T) {
@@ -24,22 +25,22 @@ func TestDesktopReadyHandoffAndGracefulClose(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer os.Remove(p.log)
-	defer os.Remove(p.lock)
-	lock, free, err := tryLock(p)
+	defer os.Remove(p.Log)
+	defer os.Remove(p.Lock)
+	lock, free, err := p.TryLock()
 	if err != nil || !free {
 		t.Fatal("reserve the vault", err)
 	}
 	defer lock.Close()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	session := &desktopSession{paths: p}
+	session := newDesktopSession(p, false)
 	done := make(chan error, 1)
 	go func() { done <- runDashboard(ctx, nil, root, config.RuntimeConfig{}, nil, session) }()
 	deadline := time.Now().Add(5 * time.Second)
-	var reply launchReply
+	var reply launcher.Reply
 	for {
-		reply, err = p.request("open")
+		reply, err = p.Request("open")
 		if err == nil {
 			break
 		}
@@ -84,7 +85,7 @@ func TestDesktopReadyHandoffAndGracefulClose(t *testing.T) {
 		t.Fatalf("redeemed file remains: %v", err)
 	}
 	err = Launch(root, nil, io.Discard, func(string) error { return errors.New("no default browser") })
-	if err == nil || !strings.Contains(err.Error(), reply.URL) || !strings.Contains(err.Error(), p.log) {
+	if err == nil || !strings.Contains(err.Error(), reply.URL) || !strings.Contains(err.Error(), p.Log) {
 		t.Fatalf("missing usable fallback URL/log: %v", err)
 	}
 	origin := strings.TrimSuffix(reply.URL, "/")
@@ -106,7 +107,7 @@ func TestDesktopReadyHandoffAndGracefulClose(t *testing.T) {
 		t.Fatal("dashboard failed to stop")
 	}
 	requireClosed(t, client, origin)
-	if filepath.Dir(reply.File) != p.dir {
+	if filepath.Dir(reply.File) != p.Dir {
 		t.Fatal("browser ticket must be host-local")
 	}
 }
@@ -132,7 +133,7 @@ func TestSessionFollowsDirectoryIdentity(t *testing.T) {
 	}
 	for _, variant := range variants {
 		got, err := pathsFor(variant)
-		if err != nil || got.socket != actual.socket {
+		if err != nil || got.Socket != actual.Socket {
 			t.Fatalf("alias did not share the original socket: %s, %v", variant, err)
 		}
 	}
@@ -145,17 +146,17 @@ func TestLaunchWaitsForTheRightVaultAndTimesOutWithoutOpening(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	lock, free, err := tryLock(p)
+	lock, free, err := p.TryLock()
 	if err != nil || !free {
 		t.Fatal("could not reserve test vault lock", err)
 	}
 	defer lock.Close()
-	defer os.Remove(p.lock)
+	defer os.Remove(p.Lock)
 	// A peer holds the real vault lock, but has never published its verified
 	// readiness socket. There must be no browser call or signal to the peer.
 	called := false
 	err = Launch(root, nil, io.Discard, func(string) error { called = true; return nil })
-	if called || err == nil || !strings.Contains(err.Error(), "12 seconds") || !strings.Contains(err.Error(), p.log) {
+	if called || err == nil || !strings.Contains(err.Error(), "12 seconds") || !strings.Contains(err.Error(), p.Log) {
 		t.Fatalf("unready launch: opened %t, error %v", called, err)
 	}
 }

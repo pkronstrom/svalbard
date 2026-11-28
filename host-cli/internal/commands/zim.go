@@ -74,6 +74,11 @@ type ZimOptions struct {
 // manifest as a desired + realized item, so plan/apply treat it as already
 // reconciled.
 func BuildZim(ctx context.Context, vaultRoot, sourceURL string, opts ZimOptions, onStatus func(string)) (string, error) {
+	ctx, release, err := LockVault(ctx, vaultRoot)
+	if err != nil {
+		return "", err
+	}
+	defer release()
 	name := opts.Name
 	if name == "" {
 		var err error
@@ -83,7 +88,6 @@ func BuildZim(ctx context.Context, vaultRoot, sourceURL string, opts ZimOptions,
 	}
 
 	var entries []manifest.RealizedEntry
-	var err error
 	if opts.Videos {
 		entries, err = buildWithVideos(ctx, vaultRoot, sourceURL, name, opts.Quality, onStatus)
 	} else {

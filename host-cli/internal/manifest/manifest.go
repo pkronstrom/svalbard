@@ -19,6 +19,7 @@ type Manifest struct {
 // VaultMeta holds vault-level metadata.
 type VaultMeta struct {
 	Name      string `yaml:"name"`
+	Label     string `yaml:"label,omitempty"` // what people call the vault; Name stays its identity
 	CreatedAt string `yaml:"created_at"`
 }
 

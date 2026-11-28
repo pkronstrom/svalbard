@@ -5,7 +5,7 @@ display_group: tools
 tags:
 - computing
 depth: reference-only
-size_gb: 0.03
+size_gb: 0.017
 platforms:
   linux-x86_64: https://github.com/astral-sh/uv/releases/download/0.13.9/uv-x86_64-unknown-linux-gnu.tar.gz
   linux-arm64: https://github.com/astral-sh/uv/releases/download/0.13.9/uv-aarch64-unknown-linux-gnu.tar.gz

@@ -135,11 +135,11 @@ func runDashboard(ctx context.Context, out io.Writer, root string, cfg config.Ru
 	go func() { exited <- server.Serve(listener) }()
 	address := "http://" + host + "/"
 	if desktop != nil {
-		if err := desktop.ready(ctx, address, d.terminalKey, cancel); err != nil {
+		if err := desktop.Ready(ctx, address, d.terminalKey, cancel); err != nil {
 			_ = server.Close()
 			return err
 		}
-		defer desktop.close()
+		defer desktop.Close()
 	}
 	if desktop == nil || desktop.foreground {
 		address += "#terminal-key=" + d.terminalKey
@@ -174,7 +174,7 @@ func (d *dashboard) handler(host string) http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("GET /", http.FileServerFS(d.ui))
 	if d.desktop != nil {
-		mux.HandleFunc("POST /browser-launch", d.desktop.redeem)
+		mux.HandleFunc("POST /browser-launch", d.desktop.Redeem)
 	}
 	mux.HandleFunc("GET /api/inventory", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, d.inv)
@@ -410,8 +410,21 @@ func (d *dashboard) withSearch(w http.ResponseWriter, r *http.Request, fn func(*
 	}
 }
 
+// searchMode picks how to search: keyword unless meaning is asked for and
+// the drive can search by meaning. Meaning search starts an embedding
+// model, which takes seconds and memory, so it is never the default.
+func searchMode(info search.SessionInfo, meaning bool) search.Mode {
+	if meaning && info.BestMode == search.ModeHybrid {
+		return search.ModeHybrid
+	}
+	return search.ModeKeyword
+}
+
 func (d *dashboard) runSearch(w http.ResponseWriter, r *http.Request) {
-	var input struct{ Query string }
+	var input struct {
+		Query   string
+		Meaning bool // also search by meaning, starting the embedding model
+	}
 	if !readJSON(w, r, &input) {
 		return
 	}
@@ -428,7 +441,8 @@ func (d *dashboard) runSearch(w http.ResponseWriter, r *http.Request) {
 		Snippet string `json:"snippet"`
 	}
 	d.withSearch(w, r, func(s *search.Session) error {
-		result, err := s.Search(r.Context(), s.Info().BestMode, query, 20)
+		mode := searchMode(s.Info(), input.Meaning)
+		result, err := s.Search(r.Context(), mode, query, 20)
 		if err != nil {
 			return err
 		}
@@ -437,9 +451,11 @@ func (d *dashboard) runSearch(w http.ResponseWriter, r *http.Request) {
 			hits = append(hits, hit{row.Title, search.SourceLabel(row.Filename), row.Filename, row.Path, row.Snippet})
 		}
 		writeJSON(w, struct {
-			Hits   []hit  `json:"hits"`
-			Status string `json:"status,omitempty"`
-		}{hits, result.Status})
+			Hits    []hit  `json:"hits"`
+			Status  string `json:"status,omitempty"`
+			Mode    string `json:"mode"`    // the mode used, keyword when meaning was asked of a drive without it
+			Meaning bool   `json:"meaning"` // whether this drive can search by meaning
+		}{hits, result.Status, string(mode), s.Info().BestMode == search.ModeHybrid})
 		return nil
 	})
 }

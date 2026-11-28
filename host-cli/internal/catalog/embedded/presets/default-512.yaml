@@ -1,10 +1,17 @@
 name: default-512
-description: Region-neutral large archive with Khan Academy and 24GB-class local AI for a 512GB drive
+label: Custodian
+description: Region-neutral large archive with Khan Academy, a map of Europe, and sysadmin Q&A for a 512GB drive
 target_size_gb: 512
 region: default
 extends:
   - default-256
-  - ai/models-24gb-ram
 sources:
 # ── Education ──
 - khan-academy
+# ── Maps ──
+- maps-europe
+# ── Q&A ──
+- stackexchange-serverfault
+- stackexchange-superuser
+- stackexchange-askubuntu
+- stackexchange-unix

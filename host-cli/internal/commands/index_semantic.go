@@ -111,6 +111,11 @@ func IndexSemantic(ctx context.Context, root string, force bool, w io.Writer, on
 // IndexSemanticSelected limits embeddings to already indexed source paths.
 // A subsequent run without selectors resumes the selection on disk.
 func IndexSemanticSelected(ctx context.Context, root string, force bool, w io.Writer, onProgress func(SemanticProgress), selectors []string, model string) error {
+	ctx, releaseVault, err := LockVault(ctx, root)
+	if err != nil {
+		return err
+	}
+	defer releaseVault()
 	releaseLock, err := acquireIndexWriterLock(root)
 	if err != nil {
 		return err

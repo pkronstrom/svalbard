@@ -1,5 +1,6 @@
 name: default-1tb
-description: Region-neutral full reference archive with pictured Wikipedia, Survivor Library, and 64GB-class local AI
+label: Archivist
+description: Region-neutral full reference archive with pictured Wikipedia, Survivor Library, a world map, and 64GB-class local AI
 target_size_gb: 1024
 region: default
 extends:
@@ -8,6 +9,11 @@ extends:
 sources:
 # ── Wikipedia upgrade ──
 - -wikipedia-en-nopic
+- -wikipedia-en-top-maxi
+- -wikipedia-en-medicine-compact
 - wikipedia-en-maxi
+# ── Maps upgrade ──
+- -maps-europe
+- maps-world
 # ── Archives ──
 - survivorlibrary

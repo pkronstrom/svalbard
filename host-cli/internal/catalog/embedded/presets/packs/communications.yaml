@@ -40,3 +40,5 @@ sources:
 # ── Added 2026-09-30 catalog audit ──
 - stackexchange-dsp
 - openwrt-wiki
+# ── Video ──
+- s2-underground
