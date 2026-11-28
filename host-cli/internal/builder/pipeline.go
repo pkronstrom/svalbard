@@ -83,11 +83,15 @@ func buildPipeline(root string, recipe catalog.Item, _ *catalog.Catalog, opts Op
 	// The output is in place, so the build files (an npm builder's
 	// node_modules alone can be hundreds of MB) leave the stick. A failed
 	// build returns above and keeps them for a look or a resumed retry.
-	if err := removeBuildFiles(workdir); err != nil {
-		slog.Warn("pipeline: could not remove build files", "id", recipe.ID, "err", err)
-		emit(opts, BuildEvent{RecipeID: recipe.ID, State: EventLog, Message: err.Error()})
+	if !removableWorkdir(root, recipe.ID, workdir) {
+		slog.Warn("pipeline: not removing build files outside the recipe's own staging folder", "id", recipe.ID, "dir", workdir)
+	} else {
+		if err := removeBuildFiles(workdir); err != nil {
+			slog.Warn("pipeline: could not remove build files", "id", recipe.ID, "err", err)
+			emit(opts, BuildEvent{RecipeID: recipe.ID, State: EventLog, Message: err.Error()})
+		}
+		_ = os.Remove(filepath.Dir(workdir))
 	}
-	_ = os.Remove(filepath.Dir(workdir))
 	return []manifest.RealizedEntry{entry}, nil
 }
 
@@ -246,11 +250,13 @@ func stepExec(ctx context.Context, root, workdir, tool string, args []string, do
 	dockerArgs := []string{"run", "--rm"}
 	dockerArgs = append(dockerArgs, ContainerUserArgs(image)...)
 	dockerArgs = append(dockerArgs, "-v", root+":/vault")
+	written := vaultPaths(translated)
 	if workdir != "" {
 		dockerArgs = append(dockerArgs, "-v", workdir+":/work")
+		written = append([]string{"/work"}, written...)
 	}
-	dockerArgs = append(dockerArgs, image, tool)
-	dockerArgs = append(dockerArgs, translated...)
+	dockerArgs = append(dockerArgs, image)
+	dockerArgs = append(dockerArgs, ContainerCommand(image, tool, translated, written)...)
 	cmd := exec.CommandContext(ctx, dockerClient, dockerArgs...)
 	var buf bytes.Buffer
 	cmd.Stderr = &buf
@@ -284,6 +290,17 @@ func containerArgs(root, workdir string, args []string) []string {
 		translated[i] = arg
 	}
 	return translated
+}
+
+// vaultPaths are the args that name a path under the /vault mount.
+func vaultPaths(args []string) []string {
+	var paths []string
+	for _, arg := range args {
+		if strings.HasPrefix(arg, "/vault/") {
+			paths = append(paths, arg)
+		}
+	}
+	return paths
 }
 
 // tailOf returns the last n characters of s.

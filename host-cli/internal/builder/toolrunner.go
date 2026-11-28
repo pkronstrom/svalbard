@@ -38,8 +38,8 @@ func executeToolCommand(ctx context.Context, root, workdir, image, tool string, 
 	name := "svalbard-tool-" + hex.EncodeToString(suffix)
 	dockerArgs := []string{"run", "--rm", "--name", name}
 	dockerArgs = append(dockerArgs, ContainerUserArgs(image)...)
-	dockerArgs = append(dockerArgs, "-v", root+":/vault", "-v", workdir+":/work", image, tool)
-	dockerArgs = append(dockerArgs, translated...)
+	dockerArgs = append(dockerArgs, "-v", root+":/vault", "-v", workdir+":/work", image)
+	dockerArgs = append(dockerArgs, ContainerCommand(image, tool, translated, append([]string{"/work"}, vaultPaths(translated)...))...)
 	cmd := exec.CommandContext(ctx, dockerClient, dockerArgs...)
 	// Cancelling kills the docker client, not the container, which would go
 	// on writing to the vault after the build gave up on it.

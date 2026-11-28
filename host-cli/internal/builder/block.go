@@ -40,8 +40,8 @@ func stepExecBlock(ctx context.Context, root, recipeWorkdir string, procedure Pr
 		return err
 	}
 	dockerArgs = append(dockerArgs, ContainerUserArgs(image)...)
-	dockerArgs = append(dockerArgs, image, procedure.Tool)
-	dockerArgs = append(dockerArgs, translateBlockArgs(blockWork, output, procedure.Inputs, procedure.Args)...)
+	dockerArgs = append(dockerArgs, image)
+	dockerArgs = append(dockerArgs, ContainerCommand(image, procedure.Tool, translateBlockArgs(blockWork, output, procedure.Inputs, procedure.Args), []string{"/work", "/output"})...)
 	cmd := exec.CommandContext(ctx, dockerClient, dockerArgs...)
 	var buffer bytes.Buffer
 	cmd.Stdout = &buffer
