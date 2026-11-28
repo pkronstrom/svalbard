@@ -18,4 +18,4 @@ Recipes can name companions (tools that go with data) and apps that open dataset
 ## Release notes
 
 - `zimit` and `warc2zim` no longer run from the host `PATH`; they run in the tools container.
-- The tools images at version 0.7.0 (including `-node`) must be published before this ships; they exist only locally.
+- The tools images are pinned to the release version (0.9.0, with `-browser` and `-node`); the release workflow publishes them under that tag.

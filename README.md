@@ -8,7 +8,7 @@
 
 Svalbard fills a drive with what you would want at hand when the internet is gone: encyclopaedias, medical and repair references, survival manuals, maps, textbooks, programming docs, tools, and a local language model that can search all of it for you. You build the drive while you're online. After that, plug it into a Mac or Linux computer and everything works without a connection.
 
-> **Alpha (v0.8.0).** Svalbard is under active development. Presets, datasets and curation still change, so expect rough edges.
+> **Alpha (v0.9.0).** Svalbard is under active development. Presets, datasets and curation still change, so expect rough edges.
 
 <p align="center">
   <img src="docs/atlas-cover.webp" alt="The Svalbard atlas front page: a topographic map of the Svalbard archipelago beside an index of seven collections, from Reading room to Settings." width="100%">
