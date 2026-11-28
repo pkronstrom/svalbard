@@ -27,6 +27,7 @@ type Volume struct {
 	TotalGB float64
 	FreeGB  float64
 	Network bool
+	FSType  string // such as apfs, exfat or ext4; empty when unknown
 }
 
 // networkFSTypes lists filesystem types that indicate a network mount.
@@ -79,6 +80,7 @@ func Detect() []Volume {
 		basePath := strings.TrimSuffix(vols[i].Path, "/svalbard")
 		if ft, ok := fsTypes[basePath]; ok {
 			vols[i].Network = networkFSTypes[ft]
+			vols[i].FSType = ft
 		}
 	}
 

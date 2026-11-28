@@ -68,6 +68,8 @@ type volumeInfo struct {
 	TotalGB float64 `json:"total_gb"`
 	FreeGB  float64 `json:"free_gb"`
 	Network bool    `json:"network"`
+	FSType  string  `json:"fs_type"`
+	Vault   string  `json:"vault,omitempty"` // the vault already there, if any
 }
 
 // recentInfo is a recently opened vault and whether it can be opened now.
@@ -93,12 +95,14 @@ func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 	roots := map[string]string{}
 	if s.deps.Volumes != nil {
 		for _, v := range s.deps.Volumes() {
-			vols = append(vols, volumeInfo{v.Path, v.Name, v.TotalGB, v.FreeGB, v.Network})
+			info := volumeInfo{Path: v.Path, Name: v.Name, TotalGB: v.TotalGB, FreeGB: v.FreeGB, Network: v.Network, FSType: v.FSType}
 			for _, candidate := range []string{v.Path, filepath.Join(v.Path, "svalbard")} {
 				if _, err := os.Stat(filepath.Join(candidate, "manifest.yaml")); err == nil {
 					roots[candidate] = v.Name
+					info.Vault = candidate
 				}
 			}
+			vols = append(vols, info)
 		}
 	}
 	drafts := []resumable{}
