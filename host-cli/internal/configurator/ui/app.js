@@ -1,19 +1,26 @@
-// The configurator page: welcome, new vault, workbench, review and
-// downloads, over the local JSON API. State lives in the server's draft;
-// this page renders it and sends changes with the draft's revision.
-import { renderWorkbench } from "/workbench.js";
-import { renderDownloads, watchJob } from "/jobs.js";
+// The Assembly Room: the provisioner page over the local JSON API. The
+// server holds every draft; this page routes between screens, renders the
+// draft it is given and sends changes with the draft's revision.
+import { renderCover, renderOpen } from "/cover.js";
+import { renderTarget, renderEdition } from "/create.js";
+import { renderOverview } from "/overview.js";
+import { renderRecipes } from "/recipes.js";
+import { renderUpdates, renderCustom, renderConfig } from "/manage.js";
+import { renderReview, renderOps, renderDone } from "/finish.js";
 
 const key = sessionStorage.getItem("svalbard-configurator-key");
+
 export const app = {
-  catalog: null,      // CatalogView for catalogPlatforms
-  catalogPlatforms: "",
-  draft: null,        // DraftView of the open vault
-  vault: null,        // summary, updates and index state of an existing vault
-  job: null,          // latest job of the open vault
-  view: { filter: "", type: "", tag: "", mode: "tree", group: "", detail: "", open: new Set() },
+  state: null,         // volumes, vaults, recents and resumable drafts
+  catalog: null,       // CatalogView for catalogFor
+  catalogFor: null,
+  draft: null,         // DraftView being shown
+  vault: null,         // summary, updates and index of an existing vault
+  job: null,           // the shown vault's latest job, as streamed
+  ui: { open: {}, filter: "", show: "all", expanded: "" },
 };
 
+// ── DOM helpers ──────────────────────────────────────────────────────
 export const $ = (selector, root = document) => root.querySelector(selector);
 export const el = (tag, attrs = {}, ...children) => {
   const node = document.createElement(tag);
@@ -35,9 +42,13 @@ export const icon = (name) => {
   svg.append(use);
   return svg;
 };
-export const gb = (n) => n >= 10 ? n.toFixed(0) + " GB" : n >= 1 ? n.toFixed(1) + " GB"
-  : n * 1024 >= 1 ? Math.round(n * 1024) + " MB" : n > 0 ? "<1 MB" : "0 GB";
+const fixed = (n, digits) => n.toFixed(digits).replace(/\.0$/, "");
+export const gb = (n) => n >= 1024 ? fixed(n / 1024, n >= 10240 ? 0 : 1) + " TB" : n >= 10 ? n.toFixed(0) + " GB"
+  : n >= 1 ? fixed(n, 1) + " GB" : n * 1024 >= 1 ? Math.round(n * 1024) + " MB" : n > 0 ? "<1 MB" : "0 GB";
+export const bytes = (b) => gb(b / 2 ** 30);
+export const plural = (n, one, many = one + "s") => n + " " + (n === 1 ? one : many);
 
+// ── API ──────────────────────────────────────────────────────────────
 export class ApiError extends Error {
   constructor(status, body) {
     super(body.error || "Request failed (" + status + ")");
@@ -55,266 +66,305 @@ export async function api(method, path, body) {
   const text = await response.text();
   let data = {};
   try { data = text ? JSON.parse(text) : {}; } catch { data = { error: text.trim() }; }
-  if (response.status === 401) sessionEnded();
+  if (response.status === 401) { sessionEnded(); throw new ApiError(401, data); }
   if (!response.ok) throw new ApiError(response.status, data);
   return data;
 }
 
+let bannerState = { message: "", kind: "", actions: [] };
 export function banner(message, kind = "", ...actions) {
+  bannerState = { message, kind, actions };
   const node = $("#banner");
-  node.className = "banner " + kind;
-  node.replaceChildren(el("span", {}, message), ...actions);
-  node.hidden = !message;
+  if (node) paintBanner(node);
 }
-
+function paintBanner(node) {
+  node.className = "banner " + bannerState.kind;
+  node.setAttribute("role", bannerState.kind === "error" ? "alert" : "status");
+  node.replaceChildren(el("span", {}, bannerState.message), ...bannerState.actions);
+  node.hidden = !bannerState.message;
+}
 export function fail(error) {
+  if (error.status === 409 && error.body && error.body.outside) return offerRebase(error.body.outside);
   banner(error.message, "error");
 }
 
 function sessionEnded() {
-  $("#main").replaceChildren(el("section", { class: "welcome" },
-    el("h1", { class: "page-title" }, "This session has ended"),
-    el("p", { class: "lede" }, "Run svalbard launch in a terminal to open the configurator again.")));
+  $("#app").className = "";
+  $("#app").replaceChildren(el("main", { class: "main", id: "main" }, el("div", { class: "page" },
+    el("div", { class: "page-head" }, el("h1", {}, "This session has ended"),
+      el("p", {}, "Run svalbard launch in a terminal to open the Assembly Room again.")))));
 }
 
-// Draft changes: every edit names the revision it was made against.
-export async function changeDraft(ids, on) {
+// ── Drafts ───────────────────────────────────────────────────────────
+export async function loadDraft(id) {
+  app.draft = await api("GET", "/api/drafts/" + id);
+  await loadCatalog(app.draft.platforms);
+  if (!app.draft.new && app.draft.root) {
+    if (!app.vault || app.vault.root !== app.draft.root) app.vault = { root: app.draft.root, ...(await api("GET", "/api/vault?root=" + encodeURIComponent(app.draft.root)).catch(() => ({}))) };
+    watchJob(app.draft.root);
+  } else app.vault = null;
+  return app.draft;
+}
+
+export async function loadCatalog(platforms) {
+  const want = (platforms || []).join(",");
+  if (app.catalog && app.catalogFor === want) return app.catalog;
+  app.catalog = await api("GET", "/api/catalog?platforms=" + encodeURIComponent(want));
+  app.catalogFor = want;
+  return app.catalog;
+}
+
+export async function refreshVault() {
+  if (!app.draft || app.draft.new) return;
+  app.vault = { root: app.draft.root, ...(await api("GET", "/api/vault?root=" + encodeURIComponent(app.draft.root)).catch(() => ({}))) };
+}
+
+// change sends a change to the shown draft and re-renders.
+export async function change(path, body) {
   try {
-    app.draft = await api("POST", "/api/draft", { root: app.draft.root, rev: app.draft.rev, ids, on });
+    app.draft = await api("POST", "/api/drafts/" + app.draft.id + path, { rev: app.draft.rev, ...body });
+    render();
   } catch (error) {
-    if (error.status === 409) {
-      app.draft = await api("GET", "/api/draft?root=" + encodeURIComponent(app.draft.root));
-      banner("The selection changed in another tab. This is the current one.");
+    if (error.status === 409 && /another tab/.test(error.message)) {
+      await loadDraft(app.draft.id);
+      banner(error.message);
+      render();
     } else fail(error);
   }
-  render();
-}
-
-export async function saveDraft() {
-  try {
-    app.draft = await api("POST", "/api/draft/save", { root: app.draft.root, rev: app.draft.rev });
-    banner("Selection saved. Apply it now or later to download the changes.");
-    await loadVault();
-  } catch (error) {
-    if (error.status === 409 && error.body.outside) offerRebase(error.body.outside);
-    else fail(error);
-  }
-  render();
 }
 
 function offerRebase(outside) {
-  banner("The selection was changed elsewhere (" + outside.join(", ") + "). Your changes were not saved.", "",
-    el("button", { class: "btn", onclick: async () => {
+  banner("The vault's selection changed elsewhere (" + outside.join(", ") + "). Nothing was written.", "error",
+    el("button", { class: "ghost", onclick: async () => {
       try {
-        app.draft = await api("POST", "/api/draft/rebase", { root: app.draft.root, rev: app.draft.rev });
-        banner("Your changes now sit on top of the current selection. Review and save again.");
+        app.draft = await api("POST", "/api/drafts/" + app.draft.id + "/rebase", { rev: app.draft.rev });
+        banner("Both sets of changes are now staged. Review them again.");
+        go("/d/" + app.draft.id + "/review");
       } catch (error) { fail(error); }
-      render();
     } }, "Keep both"));
 }
 
-export async function ensureCatalog(platforms) {
-  const wanted = (platforms || []).join(",");
-  if (app.catalog && app.catalogPlatforms === wanted) return;
-  app.catalog = await api("GET", "/api/catalog?platforms=" + encodeURIComponent(wanted));
-  app.catalogPlatforms = wanted;
+export function presetOf(name) {
+  return ((app.catalog && app.catalog.Presets) || []).find((p) => p.Name === name);
 }
 
-export async function loadVault() {
-  app.vault = app.draft && !app.draft.new
-    ? await api("GET", "/api/vault?root=" + encodeURIComponent(app.draft.root)).catch(() => null)
-    : null;
+// editionLine names a draft's edition: "Scholar edition · 128 GB".
+export function editionLine(d) {
+  const p = presetOf(d.preset);
+  if (!p) return d.preset ? d.preset : "Custom selection";
+  return (p.Label || p.Name) + " edition · " + gb(p.TargetGB) + (p.Region === "finland" ? " · Finnish" : "");
 }
 
-async function openVault(root) {
+// ── Jobs ─────────────────────────────────────────────────────────────
+let stream = null;
+
+export async function startJob(kind, extra = {}) {
+  const body = { kind, ...extra };
+  if (kind === "sync") Object.assign(body, { draft: app.draft.id, rev: app.draft.rev });
+  else body.root = app.draft.root;
   try {
-    app.draft = await api("POST", "/api/vaults/open", { root });
-    await Promise.all([ensureCatalog(app.draft.platforms), loadVault()]);
-    app.view.detail = "";
-    location.hash = "#workbench";
-    watchJob(app.draft.root, false);
+    const view = await api("POST", "/api/jobs", body);
+    banner("");
+    app.job = { root: view.root, kind, request: body, items: new Map(), log: [], state: "running", error: "", since: 0 };
+    // Creating a vault turns its draft into the vault's, under a new id.
+    if (kind === "sync" && app.draft.new) app.draft = await api("POST", "/api/drafts/open", { root: view.root });
+    watchJob(view.root, true);
+    go("/d/" + app.draft.id + "/ops");
   } catch (error) { fail(error); }
 }
 
-export async function startJob(kind, extra = {}) {
+export function watchJob(root, fresh) {
+  if (!app.job || app.job.root !== root) app.job = { root, kind: "", request: null, items: new Map(), log: [], state: "", error: "", since: 0 };
+  if (stream && stream.root === root && !fresh) return;
+  if (stream) stream.controller.abort();
+  const mine = { root, controller: new AbortController() };
+  stream = mine;
+  follow(mine).finally(() => { if (stream === mine) stream = null; });
+}
+
+async function follow(mine) {
+  const job = app.job;
   try {
-    app.job = await api("POST", "/api/jobs", { root: app.draft.root, kind, rev: app.draft.rev, ...extra });
-    banner("");
-    watchJob(app.draft.root, true);
-    location.hash = "#downloads";
+    const response = await fetch("/api/events?root=" + encodeURIComponent(mine.root) + "&since=" + job.since, {
+      headers: { "X-Svalbard-Key": key }, signal: mine.controller.signal });
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done || stream !== mine) break;
+      buffer += decoder.decode(value, { stream: true });
+      const frames = buffer.split("\n\n");
+      buffer = frames.pop();
+      for (const frame of frames) {
+        const data = frame.split("\n").find((line) => line.startsWith("data: "));
+        if (data) applyEvent(job, JSON.parse(data.slice(6)));
+      }
+      paintJob();
+    }
   } catch (error) {
-    if (error.status === 409 && error.body.outside) offerRebase(error.body.outside);
-    else fail(error);
-  }
-}
-
-// Screens
-async function renderWelcome(main) {
-  setHeader(null);
-  const state = await api("GET", "/api/state");
-  const vaults = state.vaults || [];
-  main.replaceChildren(el("section", { class: "welcome" },
-    el("div", {},
-      el("h1", { class: "page-title" }, "Offline drives"),
-      el("p", { class: "lede" }, "Open a drive to see what it holds, change its contents and update it, or start a new one.")),
-    vaults.length
-      ? el("ul", { class: "vaults" }, vaults.map((v) => el("li", { class: "vault-row" },
-          icon("drive"),
-          el("div", {}, el("b", {}, v.name || v.root.split("/").pop()),
-            el("span", { class: "sub" }, v.root + (v.preset ? " · from " + v.preset : ""))),
-          v.error ? el("span", { class: "err" }, v.error)
-            : el("span", { class: "num" }, v.items + " items" + (v.updates ? " · " + v.updates + " updates" : "") + " · " + gb(v.free_gb) + " free"),
-          el("button", { class: "ghost", onclick: () => openVault(v.root), disabled: !!v.error }, "Open"))))
-      : el("p", { class: "empty" }, "No drive with a Svalbard vault is plugged in. Plug one in and reload, or start a new one."),
-    el("form", { class: "open-path", onsubmit: (e) => { e.preventDefault(); const p = e.target.elements.path.value.trim(); if (p) openVault(p); } },
-      el("label", { class: "field" }, "Or open a vault folder",
-        el("input", { class: "input", name: "path", placeholder: "/Volumes/KINGSTON/svalbard", autocomplete: "off" })),
-      el("button", { class: "ghost", type: "submit" }, "Open folder")),
-    el("div", { class: "row-actions" },
-      el("button", { class: "btn", onclick: () => { location.hash = "#new"; } }, "New drive"))));
-}
-
-const platformNames = { "macos-arm64": "Mac, Apple silicon", "macos-x86_64": "Mac, Intel", "linux-x86_64": "Linux, x86-64", "linux-arm64": "Linux, ARM" };
-const hostPlatform = () => /Mac/.test(navigator.platform) ? "macos-arm64" : "linux-x86_64";
-const setup = { step: 1, target: "", platforms: [hostPlatform()], region: "default", preset: "" };
-
-async function renderNew(main) {
-  setHeader(null, "New drive");
-  const state = await api("GET", "/api/state");
-  await ensureCatalog(setup.platforms);
-  const steps = el("ol", { class: "steps" },
-    el("li", { "aria-current": setup.step === 1 ? "step" : null }, "1. Where"),
-    el("li", { "aria-current": setup.step === 2 ? "step" : null }, "2. Start from"),
-    el("li", {}, "3. Choose contents"));
-  if (setup.step === 1) {
-    const volumes = (state.volumes || []).filter((v) => !v.network);
-    const folderOf = (v) => (v.path.endsWith("/svalbard") ? v.path : v.path + "/svalbard");
-    const taken = new Set((state.vaults || []).map((v) => v.root));
-    // Suggest the roomiest volume that does not hold a vault already.
-    const free = volumes.filter((v) => !taken.has(folderOf(v))).sort((a, b) => b.free_gb - a.free_gb);
-    if (!setup.target && free.length) setup.target = folderOf(free[0]);
-    const path = el("input", { class: "input", value: setup.target, oninput: (e) => {
-      setup.target = e.target.value;
-      main.querySelectorAll("input[name=vol]").forEach((r) => { r.checked = folderOf(volumes[r.dataset.i]) === setup.target; });
-    } });
-    main.replaceChildren(el("section", { class: "setup" }, steps,
-      el("h1", { class: "page-title" }, "Where should the drive live?"),
-      el("div", { class: "choices" }, volumes.map((v, i) => el("label", { class: "choice" },
-        el("input", { type: "radio", name: "vol", "data-i": i, checked: folderOf(v) === setup.target,
-          onchange: () => { setup.target = folderOf(v); path.value = setup.target; } }),
-        el("span", {}, el("b", {}, v.name), el("span", { class: "sub" }, taken.has(folderOf(v)) ? v.path + " · already holds a vault" : v.path)),
-        el("span", { class: "num" }, gb(v.free_gb) + " free of " + gb(v.total_gb))))),
-      el("label", { class: "field" }, "Folder for the vault", path),
-      el("fieldset", { class: "field" }, el("legend", {}, "Computers the drive should run on"),
-        el("div", { class: "platforms" }, Object.entries(platformNames).map(([id, name]) => el("label", {},
-          el("input", { type: "checkbox", checked: setup.platforms.includes(id),
-            onchange: (e) => { setup.platforms = e.target.checked ? [...setup.platforms, id] : setup.platforms.filter((p) => p !== id); } }),
-          name)))),
-      el("div", { class: "row-actions" },
-        el("button", { class: "ghost", onclick: () => { location.hash = "#welcome"; } }, "Cancel"),
-        el("button", { class: "btn", onclick: () => {
-          if (!setup.target.startsWith("/")) return banner("Choose a full folder path, starting with /.", "error");
-          if (!setup.platforms.length) return banner("Choose at least one kind of computer.", "error");
-          banner(""); setup.step = 2; render();
-        } }, "Next"))));
+    if (error.name !== "AbortError") banner("Lost contact with the Assembly Room. Is svalbard launch still running?", "error");
     return;
   }
-  const regions = app.catalog.Regions || [];
-  const presets = (app.catalog.Presets || []).filter((p) => p.Region === setup.region);
-  if (!presets.some((p) => p.Name === setup.preset)) setup.preset = (presets.find((p) => p.Name === "default-32") || presets[0] || {}).Name || "";
-  main.replaceChildren(el("section", { class: "setup" }, steps,
-    el("h1", { class: "page-title" }, "Start from a preset"),
-    el("p", { class: "lede" }, "A preset fills the drive with a balanced set for its size. You can add and remove anything on the next screen."),
-    regions.length > 1 ? el("label", { class: "field" }, "Region",
-      el("select", { class: "input", onchange: (e) => { setup.region = e.target.value; render(); } },
-        regions.map((r) => el("option", { value: r, selected: r === setup.region }, r[0].toUpperCase() + r.slice(1))))) : null,
-    el("div", { class: "choices" }, presets.map((p) => el("label", { class: "choice" },
-      el("input", { type: "radio", name: "preset", checked: p.Name === setup.preset, onchange: () => { setup.preset = p.Name; } }),
-      el("span", {}, el("b", {}, p.Name), el("span", { class: "sub" }, p.Description)),
-      el("span", { class: "num" }, gb(p.ContentGB) + " for a " + gb(p.TargetGB) + " drive")))),
-    el("div", { class: "row-actions" },
-      el("button", { class: "ghost", onclick: () => { setup.step = 1; render(); } }, "Back"),
-      el("button", { class: "btn", onclick: async () => {
-        const preset = presets.find((p) => p.Name === setup.preset);
-        try {
-          app.draft = await api("POST", "/api/vaults/new", { target: setup.target, preset: setup.preset, region: setup.region,
-            platforms: setup.platforms, items: preset ? preset.Items : [] });
-          app.vault = null; app.job = null; app.view.detail = "";
-          setup.step = 1;
-          location.hash = "#workbench";
-        } catch (error) { fail(error); }
-      } }, "Choose contents"))));
+  if (job.state && job.state !== "running") await jobFinished(job);
 }
 
-function renderReview(main) {
-  const d = app.draft;
-  if (!d) return (location.hash = "#welcome");
-  setHeader(d);
-  const plan = d.plan.Detail || {};
-  const rows = (items, sign) => (items || []).map((it) => el("tr", {},
-    el("td", {}, sign), el("td", {}, it.id), el("td", {}, it.description || ""), el("td", { class: "num" }, it.size_gb ? gb(it.size_gb) : "")));
-  const free = d.plan.FreeGB || 0;
-  const after = free - (plan.download_gb || 0) + (plan.remove_gb || 0);
-  main.replaceChildren(el("section", { class: "review" },
-    el("button", { class: "link", onclick: () => { location.hash = "#workbench"; } }, icon("back"), " Back to contents"),
-    el("h1", { class: "page-title" }, d.new ? "Create this drive" : "Apply the changes"),
-    el("div", { class: "totals" },
-      el("span", {}, "Download ", el("b", {}, gb(plan.download_gb || 0))),
-      el("span", {}, "Remove ", el("b", {}, gb(plan.remove_gb || 0))),
-      plan.build_download_gb ? el("span", {}, "Build downloads ", el("b", {}, gb(plan.build_download_gb))) : null,
-      el("span", {}, "Free afterwards ", el("b", {}, gb(after)))),
-    after < 0 ? el("p", { class: "banner error" }, "This does not fit. Remove items or choose a bigger drive.") : null,
-    plan.tools_required ? el("p", { class: "note" }, "Some items are built on this computer and need build tools (Docker or Python) while applying.") : null,
-    (plan.download || []).length || (plan.remove || []).length
-      ? el("table", { class: "plan-table" },
-          el("thead", {}, el("tr", {}, el("th", {}, ""), el("th", {}, "Item"), el("th", {}, "What it is"), el("th", {}, "Size"))),
-          el("tbody", {}, rows(plan.download, "+"), rows(plan.remove, "−")))
-      : el("p", { class: "empty" }, "Nothing to download or remove. The drive already matches this selection."),
-    (d.plan.Documents || []).length ? el("p", { class: "note" }, d.plan.Documents.length + " document collections are fetched or checked as well.") : null,
-    el("div", { class: "row-actions" },
-      d.new ? null : el("button", { class: "ghost", disabled: !d.unsaved, onclick: saveDraft }, "Save without downloading"),
-      el("button", { class: "btn", disabled: after < 0, onclick: () => startJob(d.new ? "create" : "apply") },
-        d.new ? "Create drive and download" : "Apply now"))));
+function applyEvent(job, ev) {
+  job.since = Math.max(job.since, ev.seq || 0);
+  if (ev.kind === "progress" && ev.id) {
+    const it = job.items.get(ev.id) || { id: ev.id };
+    Object.assign(it, { status: ev.status || it.status, step: ev.step || "", error: ev.error || "", downloaded: ev.downloaded || it.downloaded, total: ev.total || it.total });
+    job.items.set(ev.id, it);
+  } else if (ev.kind === "log" || ev.kind === "index") {
+    job.phase = ev.kind === "index" ? "Index" : job.phase;
+    job.log.push(ev.kind === "index" ? [ev.id, ev.status, ev.message].filter(Boolean).join(" · ") : ev.message);
+    if (job.log.length > 400) job.log.shift();
+  } else if (ev.kind === "job") {
+    job.state = ev.state;
+    job.error = ev.error || "";
+  }
 }
 
-export function setHeader(d, label) {
-  $("#where").textContent = label || (d ? d.root + (d.preset ? " · from " + d.preset : "") : "");
+async function jobFinished(job) {
+  const meta = await api("GET", "/api/jobs?root=" + encodeURIComponent(job.root)).catch(() => null);
+  if (meta) { job.kind = meta.kind; job.request = meta.request ? meta.request : job.request; }
+  if (job.error && /removed or replaced/.test(job.error)) {
+    app.draft = null;
+    banner(job.error, "error");
+    return go("/");
+  }
+  // A created vault's draft now goes by the vault's id.
+  const opened = await api("POST", "/api/drafts/open", { root: job.root }).catch(() => null);
+  if (opened) { app.draft = opened; await refreshVault(); }
+  if (job.state === "done" && route().page === "ops") return go("/d/" + app.draft.id + "/done");
+  render();
 }
 
-$("#jobs-badge").addEventListener("click", () => { location.hash = "#downloads"; });
+export function paintJob() {
+  const count = $(".spine .jobs .count");
+  if (count) { count.hidden = !(app.job && app.job.state === "running"); count.textContent = "1"; }
+  if (route().page === "ops") render();
+}
 
+// ── Routing ──────────────────────────────────────────────────────────
+export function route() {
+  const parts = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
+  if (parts[0] === "new") return { kind: "new", id: parts[1], page: parts[2] || "target" };
+  if (parts[0] === "d") return { kind: "draft", id: parts[1], page: parts[2] || "overview" };
+  if (parts[0] === "open") return { kind: "open" };
+  return { kind: "cover" };
+}
+
+export function go(path) {
+  if (location.hash === "#" + path) render();
+  else location.hash = path;
+}
+
+const pages = {
+  overview: renderOverview, recipes: renderRecipes, custom: renderCustom, updates: renderUpdates,
+  config: renderConfig, review: renderReview, ops: renderOps, done: renderDone,
+  target: renderTarget, edition: renderEdition,
+};
+
+let rendering = 0;
 export async function render() {
-  const main = $("#main");
-  if (app.draft) sessionStorage.setItem("svalbard-configurator-root", app.draft.root);
-  if (!key) return sessionEnded();
-  const screen = location.hash.slice(1) || "welcome";
+  const mine = ++rendering;
+  const r = route();
   try {
-    if (screen === "new") await renderNew(main);
-    else if (screen === "workbench" && app.draft) { setHeader(app.draft); await ensureCatalog(app.draft.platforms); renderWorkbench(main); }
-    else if (screen === "review" && app.draft) {
-      // Review what the server holds now, not what this tab last saw.
-      app.draft = await api("GET", "/api/draft?root=" + encodeURIComponent(app.draft.root));
-      renderReview(main);
+    if (r.kind === "cover" || r.kind === "open") {
+      app.state = await api("GET", "/api/state");
+      if (mine !== rendering) return;
+      return mount(r.kind === "cover" ? await renderCover() : renderOpen());
     }
-    else if (screen === "downloads" && app.draft) { setHeader(app.draft); renderDownloads(main); }
-    else await renderWelcome(main);
+    if (!app.draft || app.draft.id !== r.id) await loadDraft(r.id);
+    if (mine !== rendering) return;
+    const screen = pages[r.page] || renderOverview;
+    mount(await screen());
   } catch (error) {
-    if (error.status !== 401) fail(error);
+    if (error.status === 404) { banner("That draft is gone. Open the vault again.", "error"); return go("/"); }
+    if (error.status !== 401) { mount(shell({ title: "Something went wrong", body: [el("p", {}, error.message)] })); }
   }
 }
 
-// A reloaded tab reopens the vault it had open and reattaches to its job.
-async function restore() {
-  const root = sessionStorage.getItem("svalbard-configurator-root");
-  if (!key || !root) return;
-  try {
-    app.draft = await api("GET", "/api/draft?root=" + encodeURIComponent(root));
-    await Promise.all([ensureCatalog(app.draft.platforms), loadVault()]);
-    watchJob(root, false);
-  } catch {
-    sessionStorage.removeItem("svalbard-configurator-root");
-  }
+function mount(view) {
+  const root = $("#app");
+  root.className = view.indexed ? "indexed" : "";
+  root.replaceChildren(...view.nodes);
+  paintBanner($("#banner"));
+  const focus = $("#main h1");
+  if (focus && document.activeElement === document.body) focus.focus({ preventScroll: true });
 }
 
-window.addEventListener("hashchange", () => { banner(""); render(); });
-restore().then(render);
+// ── Shell ────────────────────────────────────────────────────────────
+function spine(indexed) {
+  const running = app.job && app.job.state === "running";
+  return el("aside", { class: "spine", "aria-label": "Svalbard" },
+    el("a", { class: "emblem", href: "#/", title: "The Assembly Room", "aria-label": "Home: the Assembly Room" },
+      el("img", { src: "/atlas/survey.svg", alt: "" })),
+    indexed ? el("button", { class: "menu", type: "button", "aria-label": "Show the vault's pages", onclick: () => $("#app").classList.toggle("drawer") }, icon("menu")) : null,
+    app.job && app.job.root && app.draft ? el("a", { class: "jobs", href: "#/d/" + app.draft.id + "/ops", title: running ? "Work in progress" : "Latest work", "aria-label": "Operations" },
+      icon("jobs"), el("span", { class: "count", hidden: !running }, "1")) : null,
+    el("span", { class: "spine-title" }, "Svalbard · Provisioner"));
+}
+
+// draftIndex is the index column for the shown draft: its identity, its
+// pages and, at the foot, where it goes and what is staged.
+function draftIndex(page) {
+  const d = app.draft;
+  const sum = app.vault && app.vault.summary;
+  const links = d.new
+    ? [["target", "Target"], ["edition", "Edition"], ["recipes", "Recipes"], ["review", "Review"]]
+    : [["overview", "Overview"], ["recipes", "Recipes"], ["custom", "Custom content"], ["updates", "Updates"], ["config", "Configuration"]];
+  const base = d.new ? "#/new/" + d.id + "/" : "#/d/" + d.id + "/";
+  const order = links.map(([p]) => p);
+  const done = (p) => d.new && (p === "target" ? !!d.root : p === "edition" ? !!d.preset : false);
+  return el("aside", { class: "index", "aria-label": "This vault" },
+    el("a", { class: "brand", href: "#/" }, el("strong", {}, "Svalbard"), el("small", {}, "Provisioner · Vol. II")),
+    el("div", { class: "vault-id" },
+      el("span", { class: "label" }, d.new ? "New vault" : "Current vault"),
+      el("h2", {}, d.new ? (presetOf(d.preset)?.Label || "New archive") : (sum?.Name || d.label || "Vault")),
+      el("span", { class: "meta" }, editionLine(d))),
+    el("nav", { "aria-label": "Vault pages" }, el("ol", {}, links.map(([p, label], i) => el("li", { class: done(p) ? "done" : "" },
+      el("a", { href: (d.new && (p === "recipes" || p === "review") ? "#/d/" + d.id + "/" : base) + p, "aria-current": p === page ? "page" : null,
+        onclick: () => $("#app").classList.remove("drawer") },
+        d.new ? el("span", { class: "step" }, done(p) ? icon("check") : String(i + 1).padStart(2, "0")) : null, label,
+        p === "updates" && d.available.length ? el("span", { class: "badge" }, String(d.available.length)) : null,
+        p === "recipes" && d.changes ? el("span", { class: "badge" }, d.changes + " staged") : null))))),
+    el("div", { class: "index-foot" },
+      el("dl", {}, el("dt", { class: "label" }, "Target"),
+        el("dd", {}, d.root || "Not chosen yet"),
+        d.new && d.target.path ? el("dd", {}, (d.target.volume || "") + " · " + d.target.fs_type + " · " + bytes(d.target.free_bytes) + " free") : null,
+        !d.new && sum ? el("dd", {}, gb(sum.UsedGB) + " installed · " + gb(sum.FreeGB) + " free") : null),
+      el("dl", {}, el("dt", { class: "label" }, "Draft"),
+        el("dd", {}, d.changes ? plural(d.changes, "change") + " staged" : "No changes staged")),
+      el("a", { class: "link", href: "#/" }, icon("back"), "All vaults")));
+}
+
+// shell lays out a draft screen: spine, index, folio, heading, body and
+// footer bar. Without a draft it is the spine and main panel alone.
+export function shell({ page = "", folio = [], title, subtitle, body = [], status, actions = [], indexed = !!app.draft }) {
+  const d = app.draft;
+  const nodes = [spine(indexed)];
+  if (indexed && d) nodes.push(draftIndex(page), el("div", { class: "scrim", onclick: () => $("#app").classList.remove("drawer") }));
+  nodes.push(el("main", { class: "main", id: "main" },
+    el("div", { id: "banner", hidden: true }),
+    el("div", { class: "page" },
+      el("div", { class: "folio" }, el("span", { class: "label" }, folio[0] || "Assembly"), el("span", { class: "label" }, folio[1] || "")),
+      el("header", { class: "page-head" }, el("h1", { tabindex: "-1" }, title), subtitle ? el("p", {}, subtitle) : null),
+      body),
+    status || actions.length ? el("div", { class: "footer-bar" },
+      el("span", { class: "status", role: "status" }, status ?? draftStatus()),
+      el("div", { class: "actions" }, actions)) : null));
+  return { indexed: indexed && !!d, nodes };
+}
+
+export function draftStatus() {
+  const d = app.draft;
+  if (!d) return "";
+  if (d.new) return "New vault · nothing written yet";
+  return d.changes ? plural(d.changes, "change") + " staged · nothing written yet" : "Draft · no changes staged";
+}
+
+window.addEventListener("hashchange", () => { $("#app").classList.remove("drawer"); render(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("#app").classList.remove("drawer"); });
+render();

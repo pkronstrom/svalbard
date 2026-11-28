@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/pkronstrom/svalbard/host-cli/internal/apply"
 	"github.com/pkronstrom/svalbard/host-cli/internal/commands"
 	"github.com/pkronstrom/svalbard/host-cli/internal/manifest"
 )
@@ -234,6 +235,12 @@ func (s *Server) newDraft(w http.ResponseWriter, r *http.Request) {
 	}
 	if !readJSON(w, r, &req) {
 		return
+	}
+	if len(req.Platforms) == 0 {
+		req.Platforms = []string{apply.HostPlatform()}
+	}
+	if req.Region == "" {
+		req.Region = "default"
 	}
 	d := &draft{ID: newDraftID(), New: true, Rev: 1, Explicit: map[string]bool{}, Updates: map[string]bool{},
 		Platforms: req.Platforms, Region: req.Region, Stage: "target"}

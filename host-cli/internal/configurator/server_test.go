@@ -3,6 +3,7 @@ package configurator
 import (
 	"context"
 	"encoding/json"
+	"github.com/pkronstrom/svalbard/host-cli/internal/apply"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -441,5 +442,14 @@ func TestStateListsRecentVaults(t *testing.T) {
 	}
 	if len(got) != 2 || !got["/v"] || got["/gone"] {
 		t.Fatalf("recents %+v", state.Recents)
+	}
+}
+
+func TestNewDraftDefaultsToThisComputer(t *testing.T) {
+	c := newTestServer(t, testDeps(vaultWith()))
+	var d DraftView
+	c.do("POST", "/api/drafts/new", `{}`, &d)
+	if !slices.Equal(d.Platforms, []string{apply.HostPlatform()}) || d.Region != "default" {
+		t.Fatalf("platforms %v region %q", d.Platforms, d.Region)
 	}
 }
