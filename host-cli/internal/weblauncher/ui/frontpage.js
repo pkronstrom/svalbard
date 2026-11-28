@@ -496,6 +496,56 @@ function openWith(action) {
   location.hash = "#" + owner.route;
 }
 
+// The entry for a recipe, such as a companion or the tool data opens in.
+function entryOfRecipe(id) {
+  return [...entries.values()].find(entry => entry.recipeId === id);
+}
+
+// The tools an item opens in, each with the open action of the item's menu
+// row for that tool: its own row for the first tool, <item>@<tool> for the
+// others. A row folded into a dataset left its action on the dataset. A tool
+// without a row, such as a command-line tool, is left out.
+function openWithActions(item) {
+  const found = [];
+  if (!item.recipeId) return found;
+  for (const tool of item.relations?.opened_by || []) {
+    const app = [...entries.values()].find(entry => entry.recipeId === tool && entry.service);
+    if (!app) continue;
+    const own = item.actions?.find(action => action.kind === "open" && action.service === app.service);
+    const row = [...entries.values()].find(entry => entry.service === app.service && [item.recipeId, item.recipeId + "@" + tool].includes(entry.id));
+    const action = own || (row && {kind: "open", service: row.service, launchPath: row.launchPath || ""});
+    if (action) found.push({label: displayTitle(app), action});
+  }
+  return found;
+}
+
+// renderRelations lists what the item's recipe needs, is served by, goes
+// with and opens in, each line only when it names something.
+function renderRelations(item) {
+  const target = byId("item-recipe");
+  target.replaceChildren();
+  const relations = item.relations || {};
+  const name = id => { const entry = entryOfRecipe(id); return entry ? displayTitle(entry) : id; };
+  const line = (label, parts) => {
+    if (!parts.length) return;
+    const row = node("p", "", label + ": ");
+    parts.forEach((part, index) => row.append(index ? ", " : "", part));
+    target.append(row);
+  };
+  line("Needs", (relations.needs || []).map(name));
+  line("Served by", (relations.served_by || []).map(name));
+  line("Goes with", (relations.companions || []).map(id => {
+    const partner = entryOfRecipe(id);
+    if (!partner) return id;
+    const section = collections.find(collection => collection.types.includes(overviewType(partner)))?.name || partner.group;
+    const link = node("a", "", displayTitle(partner) + " · " + section);
+    link.href = "#" + partner.route;
+    return link;
+  }));
+  line("Open with", openWithActions(item).map(({label, action}) => button(label, "text-button", () => openWith(action))));
+  target.hidden = !target.childElementCount;
+}
+
 function closeReader() {
   byId("reader").hidden = true;
   delete byId("viewport").dataset.reader;
@@ -646,8 +696,10 @@ function renderItem() {
   note(status, "");
   note(output, "");
   if (item.missing) { serviceDisclosure(controls,"item-inspector-panel"); note(status,"The installed file is missing. Restore it from the host, then reopen the drive.",true);return; }
+  // A tool listed under "Open with" is not offered twice.
+  const offered = new Set(openWithActions(item).map(({action}) => action.service));
   for (const action of item.actions || []) {
-    if (action.kind === "open") controls.append(button(action.label, "secondary", () => openWith(action)));
+    if (action.kind === "open" && !offered.has(action.service)) controls.append(button(action.label, "secondary", () => openWith(action)));
     if (action.kind === "download") {
       const original=node("a","button secondary", action.label);
       original.href="/api/download?"+new URLSearchParams({id:item.id});original.download="";controls.append(original);
@@ -833,7 +885,7 @@ function renderRoute() {
     byId("item-title").textContent = displayTitle(selection);
     byId("item-kind").textContent = [formatOf(selection),selection.bytes && sizeOf(selection)].filter(Boolean).join(" · ");
     byId("item-description").textContent = itemSubtitle(selection);
-    note(byId("item-recipe"), "");
+    renderRelations(selection);
     const preview = byId("item-preview");
     preview.hidden = !previewURL(selection);
     if (!preview.hidden) preview.replaceChildren(itemPreview(selection, "detail-preview"));

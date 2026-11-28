@@ -60,6 +60,9 @@ type entry struct {
 	// LaunchPath opens an app's service at a path inside the app, such as
 	// a dataset loaded in SQLiteViz. The page joins it to the service's link.
 	LaunchPath string `json:"launchPath,omitempty"`
+	// Relations names the recipes this entry's recipe needs, goes with or
+	// opens in; the page shows them on the entry's page.
+	Relations *mcp.Relations `json:"relations,omitempty"`
 }
 
 type model struct {

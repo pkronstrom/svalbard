@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -343,5 +344,54 @@ func installTestAtlas(t *testing.T, root string) {
 	}
 	if err := out.Close(); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// The inventory carries each recipe's relations from recipes.json, and an
+// "open with" row whose id names its tool (fimea@otherviz) keeps that id,
+// its own app service and its launch path through the API.
+func TestInventoryEntryCarriesRelations(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, root, "manifest.yaml", "realized:\n  - id: freesewing-docs\n    relative_path: zim/freesewing-docs.zim\n  - id: freesewing-editor\n    relative_path: apps/freesewing-editor\n  - id: fimea\n    relative_path: data/fimea.sqlite\n")
+	writeFile(t, root, ".svalbard/recipes.json", `{
+  "freesewing-docs": {"id": "freesewing-docs", "type": "zim", "tags": [],
+    "relations": {"needs": ["kiwix-serve"], "serves": [], "opens": [], "served_by": ["kiwix-serve"], "opened_by": [], "companions": ["freesewing-editor"]}},
+  "freesewing-editor": {"id": "freesewing-editor", "type": "app", "tags": [],
+    "relations": {"needs": [], "serves": [], "opens": [], "served_by": [], "opened_by": [], "companions": ["freesewing-docs"]}},
+  "fimea": {"id": "fimea", "type": "sqlite", "tags": [],
+    "relations": {"needs": [], "serves": [], "opens": [], "served_by": [], "opened_by": ["sqliteviz", "otherviz"], "companions": []}}
+}`)
+	writeFile(t, root, "zim/freesewing-docs.zim", "zim")
+	writeFile(t, root, "apps/freesewing-editor/index.html", "<h1>Editor</h1>")
+	writeFile(t, root, "data/fimea.sqlite", "fimea rows")
+	cfg := config.RuntimeConfig{Groups: []config.MenuGroup{
+		{ID: "library", Label: "Library", Items: []config.MenuItem{
+			{ID: "freesewing-docs", Label: "FreeSewing docs", Action: config.BuiltinAction("browse", map[string]string{"zim": "freesewing-docs.zim"})},
+		}},
+		{ID: "tools", Label: "Tools", Items: []config.MenuItem{
+			{ID: "freesewing-editor", Label: "FreeSewing pattern editor", Action: config.BuiltinAction("apps", map[string]string{"app": "freesewing-editor"})},
+			{ID: "fimea", Label: "Fimea", Action: config.BuiltinAction("apps", map[string]string{"app": "sqliteviz", "path": fimeaLaunch})},
+			{ID: "fimea@otherviz", Label: "Fimea — open with OtherViz", Action: config.BuiltinAction("apps", map[string]string{"app": "otherviz", "path": otherLaunch})},
+		}},
+	}}
+	client, origin, stop := startDashboard(t, root, cfg)
+	defer stop()
+	var inv inventory
+	readResponse(t, requestBody(t, client, origin+"/api/inventory", http.StatusOK), &inv)
+
+	docs := findEntry(t, inv, "freesewing-docs")
+	if docs.Relations == nil || !slices.Equal(docs.Relations.Companions, []string{"freesewing-editor"}) || !slices.Equal(docs.Relations.ServedBy, []string{"kiwix-serve"}) {
+		t.Errorf("docs relations = %+v", docs.Relations)
+	}
+	if editor := findEntry(t, inv, "freesewing-editor"); editor.Relations == nil || !slices.Equal(editor.Relations.Companions, []string{"freesewing-docs"}) {
+		t.Errorf("editor relations = %+v", editor.Relations)
+	}
+	data := findEntry(t, inv, "data/fimea.sqlite")
+	if data.Relations == nil || !slices.Equal(data.Relations.OpenedBy, []string{"sqliteviz", "otherviz"}) {
+		t.Errorf("fimea relations = %+v", data.Relations)
+	}
+	other := findEntry(t, inv, "fimea@otherviz")
+	if other.Service == "" || other.Service == data.Actions[0].Service || other.LaunchPath != otherLaunch || other.Relations != nil {
+		t.Errorf("fimea@otherviz = %+v; fimea opens in %+v", other, data.Actions[0])
 	}
 }
