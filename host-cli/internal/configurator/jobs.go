@@ -37,6 +37,8 @@ type Event struct {
 	Error      string `json:"error,omitempty"`
 	Downloaded int64  `json:"downloaded,omitempty"`
 	Total      int64  `json:"total,omitempty"`
+	ItemsDone  int    `json:"items_done,omitempty"` // apply's count of finished items
+	ItemsTotal int    `json:"items_total,omitempty"`
 	State      string `json:"state,omitempty"` // on job events
 }
 

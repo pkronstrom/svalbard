@@ -185,7 +185,7 @@ func TestApplyJobStreamsProgress(t *testing.T) {
 	}
 }
 
-func TestReplacedVaultClosesItsDraft(t *testing.T) {
+func TestReplacedVaultKeepsItsDraft(t *testing.T) {
 	parent := t.TempDir()
 	root := filepath.Join(parent, "stick")
 	os.Mkdir(root, 0o755)
@@ -211,12 +211,12 @@ func TestReplacedVaultClosesItsDraft(t *testing.T) {
 	os.Rename(root, filepath.Join(parent, "unplugged"))
 	os.Mkdir(root, 0o755)
 	close(replaced)
-	deadline := time.Now().Add(3 * time.Second)
-	for c.do("GET", "/api/drafts/"+d.ID, "", nil) != 404 {
-		if time.Now().After(deadline) {
-			t.Fatal("the replaced vault's draft stayed open")
-		}
-		time.Sleep(20 * time.Millisecond)
+	if job := waitState(t, c.srv.jobs, root, "failed"); job.Err != ErrVaultReplaced.Error() {
+		t.Fatalf("error %q", job.Err)
+	}
+	// The staged changes belong to the other stick; they wait for it.
+	if code := c.do("GET", "/api/drafts/"+d.ID, "", nil); code != 200 {
+		t.Fatalf("the draft was dropped: %d", code)
 	}
 }
 
@@ -348,27 +348,104 @@ func TestRunnerStopsWhenTheVaultIsReplacedDuringIndexing(t *testing.T) {
 }
 
 func TestAJobOnAVaultSwappedSinceItOpenedIsRefused(t *testing.T) {
-	parent := t.TempDir()
-	root := filepath.Join(parent, "stick")
-	os.Mkdir(root, 0o755)
-	vaults := vaultWith()
-	vaults.manifests[root] = vaults.manifests["/v"]
-	deps := testDeps(vaults)
-	deps.Lock = func(ctx context.Context, root string) (context.Context, func(), error) { return ctx, func() {}, nil }
-	deps.Sync = func(context.Context, string, []string, apply.ProgressFunc, commands.IndexReport) error {
-		t.Error("a sync ran on the swapped disk")
-		return nil
-	}
-	c := newTestServer(t, deps)
-	var d DraftView
-	c.do("POST", "/api/drafts/open", `{"root":"`+root+`"}`, &d)
-	os.Rename(root, filepath.Join(parent, "stick-a"))
-	os.Mkdir(root, 0o755) // stick B, same label
+	vaults := vaultWith("zim-wikem")
+	var synced []string
+	c := newTestServer(t, syncDeps(vaults, &synced))
+	d := c.open("/v")
+	// Stick B, same label and path, another vault.
+	other := manifest.New("vault")
+	other.Vault.CreatedAt = "2020-01-01T00:00:00Z"
+	other.Desired.Items = []string{"zim-wikem"}
+	vaults.mu.Lock()
+	vaults.manifests["/v"] = other
+	vaults.mu.Unlock()
 	if code := c.do("POST", "/api/jobs", `{"draft":"`+d.ID+`","kind":"sync","rev":1}`, nil); code != 409 {
 		t.Fatalf("job on a swapped disk: got %d, want 409", code)
 	}
-	if code := c.do("GET", "/api/drafts/"+d.ID, "", nil); code != 404 {
-		t.Fatalf("the swapped disk's draft stayed open: %d", code)
+	if len(synced) != 0 {
+		t.Fatal("a sync ran on the swapped disk")
+	}
+	if code := c.do("GET", "/api/drafts/"+d.ID, "", nil); code != 200 {
+		t.Fatalf("the first stick's draft was dropped: %d", code)
+	}
+}
+
+func TestReplugKeepsTheDraft(t *testing.T) {
+	parent := t.TempDir()
+	root := filepath.Join(parent, "stick")
+	os.Mkdir(root, 0o755)
+	vaults := vaultWith("zim-wikem")
+	vaults.manifests[root] = vaults.manifests["/v"]
+	var synced []string
+	c := newTestServer(t, syncDeps(vaults, &synced))
+	d, _ := c.change(c.open(root), true, "zim-nhs")
+	// The same stick, unplugged and plugged in: a new directory, same vault.
+	os.Rename(root, filepath.Join(parent, "gone"))
+	os.Mkdir(root, 0o755)
+	if code := c.do("POST", "/api/jobs", `{"draft":"`+d.ID+`","kind":"sync","rev":`+strconv.Itoa(d.Rev)+`}`, nil); code != 200 {
+		t.Fatalf("sync after a replug: %d", code)
+	}
+	waitState(t, c.srv.jobs, root, "done")
+}
+
+func TestImportJoinsAStagedDraft(t *testing.T) {
+	vaults := vaultWith("zim-wikem", "kiwix-serve")
+	var synced []string
+	deps := syncDeps(vaults, &synced)
+	deps.Import = func(ctx context.Context, root, source string) (string, error) {
+		_, err := vaults.edit(ctx, root, func(m *manifest.Manifest) error {
+			m.Desired.Items = append(m.Desired.Items, "local:manual.pdf")
+			return nil
+		})
+		return "local:manual.pdf", err
+	}
+	c := newTestServer(t, deps)
+	d, _ := c.change(c.open("/v"), true, "zim-nhs")
+	file := filepath.Join(t.TempDir(), "manual.pdf")
+	os.WriteFile(file, []byte("%PDF"), 0o644)
+	if code := c.do("POST", "/api/jobs", `{"root":"/v","kind":"import","source":"`+file+`"}`, nil); code != 200 {
+		t.Fatalf("import: %d", code)
+	}
+	waitState(t, c.srv.jobs, "/v", "done")
+	c.do("GET", "/api/drafts/"+d.ID, "", &d)
+	if !slices.Contains(d.Items, "local:manual.pdf") || d.States["local:manual.pdf"].State == "remove" {
+		t.Fatalf("draft after import: items %v state %+v", d.Items, d.States["local:manual.pdf"])
+	}
+	if code := c.do("POST", "/api/jobs", `{"draft":"`+d.ID+`","kind":"sync","rev":`+strconv.Itoa(d.Rev)+`}`, nil); code != 200 {
+		t.Fatalf("sync after the page's own import: %d", code)
+	}
+	waitState(t, c.srv.jobs, "/v", "done")
+}
+
+func TestJobEventsCarryItemCounts(t *testing.T) {
+	var got []Event
+	applyEvents(func(ev Event) { got = append(got, ev) })(apply.ProgressEvent{ID: "a", Status: "done", ItemsDone: 3, ItemsTotal: 12})
+	if len(got) != 1 || got[0].ItemsDone != 3 || got[0].ItemsTotal != 12 {
+		t.Fatalf("events %+v", got)
+	}
+}
+
+func TestVaultReportsDriveCapacity(t *testing.T) {
+	c := newTestServer(t, testDeps(vaultWith()))
+	var out struct {
+		TotalGB float64 `json:"total_gb"`
+	}
+	c.do("GET", "/api/vault?root="+t.TempDir(), "", &out)
+	if out.TotalGB <= 0 {
+		t.Fatalf("total %v", out.TotalGB)
+	}
+}
+
+func TestADiscardedDraftStaysDiscarded(t *testing.T) {
+	c := newTestServer(t, testDeps(vaultWith("zim-wikem")))
+	d := c.open("/v")
+	c.srv.mu.Lock()
+	held := c.srv.drafts[d.ID]
+	c.srv.mu.Unlock()
+	c.do("POST", "/api/drafts/"+d.ID+"/discard", `{}`, nil)
+	c.srv.save(held) // a change that finished after the discard
+	if stored, _ := c.store.LoadDrafts(); len(stored) != 0 {
+		t.Fatalf("the discarded draft came back: %v", stored)
 	}
 }
 
@@ -533,7 +610,7 @@ func TestSyncChecksANewTargetsDisk(t *testing.T) {
 	old := inspectFS
 	inspectFS = func(path string) (volumes.Info, error) {
 		info, err := old(path)
-		info.FSID = "another-disk"
+		info.MountPoint = "/" // unplugged: the path falls through to the boot disk
 		return info, err
 	}
 	t.Cleanup(func() { inspectFS = old })

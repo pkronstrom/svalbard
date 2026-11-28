@@ -15,6 +15,7 @@ import (
 	"github.com/pkronstrom/svalbard/host-cli/internal/apply"
 	"github.com/pkronstrom/svalbard/host-cli/internal/commands"
 	"github.com/pkronstrom/svalbard/host-cli/internal/manifest"
+	"github.com/pkronstrom/svalbard/host-cli/internal/volumes"
 )
 
 func (s *Server) routes(mux *http.ServeMux) {
@@ -180,6 +181,9 @@ func (s *Server) vault(w http.ResponseWriter, r *http.Request) {
 			out["index"] = state
 		}
 	}
+	if fs, err := volumes.Inspect(root); err == nil {
+		out["total_gb"] = float64(fs.TotalBytes) / (1 << 30)
+	}
 	writeJSON(w, 200, out)
 }
 
@@ -196,6 +200,10 @@ func (s *Server) openVault(w http.ResponseWriter, r *http.Request) {
 	d, ok := s.drafts[id]
 	s.mu.Unlock()
 	if ok {
+		if err := s.checkIdentity(root); err != nil {
+			writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error(), "draft": id})
+			return
+		}
 		s.refreshDraft(id)
 	} else {
 		m, err := s.deps.Load(root)
@@ -203,9 +211,8 @@ func (s *Server) openVault(w http.ResponseWriter, r *http.Request) {
 			writeError(w, err)
 			return
 		}
-		identity, _ := identityOf(root)
 		d = &draft{
-			ID: id, Root: root, Rev: 1, Base: slices.Clone(m.Desired.Items), Identity: identity,
+			ID: id, Root: root, Rev: 1, Base: slices.Clone(m.Desired.Items), Vault: vaultKey(m),
 			Explicit:  splitSaved(m.Desired.Items, s.deps.Resolve),
 			Updates:   map[string]bool{},
 			Platforms: m.Desired.Options.HostPlatforms, Region: m.Desired.Options.Region,
@@ -546,14 +553,23 @@ func (s *Server) reply(w http.ResponseWriter, d *draft) {
 	writeJSON(w, 200, view)
 }
 
-// save stores d; the store is optional.
+// save stores d while it is still a live draft; the store is optional.
 func (s *Server) save(d *draft) {
 	if s.store == nil {
 		return
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.drafts[d.ID] != d {
+		return // discarded or replaced meanwhile
+	}
 	_ = s.store.SaveDraft(d)
+}
+
+// vaultKey names the vault m describes: two vaults differ in when they
+// were created even when their name and path are the same.
+func vaultKey(m manifest.Manifest) string {
+	return m.Vault.CreatedAt + "|" + m.Vault.Name
 }
 
 // forget removes draft id from the store.

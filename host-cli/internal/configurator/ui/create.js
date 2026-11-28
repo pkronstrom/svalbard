@@ -69,7 +69,7 @@ export async function renderEdition() {
   const freeGB = d.target.path ? d.target.free_bytes / 2 ** 30 : 0;
   const effective = (p, fi) => (fi && p.Finnish ? presetOf(p.Finnish) : p) || p;
   const pick = (p, fi) => change("/edition", { preset: effective(p, fi).Name });
-  const fiBox = el("input", { type: "checkbox", checked: finnish, onchange: (e) => base && pick(base, e.target.checked) });
+  const fiBox = el("input", { type: "checkbox", checked: finnish, disabled: !base, onchange: (e) => base && pick(base, e.target.checked) });
   return shell({
     page: "edition", folio: ["Assembly / 02", "New vault"], title: "Choose an edition",
     subtitle: "Each edition is designed for a drive size; what it installs is estimated for your computers.",

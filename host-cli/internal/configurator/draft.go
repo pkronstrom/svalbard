@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"sort"
+	"strings"
 
 	"github.com/pkronstrom/svalbard/host-cli/internal/commands"
 )
@@ -27,9 +28,9 @@ type draft struct {
 	Preset    string
 	Label     string // the edition's name, or the vault's
 	Stage     string // the screen a new draft was last on, for Resume
-	// Identity is the vault directory's device and inode when it opened;
-	// zero for a vault Create has not made yet.
-	Identity vaultID
+	// Vault names the vault the draft was opened on, from its manifest:
+	// another stick at the same path is another vault. Empty until known.
+	Vault string
 	// Target is where a new vault will be created, once chosen.
 	Target targetInfo
 	// Edited is set by a person's changes and cleared when they are written.
@@ -37,14 +38,16 @@ type draft struct {
 }
 
 // targetInfo is a new vault's chosen directory and the filesystem it is on.
-// FSID identifies that filesystem, so a different disk mounted at the same
-// path is noticed before anything is written.
+// MountPoint is where that filesystem was mounted, so an unplugged drive,
+// whose path then falls through to another disk, is noticed before
+// anything is written.
 type targetInfo struct {
-	Path      string `json:"path"`
-	Volume    string `json:"volume"`
-	FSType    string `json:"fs_type"`
-	FreeBytes int64  `json:"free_bytes"`
-	FSID      string `json:"fsid"`
+	Path       string `json:"path"`
+	MountPoint string `json:"mount_point"`
+	Volume     string `json:"volume"`
+	FSType     string `json:"fs_type"`
+	FreeBytes  int64  `json:"free_bytes"`
+	FSID       string `json:"fsid"`
 }
 
 // items returns the effective selection, sorted.
@@ -66,7 +69,14 @@ func (d *draft) items() []string {
 func (d *draft) resolve(resolveDeps func(map[string]bool) (map[string]bool, []string)) {
 	d.Auto, d.Missing = map[string]bool{}, nil
 	if resolveDeps != nil {
-		d.Auto, d.Missing = resolveDeps(d.Explicit)
+		var missing []string
+		d.Auto, missing = resolveDeps(d.Explicit)
+		// Files imported from this computer are never in the catalogue.
+		for _, id := range missing {
+			if !strings.HasPrefix(id, "local:") {
+				d.Missing = append(d.Missing, id)
+			}
+		}
 	}
 }
 

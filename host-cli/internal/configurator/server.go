@@ -97,7 +97,8 @@ func writeError(w http.ResponseWriter, err error) {
 		writeJSON(w, http.StatusConflict, map[string]any{"error": err.Error(), "outside": conflict.Outside})
 		return
 	case errors.Is(err, errStaleDraft), errors.Is(err, errNotCreated), errors.Is(err, ErrJobRunning), errors.Is(err, commands.ErrVaultBusy),
-		errors.Is(err, ErrVaultReplaced), errors.Is(err, errEditionOfExisting), errors.Is(err, errVaultAtTarget), errors.Is(err, errNoTarget):
+		errors.Is(err, ErrVaultReplaced), errors.Is(err, errEditionOfExisting), errors.Is(err, errVaultAtTarget), errors.Is(err, errNoTarget),
+		errors.Is(err, errOtherVault), errors.Is(err, errVaultMissing):
 		status = http.StatusConflict
 	case errors.Is(err, errBadTarget), errors.As(err, new(badRequest)):
 		status = http.StatusBadRequest
@@ -110,13 +111,15 @@ func writeError(w http.ResponseWriter, err error) {
 }
 
 var (
-	errStaleDraft  = errors.New("the selection changed in another tab; it has been refreshed")
-	errNoDraft     = errors.New("this draft is gone; open the vault again")
-	errNotCreated  = errors.New("this vault does not exist yet; create it to save its selection")
-	errUnsupported = errors.New("not available in this configurator")
-	errNoPreview   = errors.New("no preview image")
-	errNoTarget    = errors.New("choose where the vault goes first")
-	errNoJob       = errors.New("no job has run on this vault")
+	errStaleDraft   = errors.New("the selection changed in another tab; it has been refreshed")
+	errNoDraft      = errors.New("this draft is gone; open the vault again")
+	errNotCreated   = errors.New("this vault does not exist yet; create it to save its selection")
+	errUnsupported  = errors.New("not available in this configurator")
+	errNoPreview    = errors.New("no preview image")
+	errNoTarget     = errors.New("choose where the vault goes first")
+	errNoJob        = errors.New("no job has run on this vault")
+	errOtherVault   = errors.New("a different vault is at this path now; nothing was written")
+	errVaultMissing = errors.New("the vault is not connected; nothing was written")
 )
 
 // shutdown stops what the server runs before it exits.

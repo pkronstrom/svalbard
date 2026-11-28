@@ -75,3 +75,11 @@ func TestChangesCountAddsRemovesAndUpdates(t *testing.T) {
 		t.Fatalf("changes %d, want 4", got)
 	}
 }
+
+func TestLocalItemsAreNeverMissing(t *testing.T) {
+	d := &draft{Explicit: setOf([]string{"local:manual.pdf", "gone"})}
+	d.resolve(func(map[string]bool) (map[string]bool, []string) { return nil, []string{"gone", "local:manual.pdf"} })
+	if len(d.Missing) != 1 || d.Missing[0] != "gone" {
+		t.Fatalf("missing %v", d.Missing)
+	}
+}

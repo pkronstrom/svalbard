@@ -27,8 +27,9 @@ export function renderOverview() {
   const sum = (app.vault && app.vault.summary) || {};
   const index = (app.vault && app.vault.index) || {};
   const preset = presetOf(d.preset);
-  const total = (sum.UsedGB || 0) + (sum.FreeGB || 0);
-  const pct = total ? Math.min(100, ((sum.UsedGB || 0) / total) * 100) : 0;
+  const total = (app.vault && app.vault.total_gb) || 0;
+  const inUse = total ? total - (sum.FreeGB || 0) : 0;
+  const pct = total ? Math.min(100, (inUse / total) * 100) : 0;
   const strategy = sum.IndexStrategy || "keyword";
   const intents = [
     d.available.length ? [`#/d/${d.id}/updates`, plural(d.available.length, "update") + " available", "Newer versions of installed recipes.", "warn"] : null,
@@ -46,7 +47,7 @@ export function renderOverview() {
           el("div", {}, el("dt", { class: "label" }, "Archive contents"), el("dd", {}, gb(sum.UsedGB || 0))),
           el("div", {}, el("dt", { class: "label" }, "Drive capacity"), el("dd", {}, gb(total))),
           el("div", {}, el("dt", { class: "label" }, "Remaining space"), el("dd", {}, gb(sum.FreeGB || 0)))),
-        el("div", { class: "bar", role: "img", "aria-label": Math.round(pct) + "% of the drive in use" }, el("span", { style: `width:${pct}%` }))),
+        total ? el("div", { class: "bar", role: "img", "aria-label": Math.round(pct) + "% of the drive in use, by the vault and anything else on it" }, el("span", { style: `width:${pct}%` })) : null),
       el("div", { class: "overview-grid" },
         el("dl", { class: "facts" },
           el("dt", { class: "label" }, "Edition"), el("dd", {}, preset ? (preset.Label || preset.Name) + " (" + gb(preset.TargetGB) + ")" : "Custom selection"),

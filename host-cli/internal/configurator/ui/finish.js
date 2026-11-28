@@ -49,7 +49,11 @@ export async function renderReview() {
   const blocks = [];
   if (d.new && !d.root) blocks.push(["No target is chosen yet.", "#/new/" + d.id + "/target", "Choose a target"]);
   if (d.root && after < 0) blocks.push(["The changes need " + gb(-after) + " more than the target has free.", "#/d/" + d.id + "/recipes", "Change recipes"]);
-  if ((d.missing || []).length) blocks.push(["Not in this catalogue: " + d.missing.join(", ") + ".", null, null]);
+  // A missing recipe already on the drive is kept as it is; only one that
+  // would have to be downloaded blocks the write.
+  const onDrive = new Set(["installed", "update", "update-available"]);
+  const missing = (d.missing || []).filter((id) => !(d.states[id] && onDrive.has(d.states[id].state)));
+  if (missing.length) blocks.push(["Not in this catalogue, so they cannot be downloaded: " + missing.join(", ") + ".", "#/d/" + d.id + "/recipes", "Change recipes"]);
   if (!d.new && !d.changes) blocks.push(["Nothing is staged, so there is nothing to write.", "#/d/" + d.id + "/recipes", "Change recipes"]);
   const confirm = el("input", { type: "checkbox" });
   const go_ = el("button", { class: "btn", type: "button", disabled: blocks.length > 0 || (remove.length > 0), onclick: () => startJob("sync") },
@@ -95,42 +99,47 @@ export function renderOps() {
       body: [], status: "Idle", actions: [action("#/d/" + d.id + "/overview", "Back to the vault")] });
   }
   const items = [...job.items.values()];
-  const done = items.filter((it) => it.status === "done" || it.status === "skip").length;
   const failed = items.filter((it) => it.status === "failed");
-  const got = items.reduce((s, it) => s + (it.status === "done" ? (it.total || it.downloaded || 0) : (it.downloaded || 0)), 0);
-  const want = items.reduce((s, it) => s + (it.total || 0), 0);
+  // Apply counts the items it works through; until it says, there is no
+  // total to show.
+  const total = job.itemsTotal || 0;
+  const done = Math.min(job.itemsDone || 0, total);
+  const got = items.reduce((s, it) => s + (it.downloaded || 0), 0);
   const active = items.filter((it) => it.status && !["done", "skip", "failed", "queued", "waiting"].includes(it.status));
   const kind = job.kind || (job.request && job.request.kind) || "sync";
   // A sync that started from a new vault's draft created the vault.
   const creating = kind === "sync" && job.request && String(job.request.draft || "").startsWith("n-");
   const [running, finished] = creating ? ["Creating the vault", "Vault created"] : TITLES[kind] || ["Working", "Finished"];
-  const pct = items.length ? (done / items.length) * 100 : job.state === "done" ? 100 : 0;
-  const phase = job.state !== "running" ? "" : job.phase === "Index" || (items.length && done === items.length) ? "Index" : items.length ? "Download" : "Prepare";
+  const pct = job.state === "done" ? 100 : total ? (done / total) * 100 : 0;
+  const phase = job.state !== "running" ? "" : job.phase === "Index" ? "Index" : items.length ? "Download" : "Prepare";
   return shell({
     page: "ops", folio: ["Vault / Operations", job.state === "running" ? "Running" : job.state],
     title: job.state === "running" ? running : job.state === "done" ? finished : job.state === "cancelled" ? "Stopped" : "Stopped with an error",
     subtitle: job.state === "running" ? "You can close this tab; the work carries on, and this page picks it up again." : job.error || "",
     body: [
       el("ol", { class: "phases" }, ["Prepare", "Download", "Index"].map((p) => el("li", { class: p === phase ? "current" : "" }, p))),
-      items.length ? el("div", { class: "overall" },
-        el("p", { class: "num" }, done + " of " + plural(items.length, "item") + (want ? " · " + bytes(got) + " of " + bytes(want) : "")),
+      total || got ? el("div", { class: "overall" },
+        el("p", { class: "num" }, (total ? done + " of " + plural(total, "item") : "Working out what to download") + (got ? " · " + bytes(got) + " downloaded" : "")),
         el("div", { class: "bar", role: "progressbar", "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": Math.round(pct) }, el("span", { style: `width:${pct}%` }))) : null,
       active.length ? el("ul", { class: "register now" }, active.slice(0, 6).map((it) => el("li", { class: "entry" },
         el("span", { class: "title" }, it.id), el("span", { class: "meta" }, it.step || it.status),
         el("span", { class: "num" }, it.total ? bytes(it.downloaded || 0) + " of " + bytes(it.total) : "")))) : null,
       failed.length ? el("section", { class: "plan-section remove" }, el("h2", {}, el("span", { class: "plan-kind" }, "Failed"), el("span", { class: "num" }, plural(failed.length, "item"))),
         el("ul", { class: "register" }, failed.map((it) => el("li", { class: "entry" }, el("span", { class: "title" }, it.id), el("span", { class: "meta" }, it.error || "failed"))))) : null,
-      job.log.length ? el("details", { class: "log" }, el("summary", {}, "Details"), el("pre", {}, job.log.slice(-200).join("\n"))) : null,
+      job.log.length ? el("details", { class: "log", open: !!app.ui.logOpen, ontoggle: (e) => { app.ui.logOpen = e.target.open; } },
+        el("summary", {}, "Details"), el("pre", {}, job.log.slice(-200).join("\n"))) : null,
     ],
     status: job.state === "running" ? "Writing to the vault" : "Nothing running",
     actions: job.state === "running"
       ? [el("button", { class: "ghost danger", type: "button", onclick: () => api("POST", "/api/jobs/cancel", { root: d.root }).catch(fail) }, "Stop")]
       : [action("#/d/" + d.id + "/overview", "Back to the vault"),
-        job.state !== "done" ? el("button", { class: "btn", type: "button", onclick: () => retry(job) }, retryLabel(kind)) : action("#/d/" + d.id + "/done", "See the result", { primary: true })],
+        job.state === "done" ? action("#/d/" + d.id + "/done", "See the result", { primary: true })
+          : kind === "sync" ? action("#/d/" + d.id + "/review", "Review and resume", { primary: true })
+          : el("button", { class: "btn", type: "button", onclick: () => retry(job) }, retryLabel(kind))],
   });
 }
 
-const retryLabel = (kind) => ({ sync: "Resume synchronizing", import: "Retry the import", index: "Rebuild again", platforms: "Retry the change" })[kind] || "Try again";
+const retryLabel = (kind) => ({ import: "Retry the import", index: "Rebuild again", platforms: "Retry the change" })[kind] || "Try again";
 
 function retry(job) {
   const { kind, draft, rev, root, ...extra } = job.request || { kind: job.kind };

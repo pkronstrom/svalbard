@@ -18,8 +18,9 @@ func Inspect(path string) (Info, error) {
 		return Info{}, err
 	}
 	info := Info{
-		FSID:      fmt.Sprintf("%x:%x", uint32(st.Fsid.Val[0]), uint32(st.Fsid.Val[1])),
-		FreeBytes: int64(st.Bavail) * int64(st.Bsize),
+		FSID:       fmt.Sprintf("%x:%x", uint32(st.Fsid.Val[0]), uint32(st.Fsid.Val[1])),
+		FreeBytes:  int64(st.Bavail) * int64(st.Bsize),
+		TotalBytes: int64(st.Blocks) * int64(st.Bsize),
 	}
 	info.MountPoint, info.FSType = mountOf(path)
 	return info, nil

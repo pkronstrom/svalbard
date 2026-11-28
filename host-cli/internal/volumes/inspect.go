@@ -7,4 +7,5 @@ type Info struct {
 	FSType     string
 	FSID       string
 	FreeBytes  int64
+	TotalBytes int64
 }

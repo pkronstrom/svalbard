@@ -17,10 +17,10 @@ func sampleDraft() *draft {
 		Missing:   []string{"gone"},
 		Updates:   map[string]bool{"kiwix-serve": true},
 		Platforms: []string{"macos-arm64"}, Region: "finland", Preset: "finland-128", Label: "Scholar",
-		Stage:    "edition",
-		Identity: vaultID{dev: 3, ino: 99},
-		Target:   targetInfo{Path: "/Volumes/KINGSTON/svalbard", Volume: "KINGSTON", FSType: "exfat", FreeBytes: 1 << 30, FSID: "ab12"},
-		Edited:   true,
+		Stage:  "edition",
+		Vault:  "2026-11-28T10:00:00Z|scholar",
+		Target: targetInfo{Path: "/Volumes/KINGSTON/svalbard", Volume: "KINGSTON", FSType: "exfat", FreeBytes: 1 << 30, FSID: "ab12"},
+		Edited: true,
 	}
 }
 

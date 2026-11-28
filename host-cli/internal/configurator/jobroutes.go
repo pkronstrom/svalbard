@@ -3,7 +3,6 @@ package configurator
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -97,12 +96,7 @@ func (s *Server) startPrepared(kind, root string, request json.RawMessage, job p
 		if job.release != nil {
 			defer job.release()
 		}
-		err := job.run(ctx, emit)
-		if errors.Is(context.Cause(ctx), ErrVaultReplaced) {
-			// The draft described a disk that is gone.
-			s.dropDraft(vaultDraftID(root))
-		}
-		return err
+		return job.run(ctx, emit)
 	})
 	if err != nil && job.release != nil {
 		job.release()
@@ -137,7 +131,7 @@ func (s *Server) prepareJob(r *http.Request, root string, req jobRequest) (prepa
 			id, err := s.deps.Import(ctx, root, req.Source)
 			if err == nil {
 				emit(Event{Kind: "log", Message: "Imported " + id})
-				s.refreshDraft(vaultDraftID(root))
+				s.joinImport(vaultDraftID(root), id)
 			}
 			return err
 		}}, nil
@@ -225,7 +219,7 @@ func (s *Server) prepareSync(req jobRequest) (preparedJob, error) {
 	return preparedJob{func(ctx context.Context, emit func(Event)) error {
 		err := s.deps.Sync(joinContexts(ctx, locked), root, updates, applyEvents(emit), indexEvents(emit))
 		if err == nil {
-			s.synced(id, root)
+			s.synced(id, root, updates)
 		}
 		return err
 	}, release}, nil
@@ -234,11 +228,14 @@ func (s *Server) prepareSync(req jobRequest) (preparedJob, error) {
 // adopt makes a new vault's draft the draft of the vault just created at
 // root.
 func (s *Server) adopt(d *draft, root string, items []string) {
-	identity, _ := identityOf(root)
+	var key string
+	if m, err := s.deps.Load(root); err == nil {
+		key = vaultKey(m)
+	}
 	s.mu.Lock()
 	old := d.ID
 	delete(s.drafts, old)
-	d.ID, d.New, d.Base, d.Edited, d.Identity, d.Stage = vaultDraftID(root), false, items, false, identity, ""
+	d.ID, d.New, d.Base, d.Edited, d.Vault, d.Stage = vaultDraftID(root), false, items, false, key, ""
 	d.Rev++
 	s.drafts[d.ID] = d
 	s.mu.Unlock()
@@ -248,54 +245,81 @@ func (s *Server) adopt(d *draft, root string, items []string) {
 
 // synced clears what a successful Synchronize installed from the draft and
 // records the vault as recently opened.
-func (s *Server) synced(id, root string) {
+func (s *Server) synced(id, root string, updates []string) {
 	s.mu.Lock()
 	d, ok := s.drafts[id]
 	if ok {
-		d.Updates = map[string]bool{}
+		// Updates staged while the job ran are still to do.
+		for _, u := range updates {
+			delete(d.Updates, u)
+		}
 		d.Rev++
 	}
 	s.mu.Unlock()
 	if !ok {
 		return
 	}
-	if d.Label == "" && s.deps.Load != nil {
+	s.mu.Lock()
+	label := d.Label
+	s.mu.Unlock()
+	if label == "" && s.deps.Load != nil {
 		// A vault created here is named in its manifest.
 		if m, err := s.deps.Load(root); err == nil {
+			label = m.Vault.Name
 			s.mu.Lock()
-			d.Label = m.Vault.Name
+			d.Label = label
 			s.mu.Unlock()
 		}
 	}
 	s.save(d)
 	if s.store != nil {
-		_ = s.store.TouchRecent(root, d.Label)
+		_ = s.store.TouchRecent(root, label)
 	}
 }
 
-// checkIdentity closes root's draft and refuses work when the directory is
-// no longer the one the draft opened, such as another disk at the same path.
+// checkIdentity refuses work on root when the vault there is not the one its
+// draft was opened on, such as another stick at the same path, or when no
+// vault is there. The draft is kept for when its vault returns.
 func (s *Server) checkIdentity(root string) error {
 	id := vaultDraftID(root)
 	s.mu.Lock()
 	d, ok := s.drafts[id]
+	var want string
+	if ok && !d.New {
+		want = d.Vault
+	}
 	s.mu.Unlock()
-	if !ok || d.New || d.Identity == (vaultID{}) {
+	if want == "" || s.deps.Load == nil {
 		return nil
 	}
-	if now, ok := identityOf(root); !ok || now != d.Identity {
-		s.dropDraft(id)
-		return ErrVaultReplaced
+	m, err := s.deps.Load(root)
+	if err != nil {
+		return errVaultMissing
+	}
+	if vaultKey(m) != want {
+		return errOtherVault
 	}
 	return nil
 }
 
-// dropDraft forgets draft id, in memory and in the store.
-func (s *Server) dropDraft(id string) {
+// joinImport adds an item the page itself imported to the vault's draft,
+// as saved and chosen, so it is neither a staged removal nor a change
+// made elsewhere.
+func (s *Server) joinImport(id, item string) {
 	s.mu.Lock()
-	delete(s.drafts, id)
+	d, ok := s.drafts[id]
+	if ok {
+		if !slices.Contains(d.Base, item) {
+			d.Base = append(slices.Clone(d.Base), item)
+		}
+		d.Explicit[item] = true
+		d.resolve(s.deps.Resolve)
+		d.Rev++
+	}
 	s.mu.Unlock()
-	s.forget(id)
+	if ok {
+		s.save(d)
+	}
 }
 
 // saveLocked saves d under the change lock ctx holds; the caller holds s.mu.
@@ -395,7 +419,7 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 func applyEvents(emit func(Event)) apply.ProgressFunc {
 	return func(ev apply.ProgressEvent) {
 		emit(Event{Kind: "progress", ID: ev.ID, Status: ev.Status, Step: ev.Step, Message: ev.Message,
-			Error: ev.Error, Downloaded: ev.Downloaded, Total: ev.Total})
+			Error: ev.Error, Downloaded: ev.Downloaded, Total: ev.Total, ItemsDone: ev.ItemsDone, ItemsTotal: ev.ItemsTotal})
 	}
 }
 

@@ -38,12 +38,22 @@ func TestTargetReplacedIsRefused(t *testing.T) {
 		t.Fatalf("unchanged target: %v", err)
 	}
 	old := inspectFS
+	t.Cleanup(func() { inspectFS = old })
+	// The same stick plugged in again gets a new filesystem id.
 	inspectFS = func(path string) (volumes.Info, error) {
 		info, err := old(path)
-		info.FSID = "another-disk"
+		info.FSID = "replugged"
 		return info, err
 	}
-	t.Cleanup(func() { inspectFS = old })
+	if err := target.stillSame(); err != nil {
+		t.Fatalf("the replugged stick: %v", err)
+	}
+	// Unplugged, the path falls through to another filesystem.
+	inspectFS = func(path string) (volumes.Info, error) {
+		info, err := old(path)
+		info.MountPoint = "/elsewhere"
+		return info, err
+	}
 	if err := target.stillSame(); !errors.Is(err, ErrVaultReplaced) {
 		t.Fatalf("another disk at the path: %v", err)
 	}

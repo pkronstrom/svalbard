@@ -46,7 +46,7 @@ type storedDraft struct {
 	Preset    string     `json:"preset"`
 	Label     string     `json:"label"`
 	Stage     string     `json:"stage"`
-	Identity  [2]uint64  `json:"identity"`
+	Vault     string     `json:"vault"`
 	Target    targetInfo `json:"target"`
 	Edited    bool       `json:"edited"`
 }
@@ -62,7 +62,7 @@ func (s *Store) SaveDraft(d *draft) error {
 		Explicit: sortedKeys(d.Explicit), Auto: sortedKeys(d.Auto), Missing: d.Missing,
 		Updates: sortedKeys(d.Updates), Platforms: d.Platforms, Region: d.Region,
 		Preset: d.Preset, Label: d.Label, Stage: d.Stage,
-		Identity: [2]uint64{d.Identity.dev, d.Identity.ino}, Target: d.Target, Edited: d.Edited,
+		Vault: d.Vault, Target: d.Target, Edited: d.Edited,
 	}, "", "  ")
 	if err != nil {
 		return err
@@ -95,7 +95,7 @@ func (s *Store) LoadDrafts() ([]*draft, error) {
 			Explicit: setOf(sd.Explicit), Auto: setOf(sd.Auto), Missing: sd.Missing,
 			Updates: setOf(sd.Updates), Platforms: sd.Platforms, Region: sd.Region,
 			Preset: sd.Preset, Label: sd.Label, Stage: sd.Stage,
-			Identity: vaultID{sd.Identity[0], sd.Identity[1]}, Target: sd.Target, Edited: sd.Edited,
+			Vault: sd.Vault, Target: sd.Target, Edited: sd.Edited,
 		})
 	}
 	return drafts, errors.Join(problems...)

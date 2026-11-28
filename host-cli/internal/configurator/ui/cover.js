@@ -21,7 +21,17 @@ async function openVault(root) {
     app.draft = d;
     app.vault = null;
     go("/d/" + d.id + "/overview");
-  } catch (error) { fail(error); }
+  } catch (error) {
+    if (error.status === 409 && error.body && error.body.draft) {
+      // Changes were staged for another vault that was at this path.
+      return banner(error.message + " Changes staged for the vault that was here are kept until you discard them.", "error",
+        el("button", { class: "ghost", type: "button", onclick: async () => {
+          await api("POST", "/api/drafts/" + error.body.draft + "/discard", {}).catch(fail);
+          openVault(root);
+        } }, "Discard them and open"));
+    }
+    fail(error);
+  }
 }
 
 const when = (iso) => new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
@@ -68,7 +78,7 @@ export async function renderCover() {
     el("aside", { class: "spine", "aria-label": "Svalbard" },
       el("a", { class: "emblem", href: "#/", "aria-label": "Home: the Assembly Room" }, el("img", { src: "/atlas/survey.svg", alt: "" })),
       el("span", { class: "spine-title" }, "Svalbard · Provisioner")),
-    el("main", { class: "main cover", id: "main" },
+    el("main", { class: "main cover", id: "main", tabindex: "-1" },
       el("div", { id: "banner", hidden: true }),
       el("header", { class: "cover-running" }, el("span", {}, "Archivum Svalbardense — Vol. II"), el("span", {}, "Tab. 00")),
       el("div", { class: "cover-head" },

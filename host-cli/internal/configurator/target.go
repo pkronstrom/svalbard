@@ -35,17 +35,19 @@ func inspectTarget(path string) (targetInfo, error) {
 	if fs.MountPoint == "/" || fs.MountPoint == "" {
 		volume = "This computer"
 	}
-	return targetInfo{Path: path, Volume: volume, FSType: fs.FSType, FreeBytes: fs.FreeBytes, FSID: fs.FSID}, nil
+	return targetInfo{Path: path, MountPoint: fs.MountPoint, Volume: volume, FSType: fs.FSType, FreeBytes: fs.FreeBytes, FSID: fs.FSID}, nil
 }
 
-// stillSame reports whether the target is still the disk it was when
-// chosen, with no vault created there since.
+// stillSame reports whether the target is still on the filesystem mounted
+// where it was when chosen, with no vault created there since. A stick
+// plugged in again mounts at the same place under a new filesystem id, so
+// the id is not compared.
 func (t targetInfo) stillSame() error {
 	if err := noVaultAt(t.Path); err != nil {
 		return err
 	}
 	fs, err := inspectFS(t.Path)
-	if err != nil || fs.FSID != t.FSID {
+	if err != nil || fs.MountPoint != t.MountPoint {
 		return ErrVaultReplaced
 	}
 	return nil

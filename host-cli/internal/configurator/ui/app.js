@@ -93,6 +93,10 @@ function paintBanner(node) {
 }
 export function fail(error) {
   if (error.status === 409 && error.body && error.body.outside) return offerRebase(error.body.outside);
+  if (error.status === 409 && app.draft && app.draft.new && /removed or replaced/.test(error.message)) {
+    return banner("The target's drive is not where it was when you chose it. Nothing was written.", "error",
+      el("a", { class: "ghost", href: "#/new/" + app.draft.id + "/target" }, "Choose the target again"));
+  }
   banner(error.message, "error");
 }
 
@@ -223,6 +227,7 @@ async function follow(mine) {
 
 function applyEvent(job, ev) {
   job.since = Math.max(job.since, ev.seq || 0);
+  if (ev.items_total) { job.itemsDone = ev.items_done || 0; job.itemsTotal = ev.items_total; }
   if (ev.kind === "progress" && ev.id) {
     const it = job.items.get(ev.id) || { id: ev.id };
     Object.assign(it, { status: ev.status || it.status, step: ev.step || "", error: ev.error || "", downloaded: ev.downloaded || it.downloaded, total: ev.total || it.total });
@@ -241,9 +246,9 @@ async function jobFinished(job) {
   const meta = await api("GET", "/api/jobs?root=" + encodeURIComponent(job.root)).catch(() => null);
   if (meta) { job.kind = meta.kind; job.request = meta.request ? meta.request : job.request; }
   if (job.error && /removed or replaced/.test(job.error)) {
-    app.draft = null;
-    banner(job.error, "error");
-    return go("/");
+    // The staged changes stay with the draft for when the drive is back.
+    banner("The drive was removed or replaced, so the work stopped. Your staged changes are kept.", "error");
+    return render();
   }
   // A created vault's draft now goes by the vault's id.
   const opened = await api("POST", "/api/drafts/open", { root: job.root }).catch(() => null);
@@ -303,13 +308,24 @@ export async function render() {
   }
 }
 
+let shownRoute = "";
 function mount(view) {
   const root = $("#app");
+  const was = focusKey(document.activeElement);
   root.className = view.indexed ? "indexed" : "";
   root.replaceChildren(...view.nodes);
   paintBanner($("#banner"));
-  const focus = $("#main h1");
-  if (focus && document.activeElement === document.body) focus.focus({ preventScroll: true });
+  const again = was && [...root.querySelectorAll("button, a, input, select, summary")].find((n) => focusKey(n) === was);
+  if (again) again.focus({ preventScroll: true });
+  else if (location.hash !== shownRoute) { const h1 = $("#main h1"); if (h1) h1.focus({ preventScroll: true }); }
+  shownRoute = location.hash;
+}
+
+// focusKey names a control so the same control can be found again after a
+// render: by its item id, or by its kind and text.
+function focusKey(node) {
+  if (!node || node === document.body || !node.matches || !node.matches("button, a, input, select, summary")) return "";
+  return node.dataset.id ? "id:" + node.dataset.id : node.tagName + ":" + (node.getAttribute("aria-label") || node.textContent.trim());
 }
 
 // ── Shell ────────────────────────────────────────────────────────────
@@ -363,7 +379,7 @@ export function shell({ page = "", folio = [], title, subtitle, body = [], statu
   const d = app.draft;
   const nodes = [spine(indexed)];
   if (indexed && d) nodes.push(draftIndex(page), el("div", { class: "scrim", onclick: () => $("#app").classList.remove("drawer") }));
-  nodes.push(el("main", { class: "main", id: "main" },
+  nodes.push(el("main", { class: "main", id: "main", tabindex: "-1" },
     el("div", { id: "banner", hidden: true }),
     el("div", { class: "page" },
       el("div", { class: "folio" }, el("span", { class: "label" }, folio[0] || "Assembly"), el("span", { class: "label" }, folio[1] || "")),
@@ -382,6 +398,9 @@ export function draftStatus() {
   return d.changes ? plural(d.changes, "change") + " staged · nothing written yet" : "Draft · no changes staged";
 }
 
+// The skip link focuses the main panel without leaving the screen: the
+// hash holds the route.
+$(".skip").addEventListener("click", (e) => { e.preventDefault(); const main = $("#main"); if (main) main.focus(); });
 window.addEventListener("hashchange", () => { $("#app").classList.remove("drawer"); banner(""); render(); });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("#app").classList.remove("drawer"); });
 render();
