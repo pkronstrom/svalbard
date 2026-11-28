@@ -652,3 +652,55 @@ func TestImportOfAMissingFileIsRefused(t *testing.T) {
 		t.Fatalf("got %d, want 400", code)
 	}
 }
+
+func TestCreateWritesTheVaultWithoutDownloading(t *testing.T) {
+	vaults := vaultWith()
+	var synced []string
+	deps := syncDeps(vaults, &synced)
+	var inited []string
+	deps.Init = func(_ context.Context, root string, items []string, preset, region string, platforms []string) error {
+		inited = append([]string{root}, items...)
+		m := manifest.New("new")
+		m.Desired.Items = items
+		vaults.mu.Lock()
+		vaults.manifests[root] = m
+		vaults.mu.Unlock()
+		return nil
+	}
+	c := newTestServer(t, deps)
+	target := filepath.Join(t.TempDir(), "svalbard")
+	var d DraftView
+	c.do("POST", "/api/drafts/new", `{"preset":"default-32"}`, &d)
+	c.do("POST", "/api/drafts/"+d.ID+"/target", `{"rev":1,"target":"`+target+`"}`, &d)
+	var created DraftView
+	if code := c.do("POST", "/api/drafts/"+d.ID+"/create", `{"rev":2}`, &created); code != 200 {
+		t.Fatalf("create: %d", code)
+	}
+	if !slices.Equal(inited, []string{target, "kiwix-serve", "zim-wikem"}) {
+		t.Fatalf("init %v", inited)
+	}
+	if len(synced) != 0 {
+		t.Fatalf("creating downloaded: %v", synced)
+	}
+	if created.New || created.Root != target || created.ID == d.ID {
+		t.Fatalf("created draft %+v, want the vault's own draft", created)
+	}
+	// What was chosen is still to download, as the vault's pending changes.
+	if created.States["zim-wikem"].State != "add" || created.Changes == 0 {
+		t.Fatalf("after create: states %+v changes %d", created.States, created.Changes)
+	}
+}
+
+func TestCreateRefusesStaleRevAndMissingTarget(t *testing.T) {
+	var synced []string
+	c := newTestServer(t, syncDeps(vaultWith(), &synced))
+	var d DraftView
+	c.do("POST", "/api/drafts/new", `{"preset":"default-32"}`, &d)
+	if code := c.do("POST", "/api/drafts/"+d.ID+"/create", `{"rev":1}`, nil); code != 409 {
+		t.Fatalf("no target: %d, want 409", code)
+	}
+	c.do("POST", "/api/drafts/"+d.ID+"/target", `{"rev":1,"target":"`+filepath.Join(t.TempDir(), "svalbard")+`"}`, &d)
+	if code := c.do("POST", "/api/drafts/"+d.ID+"/create", `{"rev":1}`, nil); code != 409 {
+		t.Fatalf("stale rev: %d, want 409", code)
+	}
+}

@@ -19,6 +19,7 @@ import (
 
 func (s *Server) jobRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/jobs", s.getJob)
+	mux.HandleFunc("POST /api/drafts/{id}/create", s.createVault)
 	mux.HandleFunc("POST /api/jobs", s.startJob)
 	mux.HandleFunc("POST /api/jobs/cancel", s.cancelJob)
 	mux.HandleFunc("GET /api/events", s.events)
@@ -225,6 +226,65 @@ func (s *Server) prepareSync(req jobRequest) (preparedJob, error) {
 	}, release}, nil
 }
 
+// createVault writes a new vault from its reviewed draft: its manifest,
+// runtime and folders, and nothing downloaded. The chosen items stay as the
+// vault's pending changes until Synchronize downloads them.
+func (s *Server) createVault(w http.ResponseWriter, r *http.Request) {
+	var req struct{ Rev int }
+	if !readJSON(w, r, &req) {
+		return
+	}
+	if s.deps.Init == nil || s.deps.Lock == nil {
+		writeError(w, errUnsupported)
+		return
+	}
+	s.mu.Lock()
+	d, ok := s.drafts[r.PathValue("id")]
+	var items, platforms []string
+	var root, preset, region string
+	var target targetInfo
+	stale := false
+	if ok {
+		items, root, preset, region, target = d.items(), d.Root, d.Preset, d.Region, d.Target
+		platforms = slices.Clone(d.Platforms)
+		stale = d.Rev != req.Rev || !d.New
+	}
+	s.mu.Unlock()
+	var err error
+	switch {
+	case !ok:
+		err = errNoDraft
+	case root == "":
+		err = errNoTarget
+	case stale:
+		err = errStaleDraft
+	}
+	if err == nil {
+		err = target.stillSame()
+	}
+	if err == nil {
+		err = os.MkdirAll(root, 0o755)
+	}
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	locked, release, err := s.deps.Lock(r.Context(), root)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	err = s.deps.Init(locked, root, items, preset, region, platforms)
+	release()
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	s.adopt(d, root, items)
+	s.recordRecent(d, root)
+	s.reply(w, d)
+}
+
 // adopt makes a new vault's draft the draft of the vault just created at
 // root.
 func (s *Server) adopt(d *draft, root string, items []string) {
@@ -259,11 +319,16 @@ func (s *Server) synced(id, root string, updates []string) {
 	if !ok {
 		return
 	}
+	s.recordRecent(d, root)
+}
+
+// recordRecent stores d and records its vault as recently opened, under the
+// name in the vault's manifest when the draft has none yet.
+func (s *Server) recordRecent(d *draft, root string) {
 	s.mu.Lock()
 	label := d.Label
 	s.mu.Unlock()
 	if label == "" && s.deps.Load != nil {
-		// A vault created here is named in its manifest.
 		if m, err := s.deps.Load(root); err == nil {
 			label = m.Vault.Name
 			s.mu.Lock()

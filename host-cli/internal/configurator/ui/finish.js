@@ -1,7 +1,7 @@
 // Review, operations and completion: the exact plan before anything is
 // written, the work while it runs, and what the vault holds afterwards.
-import { app, el, icon, gb, bytes, api, banner, fail, shell, plural, action, startJob, go, presetOf, render, refreshVault, collectionOf, kindIcon } from "/app.js";
-import { openAtlas } from "/overview.js";
+import { app, el, icon, gb, bytes, api, banner, fail, shell, plural, action, startJob, go, presetOf, render, refreshVault, collectionOf, kindIcon, notice } from "/app.js";
+import { openAtlas, downloadOnly } from "/overview.js";
 
 function byCollection(items) {
   const groups = new Map();
@@ -30,6 +30,16 @@ function planSection(kind, title, items, note) {
       })))));
 }
 
+// createVault writes the new vault and opens it; nothing is downloaded.
+async function createVault() {
+  try {
+    app.draft = await api("POST", "/api/drafts/" + app.draft.id + "/create", { rev: app.draft.rev });
+    app.vault = null;
+    notice("The vault is created at " + app.draft.root + ". Nothing is downloaded yet; download it now or later.");
+    go("/d/" + app.draft.id + "/overview");
+  } catch (error) { fail(error); }
+}
+
 export async function renderReview() {
   // Review shows the draft as the server has it now, not as this tab last
   // saw it: another tab may have changed it.
@@ -54,7 +64,8 @@ export async function renderReview() {
   if (missing.length) blocks.push(["Not in this catalogue, so they cannot be downloaded: " + missing.join(", ") + ".", "#/d/" + d.id + "/recipes", "Change recipes"]);
   if (!d.new && !d.changes) blocks.push(["Nothing is staged, so there is nothing to write.", "#/d/" + d.id + "/recipes", "Change recipes"]);
   const confirm = el("input", { type: "checkbox" });
-  const go_ = el("button", { class: "btn", type: "button", disabled: blocks.length > 0 || (remove.length > 0), onclick: () => startJob("sync") },
+  const go_ = el("button", { class: "btn", type: "button", disabled: blocks.length > 0 || (remove.length > 0),
+    onclick: () => d.new ? createVault() : startJob("sync") },
     d.new ? "Create vault" : "Synchronize vault", icon("arrow"));
   confirm.addEventListener("change", () => { go_.disabled = blocks.length > 0 || !confirm.checked; });
   const preset = presetOf(d.preset);
@@ -66,7 +77,7 @@ export async function renderReview() {
         el("dt", { class: "label" }, "Target"), el("dd", {}, d.root || "Not chosen yet",
           d.new && d.target.path ? el("span", { class: "meta" }, " · " + d.target.volume + " · " + d.target.fs_type + " · checked again before writing") : null),
         preset ? [el("dt", { class: "label" }, "Edition"), el("dd", {}, (preset.Label || preset.Name) + (d.changes && !d.new ? "" : ""))] : null,
-        el("dt", { class: "label" }, "Writes"), el("dd", {}, d.new ? "Creates the vault, downloads its recipes, then builds its search index" : "Saves the selection, applies it, then rebuilds the search index")),
+        el("dt", { class: "label" }, "Writes"), el("dd", {}, d.new ? "Creates the vault: its folders, settings and list of recipes. Downloading them is the next step, when you choose." : "Saves the selection, downloads and removes what it lists, then rebuilds the search index")),
       el("dl", { class: "figures-row review-figures" },
         el("div", {}, el("dt", { class: "label" }, "Download"), el("dd", {}, gb((detail.download_gb || 0) + replace.reduce((s, u) => s + (u.size_gb || 0), 0)))),
         el("div", {}, el("dt", { class: "label" }, "Remove"), el("dd", {}, gb(detail.remove_gb || 0))),
@@ -91,6 +102,23 @@ export async function renderReview() {
 
 const TITLES = { sync: ["Synchronizing", "Synchronized"], import: ["Adding a file", "File added"], index: ["Rebuilding the search index", "Search index rebuilt"], platforms: ["Changing computers", "Computers changed"] };
 
+// opsRows lists what the job works through: the reviewed plan, or after a
+// reload the draft's pending downloads, with anything the job has reported.
+function opsRows(job, d) {
+  const planned = job.planned && job.planned.length ? job.planned : ((d.plan && d.plan.Detail && d.plan.Detail.download) || []);
+  const rows = new Map(planned.map((p) => [p.id, { id: p.id, size: (p.size_gb || 0) * 2 ** 30, replace: p.replace }]));
+  for (const it of job.items.values()) if (!rows.has(it.id) && !(job.removing || []).some((r) => r.id === it.id)) rows.set(it.id, { id: it.id, size: it.total || 0 });
+  return [...rows.values()].map((row) => {
+    const it = job.items.get(row.id) || {};
+    const total = it.total || row.size;
+    const got = it.status === "done" ? total : Math.min(it.downloaded || 0, total || Infinity);
+    const state = it.status === "done" ? "done" : it.status === "failed" ? "failed" : it.status === "active" ? (it.step && !it.total ? "building" : "active") : "waiting";
+    return { ...row, total, got, state, step: it.step, error: it.error };
+  });
+}
+
+const STATE_TEXT = { done: "Done", failed: "Failed", active: "Downloading", building: "Building", waiting: "Waiting" };
+
 export function renderOps() {
   const d = app.draft;
   const job = app.job && app.job.root === d.root ? app.job : null;
@@ -99,42 +127,47 @@ export function renderOps() {
       subtitle: "Nothing is running on this vault. After a restart of the Assembly Room, earlier work is not shown; the vault shows what was written.",
       body: [], status: "Idle", actions: [action("#/d/" + d.id + "/overview", "Back to the vault")] });
   }
-  const items = [...job.items.values()];
-  const failed = items.filter((it) => it.status === "failed");
-  // Apply counts the items it works through; until it says, there is no
-  // total to show.
-  const total = job.itemsTotal || 0;
-  const done = Math.min(job.itemsDone || 0, total);
-  const got = items.reduce((s, it) => s + (it.downloaded || 0), 0);
-  const active = items.filter((it) => it.status && !["done", "skip", "failed", "queued", "waiting"].includes(it.status));
   const kind = job.kind || (job.request && job.request.kind) || "sync";
-  // A sync that started from a new vault's draft created the vault.
-  const creating = kind === "sync" && job.request && String(job.request.draft || "").startsWith("n-");
-  const [running, finished] = creating ? ["Creating the vault", "Vault created"] : TITLES[kind] || ["Working", "Finished"];
-  const pct = job.state === "done" ? 100 : total ? (done / total) * 100 : 0;
-  const phase = job.state !== "running" ? "" : job.phase === "Index" ? "Index" : items.length ? "Download" : "Prepare";
+  const [running, finished] = TITLES[kind] || ["Working", "Finished"];
+  const rows = kind === "sync" ? opsRows(job, d) : [];
+  const doneCount = rows.filter((r) => r.state === "done").length;
+  const failed = rows.filter((r) => r.state === "failed");
+  const totalBytes = rows.reduce((s, r) => s + (r.total || 0), 0);
+  const gotBytes = rows.reduce((s, r) => s + (r.got || 0), 0);
+  const pct = job.state === "done" ? 100 : totalBytes ? (gotBytes / totalBytes) * 100 : rows.length ? (doneCount / rows.length) * 100 : 0;
+  const phase = job.state !== "running" ? "" : job.phase === "Index" ? "Index" : job.items.size ? "Download" : "Prepare";
+  const stopped = job.state === "cancelled";
   return shell({
     page: "ops", folio: ["Vault / Operations", job.state === "running" ? "Running" : job.state],
-    title: job.state === "running" ? running : job.state === "done" ? finished : job.state === "cancelled" ? "Stopped" : "Stopped with an error",
-    subtitle: job.state === "running" ? "You can close this tab; the work carries on, and this page picks it up again." : job.error || "",
+    title: job.state === "running" ? (kind === "sync" ? "Downloading" : running) : job.state === "done" ? finished : stopped ? "Stopped" : "Stopped with an error",
+    subtitle: job.state === "running" ? "You can close this tab; the work carries on, and this page picks it up again."
+      : stopped ? "Everything finished so far is kept, and a half-downloaded file carries on from where it stopped when you continue." : job.error || "",
     body: [
       el("ol", { class: "phases" }, ["Prepare", "Download", "Index"].map((p) => el("li", { class: p === phase ? "current" : "" }, p))),
-      total || got ? el("div", { class: "overall" },
-        el("p", { class: "num" }, (total ? done + " of " + plural(total, "item") : "Working out what to download") + (got ? " · " + bytes(got) + " downloaded" : "")),
-        el("div", { class: "bar", role: "progressbar", "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": Math.round(pct) }, el("span", { style: `width:${pct}%` }))) : null,
-      active.length ? el("ul", { class: "register now" }, active.slice(0, 6).map((it) => el("li", { class: "entry" },
-        el("span", { class: "title" }, it.id), el("span", { class: "meta" }, it.step || it.status),
-        el("span", { class: "num" }, it.total ? bytes(it.downloaded || 0) + " of " + bytes(it.total) : "")))) : null,
-      failed.length ? el("section", { class: "plan-section remove" }, el("h2", {}, el("span", { class: "plan-kind" }, "Failed"), el("span", { class: "num" }, plural(failed.length, "item"))),
-        el("ul", { class: "register" }, failed.map((it) => el("li", { class: "entry" }, el("span", { class: "title" }, it.id), el("span", { class: "meta" }, it.error || "failed"))))) : null,
+      rows.length ? el("section", { class: "overall", "aria-label": "All downloads" },
+        el("p", { class: "overall-line" }, el("span", {}, doneCount + " of " + plural(rows.length, "item")), el("span", { class: "num" }, bytes(gotBytes) + " of " + bytes(totalBytes))),
+        el("div", { class: "bar big", role: "progressbar", "aria-label": "All downloads", "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": Math.round(pct) }, el("span", { style: `width:${pct}%` }))) : null,
+      rows.length ? el("ul", { class: "register downloads" }, rows.map((r) => {
+        const item = app.catalog.Items[r.id] || {};
+        const p = r.total ? Math.min(100, (r.got / r.total) * 100) : r.state === "done" ? 100 : 0;
+        return el("li", { class: "download " + r.state },
+          kindIcon(r.id, item.Type),
+          el("span", { class: "download-name" }, el("span", { class: "title" }, item.Label || r.id),
+            r.state === "failed" ? el("span", { class: "desc error-text" }, r.error || "failed") : r.state === "building" && r.step ? el("span", { class: "desc" }, r.step) : null),
+          el("span", { class: "state-word" }, r.replace && r.state === "waiting" ? "Update waiting" : STATE_TEXT[r.state]),
+          el("div", { class: "bar small", role: "progressbar", "aria-label": item.Label || r.id, "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": Math.round(p) }, el("span", { style: `width:${p}%` })),
+          el("span", { class: "num" }, r.state === "done" || !r.got ? bytes(r.total) : bytes(r.got) + " / " + bytes(r.total)));
+      })) : null,
+      (job.removing || []).length ? el("p", { class: "note" }, "Also removing " + job.removing.map((r) => (app.catalog.Items[r.id] || {}).Label || r.id).join(", ") + ".") : null,
       job.log.length ? el("details", { class: "log", open: !!app.ui.logOpen, ontoggle: (e) => { app.ui.logOpen = e.target.open; } },
         el("summary", {}, "Details"), el("pre", {}, job.log.slice(-200).join("\n"))) : null,
     ],
-    status: job.state === "running" ? "Writing to the vault" : "Nothing running",
+    status: job.state === "running" ? "Writing to the vault" : failed.length ? plural(failed.length, "item") + " failed" : "Nothing running",
     actions: job.state === "running"
       ? [el("button", { class: "ghost danger", type: "button", onclick: () => api("POST", "/api/jobs/cancel", { root: d.root }).catch(fail) }, "Stop")]
       : [action("#/d/" + d.id + "/overview", "Back to the vault"),
         job.state === "done" ? action("#/d/" + d.id + "/done", "See the result", { primary: true })
+          : kind === "sync" && downloadOnly(d) ? el("button", { class: "btn", type: "button", onclick: () => startJob("sync") }, "Continue downloading", icon("arrow"))
           : kind === "sync" ? action("#/d/" + d.id + "/review", "Review and resume", { primary: true })
           : el("button", { class: "btn", type: "button", onclick: () => retry(job) }, retryLabel(kind))],
   });
@@ -145,6 +178,17 @@ const retryLabel = (kind) => ({ import: "Retry the import", index: "Rebuild agai
 function retry(job) {
   const { kind, draft, rev, root, ...extra } = job.request || { kind: job.kind };
   return startJob(kind || "sync", extra);
+}
+
+// meaningLine says whether the vault can search by meaning, and where to
+// turn it on when it cannot.
+function meaningLine() {
+  const d = app.draft;
+  const index = (app.vault && app.vault.index) || {};
+  const strategy = (app.vault && app.vault.summary && app.vault.summary.IndexStrategy) || "keyword";
+  if (index.Semantic && strategy !== "keyword" && strategy !== "none") return el("p", { class: "note" }, "Meaning search is ready too.");
+  return el("p", { class: "note" }, "Meaning search is off: keyword search finds words, meaning search also finds related articles. It needs an embedding model on the vault and builds after the keyword index. ",
+    el("a", { class: "link", href: "#/d/" + d.id + "/config" }, "Set it up in Configuration"));
 }
 
 export async function renderDone() {
@@ -166,7 +210,8 @@ export async function renderDone() {
     body: [
       el("ul", { class: "register checks" }, report.checks.map((c) => el("li", { class: "entry" },
         el("span", {}, el("span", { class: "title" }, c.name), c.detail ? el("span", { class: "sub" }, c.detail) : null),
-        el("span", { class: "state " + (c.ok ? "add" : "remove") }, c.ok ? "Passed" : "Not yet")))),
+        el("span", { class: "check-state " + (c.ok ? "ok" : "not-yet") }, c.ok ? "Yes" : "Not yet")))),
+      meaningLine(),
       el("p", { class: "note" }, "These checks read the vault's plan and search index; files are not re-verified byte by byte yet."),
     ],
     status: report.ready ? "Ready" : "Work left",

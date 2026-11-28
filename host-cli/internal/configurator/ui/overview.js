@@ -1,6 +1,14 @@
 // A vault's overview: what it is, how full it is, and where to go next.
 // Staged changes appear only when there are some.
-import { app, el, icon, gb, api, banner, fail, shell, presetOf, plural, action, draftStatus } from "/app.js";
+import { app, el, icon, gb, api, banner, fail, shell, presetOf, plural, action, draftStatus, startJob } from "/app.js";
+
+// downloadOnly reports whether the draft's pending changes are only things
+// to download: chosen when the vault was made, or added since. Those need no
+// second review; removals and updates do.
+export function downloadOnly(d) {
+  const states = Object.values(d.states || {});
+  return d.changes > 0 && states.every((st) => st.state !== "remove" && st.state !== "update");
+}
 
 export const platformNames = { "macos-arm64": "Mac, Apple silicon", "macos-x86_64": "Mac, Intel", "linux-x86_64": "Linux, x86-64", "linux-arm64": "Linux, ARM" };
 export const strategyNames = { keyword: "Keyword search", semantic: "Keyword and meaning search", full: "Full search with all embeddings", none: "No search index" };
@@ -62,6 +70,10 @@ export function renderOverview() {
           el("button", { class: "link", type: "button", onclick: openAtlas }, "Open the vault's atlas", icon("arrow")))),
     ],
     status: draftStatus(),
-    actions: d.changes ? [action(`#/d/${d.id}/review`, "Review " + plural(d.changes, "change"), { primary: true })] : [],
+    actions: !d.changes ? []
+      : downloadOnly(d) ? [action(`#/d/${d.id}/review`, "See the list"),
+        el("button", { class: "btn", type: "button", onclick: () => startJob("sync") },
+          "Download " + plural(d.plan.Detail.download.length, "item") + " · " + gb(d.plan.Detail.download_gb || 0), icon("arrow"))]
+      : [action(`#/d/${d.id}/review`, "Review " + plural(d.changes, "change"), { primary: true })],
   });
 }

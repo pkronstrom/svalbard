@@ -33,15 +33,15 @@ func readyReport(plan commands.PlanDetail, staged []string, strategy string, ind
 		ids = append(ids, item.ID)
 	}
 	checks := []Check{
-		{Name: "Nothing left to download or remove", OK: len(ids) == 0, Detail: pending(ids)},
-		{Name: "Staged updates installed", OK: len(staged) == 0, Detail: pending(staged)},
+		{Name: "Everything you chose is on the drive", OK: len(ids) == 0, Detail: pending(ids)},
+		{Name: "The updates you chose are installed", OK: len(staged) == 0, Detail: pending(staged)},
 	}
 	if strategy != "none" {
-		c := Check{Name: "Search index built", OK: index.Keyword}
+		c := Check{Name: "Keyword search is ready", OK: index.Keyword}
 		if index.Keyword {
-			c.Detail = fmt.Sprintf("%d sources, %d articles", index.Sources, index.Articles)
+			c.Detail = fmt.Sprintf("%d sources, %d articles indexed", index.Sources, index.Articles)
 		} else {
-			c.Detail = "not built yet"
+			c.Detail = "the search index is not built yet"
 		}
 		checks = append(checks, c)
 	}

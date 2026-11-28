@@ -221,9 +221,10 @@ export async function startJob(kind, extra = {}, onError = fail) {
   try {
     const view = await api("POST", "/api/jobs", body);
     banner("");
-    app.job = { root: view.root, kind, request: body, items: new Map(), log: [], state: "running", error: "", since: 0 };
-    // Creating a vault turns its draft into the vault's, under a new id.
-    if (kind === "sync" && app.draft.new) app.draft = await api("POST", "/api/drafts/open", { root: view.root });
+    // The plan as reviewed is the list Operations shows, item by item.
+    const detail = (app.draft.plan && app.draft.plan.Detail) || {};
+    const planned = kind === "sync" ? [...(detail.download || []), ...app.draft.updates.map((id) => ({ id, size_gb: (app.draft.available.find((u) => u.id === id) || {}).size_gb || 0, replace: true }))] : [];
+    app.job = { root: view.root, kind, request: body, planned, removing: kind === "sync" ? detail.remove || [] : [], items: new Map(), log: [], state: "running", error: "", since: 0 };
     watchJob(view.root, true);
     go("/d/" + app.draft.id + "/ops");
     return null;
@@ -298,10 +299,14 @@ async function jobFinished(job) {
   render();
 }
 
+// paintJob shows streamed progress, repainting Operations at most four
+// times a second so a long list stays smooth.
+let paintTimer = 0;
 export function paintJob() {
   const count = $(".spine .jobs .count");
   if (count) { count.hidden = !(app.job && app.job.state === "running"); count.textContent = "1"; }
-  if (route().page === "ops") render();
+  if (route().page !== "ops" || paintTimer) return;
+  paintTimer = setTimeout(() => { paintTimer = 0; if (route().page === "ops") render(); }, 250);
 }
 
 // ── Routing ──────────────────────────────────────────────────────────
@@ -350,7 +355,12 @@ export async function render() {
 }
 
 let shownRoute = "";
+// notice is a message for the next screen, shown after the navigation that
+// leads there, which clears the old screen's banner.
+export function notice(message) { app.notice = message; }
+
 function mount(view) {
+  if (app.notice) { banner(app.notice); app.notice = ""; }
   const root = $("#app");
   const was = focusKey(document.activeElement);
   root.className = view.indexed ? "indexed" : "";
