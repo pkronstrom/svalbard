@@ -147,6 +147,7 @@ func RunWithCheckpoint(ctx context.Context, root string, m *manifest.Manifest, p
 
 	// Process removals first (free up space), checkpointing before completion.
 	removeSet := make(map[string]struct{}, len(plan.ToRemove))
+	removeFailed := make(map[string]bool)
 	for _, id := range plan.ToRemove {
 		removeSet[id] = struct{}{}
 		progress(ProgressEvent{ID: id, Status: tui.StatusActive, Step: "removing"})
@@ -170,7 +171,13 @@ func RunWithCheckpoint(ctx context.Context, root string, m *manifest.Manifest, p
 					slog.Warn("removing an unpacked tree", "id", e.ID, "error", err)
 				}
 			}
-			os.RemoveAll(path)
+			if err := os.RemoveAll(path); err != nil {
+				// The files stay, so the item stays: forgotten, they would
+				// still be indexed and served with nothing to remove them.
+				removeFailed[e.ID] = true
+				applyErrors = append(applyErrors, fmt.Errorf("%s: removing %s: %w", e.ID, e.RelativePath, err))
+				continue
+			}
 			// The downloader's record of where the file came from.
 			os.Remove(path + ".download.json")
 			removePythonCommands(root, e, cat)
@@ -178,7 +185,7 @@ func RunWithCheckpoint(ctx context.Context, root string, m *manifest.Manifest, p
 	}
 	var filtered, removed []manifest.RealizedEntry
 	for _, e := range m.Realized.Entries {
-		if _, ok := removeSet[e.ID]; !ok {
+		if _, ok := removeSet[e.ID]; !ok || removeFailed[e.ID] {
 			filtered = append(filtered, e)
 		} else {
 			removed = append(removed, e)
@@ -193,6 +200,10 @@ func RunWithCheckpoint(ctx context.Context, root string, m *manifest.Manifest, p
 		}
 	}
 	for _, id := range plan.ToRemove {
+		if removeFailed[id] {
+			progress(ProgressEvent{ID: id, Status: tui.StatusFailed, Error: "could not remove its files"})
+			continue
+		}
 		progress(ProgressEvent{ID: id, Status: tui.StatusDone})
 	}
 

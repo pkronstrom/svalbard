@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/pkronstrom/svalbard/host-cli/internal/manifest"
@@ -120,5 +121,33 @@ func TestImportAndAddZIMUsesSearchableArchiveDirectory(t *testing.T) {
 	}
 	if data, err := os.ReadFile(filepath.Join(root, "zim", "videos.zim")); err != nil || string(data) != "fixture" {
 		t.Fatalf("installed archive = %q, %v", data, err)
+	}
+}
+
+// An import never replaces a file another installed item holds.
+func TestImportRefusesAFileAnotherItemHolds(t *testing.T) {
+	vault := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(vault, "zim"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	installed := filepath.Join(vault, "zim", "x.zim")
+	if err := os.WriteFile(installed, []byte("catalog copy"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	m := manifest.New("vault")
+	m.Realized.Entries = []manifest.RealizedEntry{{ID: "x", Type: "zim", Filename: "x.zim", RelativePath: "zim/x.zim"}}
+	if err := manifest.Save(filepath.Join(vault, "manifest.yaml"), m); err != nil {
+		t.Fatal(err)
+	}
+	src := filepath.Join(t.TempDir(), "x.zim")
+	if err := os.WriteFile(src, []byte("my own"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, err := ImportAndMaybeAdd(context.Background(), vault, src, "", true, vault)
+	if err == nil || !strings.Contains(err.Error(), "--name") {
+		t.Fatalf("import = %v, want a refusal suggesting --name", err)
+	}
+	if got, _ := os.ReadFile(installed); string(got) != "catalog copy" {
+		t.Errorf("installed file = %q, want it untouched", got)
 	}
 }

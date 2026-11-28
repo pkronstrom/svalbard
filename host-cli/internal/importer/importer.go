@@ -23,15 +23,21 @@ func ImportZIM(vault, source, outputName string) (string, string, error) {
 	return importInto(vault, source, outputName, "zim")
 }
 
-func importInto(workspace, source, outputName, directory string) (string, string, error) {
-	baseName := outputName
-	if baseName == "" {
-		ext := filepath.Ext(source)
-		baseName = strings.TrimSuffix(filepath.Base(source), ext)
+// Destination returns the id and the file name an import of source gets: the
+// id from outputName, or from the source's name without its extension; the
+// file keeps the source's name unless outputName is given, so two files of
+// one name imported under two names stay two files.
+func Destination(source, outputName string) (id, filename string) {
+	ext := filepath.Ext(source)
+	if outputName == "" {
+		return "local:" + toSlug(strings.TrimSuffix(filepath.Base(source), ext)), filepath.Base(source)
 	}
+	slug := toSlug(outputName)
+	return "local:" + slug, slug + ext
+}
 
-	slug := toSlug(baseName)
-	id := "local:" + slug
+func importInto(workspace, source, outputName, directory string) (string, string, error) {
+	id, filename := Destination(source, outputName)
 
 	targetDir := filepath.Join(workspace, directory)
 	if err := os.MkdirAll(targetDir, 0o755); err != nil {
@@ -44,7 +50,7 @@ func importInto(workspace, source, outputName, directory string) (string, string
 	}
 	defer srcFile.Close()
 
-	destPath := filepath.Join(targetDir, filepath.Base(source))
+	destPath := filepath.Join(targetDir, filename)
 	srcInfo, err := srcFile.Stat()
 	if err != nil {
 		return "", "", err

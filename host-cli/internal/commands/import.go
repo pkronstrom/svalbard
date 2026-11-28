@@ -25,9 +25,22 @@ func ImportAndMaybeAdd(ctx context.Context, workspace string, source string, out
 		}
 		defer release()
 	}
-	target, copyFile := workspace, importer.ImportLocalFile
+	target, dir, copyFile := workspace, "library", importer.ImportLocalFile
 	if add && strings.EqualFold(filepath.Ext(source), ".zim") {
-		target, copyFile = vaultRoot, importer.ImportZIM
+		target, dir, copyFile = vaultRoot, "zim", importer.ImportZIM
+	}
+	if add {
+		m, err := manifest.Load(filepath.Join(vaultRoot, "manifest.yaml"))
+		if err != nil {
+			return "", err
+		}
+		id, filename := importer.Destination(source, outputName)
+		rel := filepath.Join(dir, filename)
+		for _, e := range m.Realized.Entries {
+			if e.ID != id && filepath.Clean(e.RelativePath) == rel {
+				return "", fmt.Errorf("%s already holds %s on this vault; pick another name with --name", rel, e.ID)
+			}
+		}
 	}
 	id, destPath, err := copyFile(target, source, outputName)
 	if err != nil {

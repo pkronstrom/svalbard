@@ -911,3 +911,42 @@ func TestFetchRefusesDestinationOutsideVault(t *testing.T) {
 		})
 	}
 }
+
+// A removal that fails keeps the item: its files are still on the vault, and
+// forgetting them would leave them unmanaged, still indexed and served.
+func TestRemoveFailureKeepsEntry(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root removes files from a read-only folder")
+	}
+	root := t.TempDir()
+	zimDir := filepath.Join(root, "zim")
+	if err := os.MkdirAll(zimDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(zimDir, "old.zim"), []byte("old"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(zimDir, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(zimDir, 0o755) })
+
+	m := manifest.New("test")
+	m.Realized.Entries = []manifest.RealizedEntry{
+		{ID: "old-item", Type: "zim", Filename: "old.zim", RelativePath: "zim/old.zim"},
+	}
+	cat, err := catalog.LoadFromFS(fstest.MapFS{}, fstest.MapFS{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = Run(context.Background(), root, &m, planner.Plan{ToRemove: []string{"old-item"}}, cat)
+	if err == nil || !strings.Contains(err.Error(), "old-item") {
+		t.Fatalf("Run = %v, want an error naming old-item", err)
+	}
+	if len(m.Realized.Entries) != 1 || m.Realized.Entries[0].ID != "old-item" {
+		t.Errorf("entries = %+v, want old-item kept", m.Realized.Entries)
+	}
+	if _, err := os.Stat(filepath.Join(zimDir, "old.zim")); err != nil {
+		t.Errorf("file gone: %v", err)
+	}
+}

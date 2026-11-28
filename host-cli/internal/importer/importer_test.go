@@ -61,3 +61,27 @@ func TestImportLocalFileUsesCustomName(t *testing.T) {
 		t.Errorf("expected id %q, got %q", "local:my-doc", id)
 	}
 }
+
+// Two files of one name imported under two names stay two files.
+func TestImportWithNameNamesTheFile(t *testing.T) {
+	workspace := t.TempDir()
+	for name, content := range map[string]string{"first": "a", "second": "b"} {
+		src := filepath.Join(t.TempDir(), "guide.pdf")
+		if err := os.WriteFile(src, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		id, dest, err := ImportLocalFile(workspace, src, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := filepath.Join(workspace, "library", name+".pdf"); id != "local:"+name || dest != want {
+			t.Fatalf("import as %s = %s at %s, want local:%s at %s", name, id, dest, name, want)
+		}
+	}
+	for name, want := range map[string]string{"first": "a", "second": "b"} {
+		got, err := os.ReadFile(filepath.Join(workspace, "library", name+".pdf"))
+		if err != nil || string(got) != want {
+			t.Errorf("%s.pdf = %q (%v), want %q", name, got, err, want)
+		}
+	}
+}
