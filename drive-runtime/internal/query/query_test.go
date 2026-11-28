@@ -1,6 +1,7 @@
 package query_test
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"os"
@@ -36,7 +37,7 @@ func setupTestDB(t *testing.T) string {
 
 func TestExecuteSelectReturnsRows(t *testing.T) {
 	dir := setupTestDB(t)
-	rows, err := query.Execute(dir, "test.sqlite", "SELECT id, name FROM medicines ORDER BY id")
+	rows, _, err := query.Execute(context.Background(), dir, "test.sqlite", "SELECT id, name FROM medicines ORDER BY id")
 	if err != nil {
 		t.Fatalf("Execute() error = %v", err)
 	}
@@ -53,7 +54,7 @@ func TestExecuteSelectReturnsRows(t *testing.T) {
 
 func TestExecuteRejectsWriteStatements(t *testing.T) {
 	dir := setupTestDB(t)
-	_, err := query.Execute(dir, "test.sqlite", "INSERT INTO medicines VALUES (3, 'Paracetamol', 'paracetamol')")
+	_, _, err := query.Execute(context.Background(), dir, "test.sqlite", "INSERT INTO medicines VALUES (3, 'Paracetamol', 'paracetamol')")
 	if err == nil {
 		t.Fatal("expected error for INSERT statement")
 	}
@@ -61,7 +62,7 @@ func TestExecuteRejectsWriteStatements(t *testing.T) {
 
 func TestExecuteRejectsDropStatements(t *testing.T) {
 	dir := setupTestDB(t)
-	_, err := query.Execute(dir, "test.sqlite", "DROP TABLE medicines")
+	_, _, err := query.Execute(context.Background(), dir, "test.sqlite", "DROP TABLE medicines")
 	if err == nil {
 		t.Fatal("expected error for DROP statement")
 	}
@@ -69,7 +70,7 @@ func TestExecuteRejectsDropStatements(t *testing.T) {
 
 func TestExecuteRejectsPathTraversal(t *testing.T) {
 	dir := setupTestDB(t)
-	_, err := query.Execute(dir, "../etc/passwd", "SELECT 1")
+	_, _, err := query.Execute(context.Background(), dir, "../etc/passwd", "SELECT 1")
 	if err == nil {
 		t.Fatal("expected error for path traversal")
 	}

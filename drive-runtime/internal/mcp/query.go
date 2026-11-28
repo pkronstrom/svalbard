@@ -41,12 +41,12 @@ func (c *QueryCapability) Actions() []ActionDef {
 	}
 }
 
-func (c *QueryCapability) Handle(_ context.Context, action string, params map[string]any) (ActionResult, error) {
+func (c *QueryCapability) Handle(ctx context.Context, action string, params map[string]any) (ActionResult, error) {
 	switch action {
 	case "describe":
 		return c.handleDescribe(params)
 	case "sql":
-		return c.handleSQL(params)
+		return c.handleSQL(ctx, params)
 	default:
 		return ActionResult{}, fmt.Errorf("unknown query action: %s", action)
 	}
@@ -69,7 +69,7 @@ func (c *QueryCapability) handleDescribe(params map[string]any) (ActionResult, e
 	return ActionResult{Data: info}, nil
 }
 
-func (c *QueryCapability) handleSQL(params map[string]any) (ActionResult, error) {
+func (c *QueryCapability) handleSQL(ctx context.Context, params map[string]any) (ActionResult, error) {
 	database, _ := params["database"].(string)
 	if database == "" {
 		return ActionResult{}, fmt.Errorf("missing required parameter: database")
@@ -79,10 +79,12 @@ func (c *QueryCapability) handleSQL(params map[string]any) (ActionResult, error)
 		return ActionResult{}, fmt.Errorf("missing required parameter: sql")
 	}
 
-	rows, err := query.Execute(c.driveRoot, database, sqlQuery)
+	rows, truncated, err := query.Execute(ctx, c.driveRoot, database, sqlQuery)
 	if err != nil {
 		return ActionResult{}, fmt.Errorf("query failed: %w", err)
 	}
-
+	if truncated {
+		return ActionResult{Data: rows, Text: fmt.Sprintf("Only the first %d rows are shown; add LIMIT, WHERE or an aggregate to see the rest.", query.MaxRows)}, nil
+	}
 	return ActionResult{Data: rows}, nil
 }

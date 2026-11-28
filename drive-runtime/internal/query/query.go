@@ -2,11 +2,13 @@ package query
 
 import (
 	"bytes"
+	"context"
 	"database/sql"
 	"fmt"
 	"path/filepath"
 	"slices"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	_ "github.com/ncruces/go-sqlite3/driver" // register sqlite3 driver
@@ -33,46 +35,146 @@ type SchemaInfo struct {
 // columns each, more than a model's whole window.
 const maxTablesWithColumns = 25
 
-// Execute runs a read-only SQL query against the named database under driveRoot/data/.
-// It returns result rows as a slice of column-keyed maps.
-func Execute(driveRoot, database, sqlQuery string) ([]map[string]any, error) {
+// MaxRows is the most rows Execute returns: a model's window holds no more,
+// and a query that never ends must not fill the server's memory.
+const MaxRows = 500
+
+// Execute runs one reading SQL statement (SELECT, WITH or EXPLAIN) against the
+// named database under driveRoot/data/, read-only. It returns up to MaxRows
+// rows as column-keyed maps, and whether more were left out. Cancelling ctx
+// stops the query.
+func Execute(ctx context.Context, driveRoot, database, sqlQuery string) ([]map[string]any, bool, error) {
+	if err := readingStatement(sqlQuery); err != nil {
+		return nil, false, err
+	}
 	dbPath, err := resolvePath(driveRoot, database)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 
 	db, err := openReadOnly(dbPath)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	defer db.Close()
 
-	rows, err := db.Query(sqlQuery)
-	if err != nil {
-		return nil, fmt.Errorf("query failed: %w", err)
+	rows, err := db.QueryContext(ctx, sqlQuery)
+	if err == nil {
+		defer rows.Close()
+		var results []map[string]any
+		var truncated bool
+		results, truncated, err = scanRowsIntoMaps(rows, MaxRows)
+		if err == nil {
+			return results, truncated, nil
+		}
 	}
-	defer rows.Close()
-
-	return scanRowsIntoMaps(rows)
+	// SQLite reports a cancelled query as interrupted; name the cause.
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return nil, false, fmt.Errorf("query stopped: %w", ctxErr)
+	}
+	return nil, false, fmt.Errorf("query failed: %w", err)
 }
 
-// scanRowsIntoMaps reads every row into a column→value map, converting []byte
-// values to string for JSON-friendliness.
-func scanRowsIntoMaps(rows *sql.Rows) ([]map[string]any, error) {
+// readingStatement accepts a single statement that starts with SELECT, WITH
+// or EXPLAIN. A read-only connection still runs ATTACH and VACUUM INTO, which
+// create files anywhere this user may write, so everything else is refused.
+func readingStatement(sqlQuery string) error {
+	first, rest := splitStatement(sqlQuery)
+	if strings.TrimSpace(stripComments(rest)) != "" {
+		return fmt.Errorf("only one statement may be run at a time")
+	}
+	keyword := strings.ToUpper(strings.TrimSpace(stripComments(first)))
+	if end := strings.IndexFunc(keyword, func(r rune) bool { return !unicode.IsLetter(r) }); end >= 0 {
+		keyword = keyword[:end]
+	}
+	switch keyword {
+	case "SELECT", "WITH", "EXPLAIN":
+		return nil
+	}
+	return fmt.Errorf("only SELECT, WITH and EXPLAIN statements may be run, not %q", keyword)
+}
+
+// splitStatement splits sql at its first semicolon outside quotes and
+// comments, dropping the semicolon.
+func splitStatement(sql string) (first, rest string) {
+	for i := 0; i < len(sql); i++ {
+		switch c := sql[i]; {
+		case c == '\'' || c == '"' || c == '`':
+			if end := strings.IndexByte(sql[i+1:], c); end >= 0 {
+				i += end + 1
+			} else {
+				return sql, ""
+			}
+		case c == '[':
+			if end := strings.IndexByte(sql[i+1:], ']'); end >= 0 {
+				i += end + 1
+			} else {
+				return sql, ""
+			}
+		case c == '-' && strings.HasPrefix(sql[i:], "--"):
+			if end := strings.IndexByte(sql[i:], '\n'); end >= 0 {
+				i += end
+			} else {
+				return sql, ""
+			}
+		case c == '/' && strings.HasPrefix(sql[i:], "/*"):
+			if end := strings.Index(sql[i+2:], "*/"); end >= 0 {
+				i += end + 3
+			} else {
+				return sql, ""
+			}
+		case c == ';':
+			return sql[:i], sql[i+1:]
+		}
+	}
+	return sql, ""
+}
+
+// stripComments removes the comments that lead a statement, so its first
+// keyword can be read. Only leading comments matter for that.
+func stripComments(sql string) string {
+	for {
+		sql = strings.TrimLeftFunc(sql, unicode.IsSpace)
+		switch {
+		case strings.HasPrefix(sql, "--"):
+			end := strings.IndexByte(sql, '\n')
+			if end < 0 {
+				return ""
+			}
+			sql = sql[end+1:]
+		case strings.HasPrefix(sql, "/*"):
+			end := strings.Index(sql, "*/")
+			if end < 0 {
+				return ""
+			}
+			sql = sql[end+2:]
+		default:
+			return sql
+		}
+	}
+}
+
+// scanRowsIntoMaps reads up to limit rows into column→value maps, converting
+// []byte values to string for JSON-friendliness, and reports whether rows
+// were left out. A limit below 1 reads every row.
+func scanRowsIntoMaps(rows *sql.Rows, limit int) ([]map[string]any, bool, error) {
 	cols, err := rows.Columns()
 	if err != nil {
-		return nil, fmt.Errorf("reading columns: %w", err)
+		return nil, false, fmt.Errorf("reading columns: %w", err)
 	}
 
 	var results []map[string]any
 	for rows.Next() {
+		if limit > 0 && len(results) == limit {
+			return results, true, rows.Err()
+		}
 		values := make([]any, len(cols))
 		ptrs := make([]any, len(cols))
 		for i := range values {
 			ptrs[i] = &values[i]
 		}
 		if err := rows.Scan(ptrs...); err != nil {
-			return nil, fmt.Errorf("scanning row: %w", err)
+			return nil, false, fmt.Errorf("scanning row: %w", err)
 		}
 
 		row := make(map[string]any, len(cols))
@@ -85,7 +187,7 @@ func scanRowsIntoMaps(rows *sql.Rows) ([]map[string]any, error) {
 		}
 		results = append(results, row)
 	}
-	return results, rows.Err()
+	return results, false, rows.Err()
 }
 
 // blobValue returns text stored as bytes as a string and anything else by its
@@ -154,9 +256,10 @@ func resolvePath(driveRoot, database string) (string, error) {
 	return filepath.Join(driveRoot, "data", database), nil
 }
 
-// openReadOnly opens a SQLite database in read-only mode with ATTACH disabled.
+// openReadOnly opens a SQLite database in read-only mode. Read-only mode does
+// not stop ATTACH or VACUUM INTO; Execute refuses those before opening.
 func openReadOnly(dbPath string) (*sql.DB, error) {
-	dsn := fmt.Sprintf("file:%s?mode=ro&_query_only=true", dbPath)
+	dsn := fmt.Sprintf("file:%s?mode=ro", dbPath)
 	db, err := sql.Open("sqlite3", dsn)
 	if err != nil {
 		return nil, fmt.Errorf("opening database: %w", err)
@@ -165,11 +268,6 @@ func openReadOnly(dbPath string) (*sql.DB, error) {
 	if err := db.Ping(); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("connecting to database: %w", err)
-	}
-	// Limit to 0 attached databases to prevent ATTACH escape.
-	if _, err := db.Exec("PRAGMA max_attached=0"); err != nil {
-		db.Close()
-		return nil, fmt.Errorf("setting max_attached: %w", err)
 	}
 	return db, nil
 }
@@ -312,5 +410,6 @@ func sampleRows(db *sql.DB, table string) ([]map[string]any, error) {
 	}
 	defer rows.Close()
 
-	return scanRowsIntoMaps(rows)
+	samples, _, err := scanRowsIntoMaps(rows, 0)
+	return samples, err
 }
