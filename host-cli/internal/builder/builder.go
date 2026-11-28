@@ -98,6 +98,9 @@ func Dispatch(recipe catalog.Item) (Func, bool) {
 // and executes it. This provides backward compatibility for existing recipes
 // that use family: app-bundle with source_url or assets.
 func buildAppBundleAsPipeline(root string, recipe catalog.Item, cat *catalog.Catalog, opts Options) ([]manifest.RealizedEntry, error) {
+	// Build points at the catalog's spec; the steps belong to this build only.
+	spec := *recipe.Build
+	recipe.Build = &spec
 	switch {
 	case recipe.Build.SourceURL != "":
 		recipe.Build.Steps = []catalog.BuildStep{

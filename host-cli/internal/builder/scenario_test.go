@@ -104,3 +104,40 @@ func TestUnsupportedFamilyFailsBeforeExecution(t *testing.T) {
 		t.Fatal("unsupported family succeeded")
 	}
 }
+
+// An app bundle's download steps are generated for the build only. Written
+// into the catalog's shared BuildSpec, they changed the recipe's acquisition
+// hash, so the hash recorded after install never matched and the item always
+// showed an update.
+func TestAppBundleBuildLeavesTheRecipeUnchanged(t *testing.T) {
+	var archive bytes.Buffer
+	zw := zip.NewWriter(&archive)
+	w, err := zw.Create("index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.Write([]byte("page")); err != nil {
+		t.Fatal(err)
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	scenario := buildertest.New(t, catalog.Item{
+		ID:       "hashed-app",
+		Type:     "app",
+		Strategy: "build",
+		Build:    &catalog.BuildSpec{Family: "app-bundle"},
+	})
+	scenario.Recipe.Build.SourceURL = scenario.Source(archive.Bytes()) + "/app.zip"
+	before := scenario.Recipe.AcquisitionHash()
+	scenario.Build()
+	if scenario.Err != nil {
+		t.Fatal(scenario.Err)
+	}
+	if len(scenario.Recipe.Build.Steps) != 0 {
+		t.Fatalf("build wrote steps into the recipe: %+v", scenario.Recipe.Build.Steps)
+	}
+	if after := scenario.Recipe.AcquisitionHash(); after != before {
+		t.Fatalf("acquisition hash changed by building: %s -> %s", before, after)
+	}
+}
