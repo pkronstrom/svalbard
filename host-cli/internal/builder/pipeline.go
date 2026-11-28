@@ -59,6 +59,12 @@ func buildPipeline(root string, recipe catalog.Item, _ *catalog.Catalog, opts Op
 		return nil, err
 	}
 
+	if recipe.Build.Builder != "" {
+		if err := stageBuilder(workdir, recipe.Build.Builder); err != nil {
+			return nil, fmt.Errorf("pipeline %s: %w", recipe.ID, err)
+		}
+	}
+
 	// Build template vars from recipe build config + well-known paths.
 	vars := buildTemplateVars(root, recipe, workdir, outputDir, outputFile)
 	procedures, err := CompileProcedures(recipe.Build.Steps, vars)
@@ -89,12 +95,38 @@ func buildTemplateVars(root string, recipe catalog.Item, workdir, outputDir, out
 	}
 	if recipe.Build != nil {
 		vars["source_url"] = recipe.Build.SourceURL
+		if recipe.Build.Builder != "" {
+			vars["builder"] = builderDir(workdir)
+		}
 		// Inject arbitrary build config values (bbox, maxzoom, etc.)
 		for k, v := range recipe.Build.Config {
 			vars[k] = v
 		}
 	}
 	return vars
+}
+
+// builderDir is where a recipe's builder files are staged. It sits inside the
+// workdir, so Docker steps see it as /work/builder.
+func builderDir(workdir string) string {
+	return filepath.Join(workdir, "builder")
+}
+
+// stageBuilder replaces <workdir>/builder with a fresh copy of the named
+// builder from the embedded catalog, so no file from an earlier run survives.
+func stageBuilder(workdir, name string) error {
+	files, err := catalog.BuilderFiles(name)
+	if err != nil {
+		return err
+	}
+	dir := builderDir(workdir)
+	if err := os.RemoveAll(dir); err != nil {
+		return fmt.Errorf("builder %q: %w", name, err)
+	}
+	if err := os.CopyFS(dir, files); err != nil {
+		return fmt.Errorf("builder %q: %w", name, err)
+	}
+	return nil
 }
 
 // resolve replaces {var} placeholders in s with values from vars.
@@ -201,25 +233,7 @@ func stepExec(ctx context.Context, root, workdir, tool string, args []string, do
 	if err != nil {
 		return err
 	}
-	// Translate host paths to container paths:
-	//   vault root → /vault
-	//   workdir    → /work
-	translated := make([]string, len(args))
-	for i, arg := range args {
-		if workdir != "" && strings.HasPrefix(arg, workdir+string(filepath.Separator)) {
-			if rel, err := filepath.Rel(workdir, arg); err == nil {
-				translated[i] = "/work/" + filepath.ToSlash(rel)
-				continue
-			}
-		}
-		if strings.HasPrefix(arg, root+string(filepath.Separator)) {
-			if rel, err := filepath.Rel(root, arg); err == nil {
-				translated[i] = "/vault/" + filepath.ToSlash(rel)
-				continue
-			}
-		}
-		translated[i] = arg
-	}
+	translated := containerArgs(root, workdir, args)
 	slog.Info("exec via docker", "tool", tool, "image", image)
 	dockerArgs := []string{
 		"run", "--rm",
@@ -239,6 +253,30 @@ func stepExec(ctx context.Context, root, workdir, tool string, args []string, do
 		return fmt.Errorf("%w\n%s", err, tailOf(buf.String(), 500))
 	}
 	return nil
+}
+
+// containerArgs translates host paths in args to the container mounts:
+//
+//	vault root → /vault
+//	workdir    → /work
+func containerArgs(root, workdir string, args []string) []string {
+	translated := make([]string, len(args))
+	for i, arg := range args {
+		if workdir != "" && strings.HasPrefix(arg, workdir+string(filepath.Separator)) {
+			if rel, err := filepath.Rel(workdir, arg); err == nil {
+				translated[i] = "/work/" + filepath.ToSlash(rel)
+				continue
+			}
+		}
+		if strings.HasPrefix(arg, root+string(filepath.Separator)) {
+			if rel, err := filepath.Rel(root, arg); err == nil {
+				translated[i] = "/vault/" + filepath.ToSlash(rel)
+				continue
+			}
+		}
+		translated[i] = arg
+	}
+	return translated
 }
 
 // tailOf returns the last n characters of s.

@@ -7,7 +7,9 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
+	"testing/fstest"
 )
 
 //go:embed embedded/recipes embedded/presets
@@ -109,4 +111,33 @@ func LoadCatalog() (*Catalog, error) {
 // container without needing the source repo on disk.
 func BuilderScript(name string) ([]byte, error) {
 	return embeddedData.ReadFile("embedded/recipes/builders/" + name)
+}
+
+// BuilderFiles returns a builder from recipes/builders as a file system the
+// pipeline copies into a build's workdir: the folder's contents when the
+// builder is a folder, or a one-file FS holding it when it is a single file.
+func BuilderFiles(name string) (fs.FS, error) {
+	builders, err := fs.Sub(embeddedData, "embedded/recipes/builders")
+	if err != nil {
+		return nil, err
+	}
+	return builderFilesFrom(builders, name)
+}
+
+func builderFilesFrom(builders fs.FS, name string) (fs.FS, error) {
+	if !fs.ValidPath(name) || name == "." || strings.Contains(name, "/") {
+		return nil, fmt.Errorf("builder %q: not a builder name", name)
+	}
+	info, err := fs.Stat(builders, name)
+	if err != nil {
+		return nil, fmt.Errorf("builder %q: %w", name, err)
+	}
+	if info.IsDir() {
+		return fs.Sub(builders, name)
+	}
+	data, err := fs.ReadFile(builders, name)
+	if err != nil {
+		return nil, fmt.Errorf("builder %q: %w", name, err)
+	}
+	return fstest.MapFS{name: {Data: data, Mode: info.Mode()}}, nil
 }
