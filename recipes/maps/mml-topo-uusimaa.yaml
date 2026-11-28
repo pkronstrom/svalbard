@@ -3,7 +3,7 @@ type: pmtiles
 display_group: maps
 tags: [basemap, topo, vector]
 depth: comprehensive
-size_gb: 0.8
+size_gb: 0.73
 description: "Topographic map of Uusimaa: roads and paths, contours, mires, rock, farmland, water, buildings, springs, fireplaces and place names (MML)"
 strategy: build
 
