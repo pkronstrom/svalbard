@@ -151,11 +151,7 @@ func embeddedRecipes(t *testing.T) []catalog.Item {
 	if err != nil {
 		t.Fatal(err)
 	}
-	recipes := slices.DeleteFunc(cat.AllRecipes(), func(recipe catalog.Item) bool {
-		// The type-level dependency table sits among the recipe files, and
-		// the loader reads it as a recipe without a type.
-		return recipe.ID == "dep-defaults" && recipe.Type == ""
-	})
+	recipes := cat.AllRecipes()
 	sort.Slice(recipes, func(i, j int) bool { return recipes[i].ID < recipes[j].ID })
 	return recipes
 }

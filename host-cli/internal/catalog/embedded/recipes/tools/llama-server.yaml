@@ -1,5 +1,6 @@
 id: llama-server
 type: binary
+serves: [gguf]
 display_group: tools
 tags:
 - computing

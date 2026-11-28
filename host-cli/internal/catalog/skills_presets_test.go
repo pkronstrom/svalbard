@@ -14,15 +14,11 @@ func resolvedWithDeps(t *testing.T, cat *Catalog, preset string) map[string]bool
 	if err != nil {
 		t.Fatal(err)
 	}
-	defaults, err := LoadDepDefaultsAuto()
-	if err != nil {
-		t.Fatal(err)
-	}
 	selected := make(map[string]bool)
 	for _, item := range p.Items {
 		selected[item.ID] = true
 	}
-	for id := range cat.ResolveDeps(selected, defaults) {
+	for id := range cat.ResolveDeps(selected) {
 		selected[id] = true
 	}
 	return selected

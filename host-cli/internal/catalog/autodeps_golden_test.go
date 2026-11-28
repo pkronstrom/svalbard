@@ -20,11 +20,7 @@ type goldenAutoDeps struct {
 // goldenResolve is the one place the golden test calls the resolver, so a
 // resolver change shows up as a golden difference, not a test edit.
 func goldenResolve(cat *Catalog, selected map[string]bool) (map[string]bool, []string) {
-	defaults, err := LoadDepDefaultsAuto()
-	if err != nil {
-		panic(err)
-	}
-	return cat.ResolveDepsChecked(selected, defaults)
+	return cat.ResolveDepsChecked(selected)
 }
 
 // Every built-in preset, pack and recipe keeps the automatic selection it had before

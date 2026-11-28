@@ -1,5 +1,6 @@
 id: uv
 type: binary
+serves: [python-venv]
 display_group: tools
 tags:
 - computing

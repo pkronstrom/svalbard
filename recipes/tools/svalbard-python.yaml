@@ -1,5 +1,6 @@
 id: svalbard-python
 type: python-venv
+serves: [python-package]
 display_group: tools
 tags:
 - computing

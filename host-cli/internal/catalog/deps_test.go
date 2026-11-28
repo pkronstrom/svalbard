@@ -1,154 +1,113 @@
 package catalog
 
 import (
-	"os"
-	"path/filepath"
 	"reflect"
 	"testing"
 )
 
-func TestLoadDepDefaults(t *testing.T) {
-	dir := t.TempDir()
-	path := filepath.Join(dir, "dep-defaults.yaml")
-	os.WriteFile(path, []byte("gguf: [llama-server]\nzim: [kiwix-serve]\n"), 0644)
-
-	defaults, err := LoadDepDefaults(path)
-	if err != nil {
+// depCatalog builds a catalog from recipes keyed by id, with the engine
+// index LoadFromFS would build.
+func depCatalog(t *testing.T, recipes map[string]Item) *Catalog {
+	t.Helper()
+	c := &Catalog{recipes: make(map[string]Item, len(recipes))}
+	for id, item := range recipes {
+		item.ID = id
+		c.recipes[id] = item
+	}
+	if err := c.validateRelations(); err != nil {
 		t.Fatal(err)
 	}
-	if len(defaults["gguf"]) != 1 || defaults["gguf"][0] != "llama-server" {
-		t.Errorf("expected [llama-server], got %v", defaults["gguf"])
-	}
-	if len(defaults["zim"]) != 1 || defaults["zim"][0] != "kiwix-serve" {
-		t.Errorf("expected [kiwix-serve], got %v", defaults["zim"])
+	return c
+}
+
+func TestResolveDepsAddsEngineForType(t *testing.T) {
+	c := depCatalog(t, map[string]Item{
+		"wiki":  {Type: "zim"},
+		"kiwix": {Type: "binary", Serves: []string{"zim"}},
+	})
+	auto := c.ResolveDeps(map[string]bool{"wiki": true})
+	if !reflect.DeepEqual(auto, map[string]bool{"kiwix": true}) {
+		t.Errorf("auto = %v, want kiwix", auto)
 	}
 }
 
-func TestLoadDepDefaultsMissing(t *testing.T) {
-	defaults, err := LoadDepDefaults("/nonexistent/path.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(defaults) != 0 {
-		t.Errorf("expected empty, got %v", defaults)
-	}
-}
-
-func TestResolveDepsTypeDefault(t *testing.T) {
-	c := &Catalog{recipes: map[string]Item{
-		"my-model":     {Type: "gguf"},
-		"llama-server": {Type: "binary"},
-	}}
-	defaults := DepDefaults{"gguf": {"llama-server"}}
-	selected := map[string]bool{"my-model": true}
-
-	auto := c.ResolveDeps(selected, defaults)
-
-	if !auto["llama-server"] {
-		t.Error("llama-server should be auto-dep")
-	}
-	if auto["my-model"] {
-		t.Error("my-model should not be auto-dep")
+func TestResolveDepsCombinesExplicitDepsWithEngine(t *testing.T) {
+	c := depCatalog(t, map[string]Item{
+		"archive": {Type: "zim", Deps: []string{"7z"}},
+		"kiwix":   {Type: "binary", Serves: []string{"zim"}},
+		"7z":      {Type: "binary"},
+	})
+	auto := c.ResolveDeps(map[string]bool{"archive": true})
+	if !reflect.DeepEqual(auto, map[string]bool{"kiwix": true, "7z": true}) {
+		t.Errorf("auto = %v, want kiwix and 7z", auto)
 	}
 }
 
-func TestResolveDepsExplicitOverride(t *testing.T) {
-	c := &Catalog{recipes: map[string]Item{
-		"custom-model": {Type: "gguf", Deps: []string{"other-tool"}},
-		"llama-server": {Type: "binary"},
-		"other-tool":   {Type: "binary"},
-	}}
-	defaults := DepDefaults{"gguf": {"llama-server"}}
-	selected := map[string]bool{"custom-model": true}
-
-	auto := c.ResolveDeps(selected, defaults)
-
-	if auto["llama-server"] {
-		t.Error("llama-server should NOT be pulled in (explicit deps override)")
-	}
-	if !auto["other-tool"] {
-		t.Error("other-tool should be auto-dep")
-	}
-}
-
-func TestResolveDepsExplicitEmpty(t *testing.T) {
-	c := &Catalog{recipes: map[string]Item{
+func TestResolveDepsEmptyDepsStillGetEngine(t *testing.T) {
+	c := depCatalog(t, map[string]Item{
 		"standalone": {Type: "gguf", Deps: []string{}},
-	}}
-	defaults := DepDefaults{"gguf": {"llama-server"}}
-	selected := map[string]bool{"standalone": true}
-
-	auto := c.ResolveDeps(selected, defaults)
-
-	if len(auto) != 0 {
-		t.Errorf("expected no auto-deps, got %v", auto)
+		"llama":      {Type: "binary", Serves: []string{"gguf"}},
+	})
+	auto := c.ResolveDeps(map[string]bool{"standalone": true})
+	if !auto["llama"] {
+		t.Errorf("auto = %v, want llama: deps: [] no longer opts out of the engine", auto)
 	}
 }
 
-func TestResolveDepsTransitive(t *testing.T) {
-	c := &Catalog{recipes: map[string]Item{
-		"my-model":     {Type: "gguf"},
-		"llama-server": {Type: "binary", Deps: []string{"zstd"}},
-		"zstd":         {Type: "binary"},
-	}}
-	defaults := DepDefaults{"gguf": {"llama-server"}}
-	selected := map[string]bool{"my-model": true}
-
-	auto := c.ResolveDeps(selected, defaults)
-
-	if !auto["llama-server"] {
-		t.Error("llama-server should be auto-dep")
+func TestResolveDepsEngineOfOwnTypeIsNotSelfDep(t *testing.T) {
+	c := depCatalog(t, map[string]Item{
+		"python": {Type: "python-venv", Serves: []string{"python-package", "python-venv"}},
+	})
+	auto, missing := c.ResolveDepsChecked(map[string]bool{"python": true})
+	if len(auto) != 0 || len(missing) != 0 {
+		t.Errorf("auto = %v, missing = %v, want none", auto, missing)
 	}
-	if !auto["zstd"] {
-		t.Error("zstd should be transitive auto-dep")
+}
+
+func TestResolveDepsTransitiveThroughEngineDeps(t *testing.T) {
+	c := depCatalog(t, map[string]Item{
+		"osm":        {Type: "pmtiles"},
+		"maplibre":   {Type: "app", Serves: []string{"pmtiles"}, Deps: []string{"go-pmtiles", "dufs"}},
+		"go-pmtiles": {Type: "binary"},
+		"dufs":       {Type: "binary"},
+	})
+	auto := c.ResolveDeps(map[string]bool{"osm": true})
+	want := map[string]bool{"maplibre": true, "go-pmtiles": true, "dufs": true}
+	if !reflect.DeepEqual(auto, want) {
+		t.Errorf("auto = %v, want %v", auto, want)
+	}
+}
+
+func TestResolveDepsCheckedReportsMissingEngineDep(t *testing.T) {
+	c := depCatalog(t, map[string]Item{
+		"wiki":  {Type: "zim"},
+		"kiwix": {Type: "binary", Serves: []string{"zim"}, Deps: []string{"ghost"}},
+	})
+	auto, missing := c.ResolveDepsChecked(map[string]bool{"wiki": true})
+	if !auto["kiwix"] || !reflect.DeepEqual(missing, []string{"ghost"}) {
+		t.Errorf("auto = %v, missing = %v, want kiwix and [ghost]", auto, missing)
 	}
 }
 
 func TestResolveDepsCycle(t *testing.T) {
-	c := &Catalog{recipes: map[string]Item{
-		"my-model":     {Type: "gguf"},
-		"llama-server": {Type: "binary", Deps: []string{"my-model"}},
-	}}
-	defaults := DepDefaults{"gguf": {"llama-server"}}
-	selected := map[string]bool{"my-model": true}
-
-	auto := c.ResolveDeps(selected, defaults)
-	if !auto["llama-server"] {
-		t.Error("llama-server should be auto-dep despite cycle")
+	c := depCatalog(t, map[string]Item{
+		"my-model": {Type: "gguf"},
+		"llama":    {Type: "binary", Serves: []string{"gguf"}, Deps: []string{"my-model"}},
+	})
+	auto := c.ResolveDeps(map[string]bool{"my-model": true})
+	if !auto["llama"] {
+		t.Error("llama should be auto-dep despite cycle")
 	}
 }
 
 func TestResolveDepsUserSelectedNotAuto(t *testing.T) {
-	c := &Catalog{recipes: map[string]Item{
-		"my-model":     {Type: "gguf"},
-		"llama-server": {Type: "binary"},
-	}}
-	defaults := DepDefaults{"gguf": {"llama-server"}}
-	selected := map[string]bool{"my-model": true, "llama-server": true}
-
-	auto := c.ResolveDeps(selected, defaults)
-	if auto["llama-server"] {
+	c := depCatalog(t, map[string]Item{
+		"my-model": {Type: "gguf"},
+		"llama":    {Type: "binary", Serves: []string{"gguf"}},
+	})
+	auto := c.ResolveDeps(map[string]bool{"my-model": true, "llama": true})
+	if auto["llama"] {
 		t.Error("user-selected should not be auto-dep")
-	}
-}
-
-func TestDepsForItemExplicitNil(t *testing.T) {
-	// Item with no deps key (nil Deps) should use type defaults
-	item := Item{Type: "gguf"}
-	defaults := DepDefaults{"gguf": {"llama-server"}}
-	deps := depsForItem(item, defaults)
-	if len(deps) != 1 || deps[0] != "llama-server" {
-		t.Errorf("expected [llama-server], got %v", deps)
-	}
-}
-
-func TestDepsForItemExplicitEmpty(t *testing.T) {
-	// Item with deps: [] (non-nil empty) should return empty, not type defaults
-	item := Item{Type: "gguf", Deps: []string{}}
-	defaults := DepDefaults{"gguf": {"llama-server"}}
-	deps := depsForItem(item, defaults)
-	if len(deps) != 0 {
-		t.Errorf("expected empty, got %v", deps)
 	}
 }
 
@@ -161,7 +120,7 @@ func TestResolveDepsCheckedReportsMissingExplicitAndTransitiveIDs(t *testing.T) 
 	auto, missing := c.ResolveDepsChecked(map[string]bool{
 		"app":              true,
 		"missing-explicit": true,
-	}, nil)
+	})
 
 	if !reflect.DeepEqual(auto, map[string]bool{"known": true}) {
 		t.Errorf("auto deps = %v, want known", auto)
@@ -182,7 +141,7 @@ func TestResolveDepsCheckedDeduplicatesMissingIDsAndIgnoresFalseSelections(t *te
 		"two":         true,
 		"false-entry": false,
 		"missing":     false,
-	}, nil)
+	})
 
 	if len(auto) != 0 {
 		t.Errorf("auto deps = %v, want none", auto)
@@ -198,7 +157,7 @@ func TestResolveDepsCheckedTerminatesCycleAndKeepsExplicitIDsNonAutomatic(t *tes
 		"tool": {Deps: []string{"app", "missing"}},
 	}}
 
-	auto, missing := c.ResolveDepsChecked(map[string]bool{"app": true, "tool": true}, nil)
+	auto, missing := c.ResolveDepsChecked(map[string]bool{"app": true, "tool": true})
 
 	if len(auto) != 0 {
 		t.Errorf("auto deps = %v, want none", auto)
@@ -213,7 +172,7 @@ func TestResolveDepsRemainsTolerantOfMissingIDs(t *testing.T) {
 		"app": {Deps: []string{"missing"}},
 	}}
 
-	auto := c.ResolveDeps(map[string]bool{"app": true, "missing-explicit": true}, nil)
+	auto := c.ResolveDeps(map[string]bool{"app": true, "missing-explicit": true})
 
 	if len(auto) != 0 {
 		t.Errorf("auto deps = %v, want none", auto)

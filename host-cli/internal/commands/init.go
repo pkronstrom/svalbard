@@ -92,7 +92,7 @@ func rejectExistingManifest(path string) error {
 // wizard: the preset's sources, plus add, minus remove, plus the dependencies
 // the result requires. add and remove take recipe ids and preset or pack
 // names. It returns the sorted ids and the preset's region.
-func ResolveInitSelection(cat *catalog.Catalog, defaults catalog.DepDefaults, presetName string, add, remove []string) ([]string, string, error) {
+func ResolveInitSelection(cat *catalog.Catalog, presetName string, add, remove []string) ([]string, string, error) {
 	selected := make(map[string]bool)
 	region := ""
 	if presetName != "" {
@@ -135,7 +135,7 @@ func ResolveInitSelection(cat *catalog.Catalog, defaults catalog.DepDefaults, pr
 	for id := range selected {
 		ids = append(ids, id)
 	}
-	deps, missing := RequiredDependencies(cat, defaults, ids)
+	deps, missing := RequiredDependencies(cat, ids)
 	if len(missing) > 0 {
 		return nil, "", fmt.Errorf("missing catalog recipes: %s", strings.Join(missing, ", "))
 	}

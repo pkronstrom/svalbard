@@ -86,11 +86,7 @@ func NewRootCommand() *cobra.Command {
 			if len(unknown) > 0 {
 				return fmt.Errorf("not in the catalog: %s; run \"svalbard catalog\" to list ids", strings.Join(unknown, ", "))
 			}
-			defaults, err := catalog.LoadDepDefaultsAuto()
-			if err != nil {
-				return fmt.Errorf("loading dep defaults: %w", err)
-			}
-			deps, missing := commands.RequiredDependencies(cat, defaults, ids)
+			deps, missing := commands.RequiredDependencies(cat, ids)
 			if len(missing) > 0 {
 				return fmt.Errorf("missing catalog recipes: %s", strings.Join(missing, ", "))
 			}
@@ -160,10 +156,8 @@ func NewRootCommand() *cobra.Command {
 			}
 			out := cmd.OutOrStdout()
 			fmt.Fprintf(out, "Removed %d item(s) from desired state\n", removed)
-			if defaults, err := catalog.LoadDepDefaultsAuto(); err == nil {
-				if required := commands.StillRequired(cat, defaults, m.Desired.Items, ids); len(required) > 0 {
-					fmt.Fprintf(cmd.ErrOrStderr(), "warning: selected items still need %s\n", strings.Join(required, ", "))
-				}
+			if required := commands.StillRequired(cat, m.Desired.Items, ids); len(required) > 0 {
+				fmt.Fprintf(cmd.ErrOrStderr(), "warning: selected items still need %s\n", strings.Join(required, ", "))
 			}
 			for _, id := range ids {
 				if slices.Contains(withdrawn, id) {
@@ -447,12 +441,8 @@ func initWithoutWizard(cmd *cobra.Command, args []string, presetName string, add
 	if err != nil {
 		return err
 	}
-	defaults, err := catalog.LoadDepDefaultsAuto()
-	if err != nil {
-		return fmt.Errorf("loading dep defaults: %w", err)
-	}
 	remove, _ := cmd.Flags().GetStringSlice("remove")
-	ids, region, err := commands.ResolveInitSelection(cat, defaults, presetName, add, remove)
+	ids, region, err := commands.ResolveInitSelection(cat, presetName, add, remove)
 	if err != nil {
 		return err
 	}
@@ -786,10 +776,6 @@ func buildWizardConfig(prefillPath string, warn io.Writer) (hosttui.WizardConfig
 		return hosttui.WizardConfig{}, err
 	}
 
-	depDefaults, err := catalog.LoadDepDefaultsAuto()
-	if err != nil {
-		return hosttui.WizardConfig{}, fmt.Errorf("loading dep defaults: %w", err)
-	}
 
 	// Detect volumes
 	vols := volumes.Detect()
@@ -823,7 +809,7 @@ func buildWizardConfig(prefillPath string, warn io.Writer) (hosttui.WizardConfig
 		PrefillPath: prefillPath,
 		FreeSpace:   volumes.FreeSpaceGB,
 		ResolveDeps: func(selectedIDs map[string]bool) (map[string]bool, []string) {
-			return cat.ResolveDepsChecked(selectedIDs, depDefaults)
+			return cat.ResolveDepsChecked(selectedIDs)
 		},
 		ForPlatforms: func(platforms []string) ([]hosttui.PresetOption, []hosttui.PackGroup) {
 			return wizardCatalog(cat, platforms)

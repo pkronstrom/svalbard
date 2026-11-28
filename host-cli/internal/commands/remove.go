@@ -24,8 +24,8 @@ func RemoveItems(m *manifest.Manifest, ids []string) error {
 
 // StillRequired returns the removed ids that an item left in remaining
 // depends on, sorted.
-func StillRequired(cat *catalog.Catalog, defaults catalog.DepDefaults, remaining, removed []string) []string {
-	deps, _ := RequiredDependencies(cat, defaults, remaining)
+func StillRequired(cat *catalog.Catalog, remaining, removed []string) []string {
+	deps, _ := RequiredDependencies(cat, remaining)
 	wasRemoved := make(map[string]bool, len(removed))
 	for _, id := range removed {
 		wasRemoved[id] = true

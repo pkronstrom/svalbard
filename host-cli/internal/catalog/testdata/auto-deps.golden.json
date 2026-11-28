@@ -318,10 +318,6 @@
     "auto": [],
     "missing": []
   },
-  "recipe:dep-defaults": {
-    "auto": [],
-    "missing": []
-  },
   "recipe:devdocs-bash": {
     "auto": [
       "kiwix-serve"
@@ -899,7 +895,10 @@
     "missing": []
   },
   "recipe:maplibre-vendor": {
-    "auto": [],
+    "auto": [
+      "dufs",
+      "go-pmtiles"
+    ],
     "missing": []
   },
   "recipe:mdn": {
