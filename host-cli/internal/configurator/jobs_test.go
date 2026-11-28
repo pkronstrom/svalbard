@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -152,7 +153,7 @@ func TestApplyJobStreamsProgress(t *testing.T) {
 	}
 	c := newTestServer(t, deps)
 	var d DraftView
-	c.do("POST", "/api/vaults/open", `{"root":"/v"}`, &d)
+	c.do("POST", "/api/drafts/open", `{"root":"/v"}`, &d)
 	if code := c.do("POST", "/api/jobs", `{"root":"/v","kind":"apply","rev":1}`, nil); code != 200 {
 		t.Fatalf("start apply: %d", code)
 	}
@@ -199,7 +200,7 @@ func TestReplacedVaultClosesItsDraft(t *testing.T) {
 	}
 	c := newTestServer(t, deps)
 	var d DraftView
-	c.do("POST", "/api/vaults/open", `{"root":"`+root+`"}`, &d)
+	c.do("POST", "/api/drafts/open", `{"root":"`+root+`"}`, &d)
 	if code := c.do("POST", "/api/jobs", `{"root":"`+root+`","kind":"apply","rev":1}`, nil); code != 200 {
 		t.Fatalf("start: %d", code)
 	}
@@ -207,7 +208,7 @@ func TestReplacedVaultClosesItsDraft(t *testing.T) {
 	os.Mkdir(root, 0o755)
 	close(replaced)
 	deadline := time.Now().Add(3 * time.Second)
-	for c.do("GET", "/api/draft?root="+root, "", nil) != 404 {
+	for c.do("GET", "/api/drafts/"+d.ID, "", nil) != 404 {
 		if time.Now().After(deadline) {
 			t.Fatal("the replaced vault's draft stayed open")
 		}
@@ -224,7 +225,7 @@ func TestApplyOnAVaultLockedElsewhereIsRefusedAtOnce(t *testing.T) {
 	}
 	c := newTestServer(t, deps)
 	var d DraftView
-	c.do("POST", "/api/vaults/open", `{"root":"/v"}`, &d)
+	c.do("POST", "/api/drafts/open", `{"root":"/v"}`, &d)
 	if code := c.do("POST", "/api/jobs", `{"root":"/v","kind":"apply","rev":1}`, nil); code != 409 {
 		t.Fatalf("got %d, want 409", code)
 	}
@@ -238,10 +239,12 @@ func TestCreateFromAStaleReviewIsRefused(t *testing.T) {
 	c := newTestServer(t, deps)
 	target := filepath.Join(t.TempDir(), "new")
 	var d DraftView
-	c.do("POST", "/api/vaults/new", `{"target":"`+target+`","items":["zim-wikem"]}`, &d)
+	c.do("POST", "/api/drafts/new", `{"preset":"default-32"}`, &d)
+	c.do("POST", "/api/drafts/"+d.ID+"/target", `{"rev":1,"target":"`+target+`"}`, &d)
+	reviewed := d.Rev
 	// Another tab changes the draft after this one opened its review.
-	c.do("POST", "/api/draft", `{"root":"`+target+`","rev":1,"ids":["zim-nhs"],"on":true}`, &d)
-	if code := c.do("POST", "/api/jobs", `{"root":"`+target+`","kind":"create","rev":1}`, nil); code != 409 {
+	c.change(d, true, "zim-nhs")
+	if code := c.do("POST", "/api/jobs", `{"draft":"`+d.ID+`","kind":"create","rev":`+strconv.Itoa(reviewed)+`}`, nil); code != 409 {
 		t.Fatalf("create from a stale review: got %d, want 409", code)
 	}
 	if vaults.inits != 0 {
@@ -298,7 +301,7 @@ func TestRefusedApplyReleasesTheVaultLock(t *testing.T) {
 	deps.ApplyAndIndex = func(context.Context, string, apply.ProgressFunc, commands.IndexReport) error { return nil }
 	c := newTestServer(t, deps)
 	var d DraftView
-	c.do("POST", "/api/vaults/open", `{"root":"/v"}`, &d)
+	c.do("POST", "/api/drafts/open", `{"root":"/v"}`, &d)
 	// Another job claims the vault in this server between the check and Start.
 	srv := c.srv
 	hold := make(chan struct{})
@@ -353,13 +356,13 @@ func TestAJobOnAVaultSwappedSinceItOpenedIsRefused(t *testing.T) {
 	}
 	c := newTestServer(t, deps)
 	var d DraftView
-	c.do("POST", "/api/vaults/open", `{"root":"`+root+`"}`, &d)
+	c.do("POST", "/api/drafts/open", `{"root":"`+root+`"}`, &d)
 	os.Rename(root, filepath.Join(parent, "stick-a"))
 	os.Mkdir(root, 0o755) // stick B, same label
 	if code := c.do("POST", "/api/jobs", `{"root":"`+root+`","kind":"update","ids":["x"]}`, nil); code != 409 {
 		t.Fatalf("job on a swapped disk: got %d, want 409", code)
 	}
-	if code := c.do("GET", "/api/draft?root="+root, "", nil); code != 404 {
+	if code := c.do("GET", "/api/drafts/"+d.ID, "", nil); code != 404 {
 		t.Fatalf("the swapped disk's draft stayed open: %d", code)
 	}
 }

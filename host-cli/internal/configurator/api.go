@@ -1,33 +1,56 @@
 package configurator
 
 import (
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 
+	"github.com/pkronstrom/svalbard/host-cli/internal/commands"
 	"github.com/pkronstrom/svalbard/host-cli/internal/manifest"
 )
 
 func (s *Server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/state", s.state)
 	mux.HandleFunc("GET /api/catalog", s.catalog)
-	mux.HandleFunc("POST /api/vaults/open", s.openVault)
-	mux.HandleFunc("POST /api/vaults/new", s.newVault)
 	mux.HandleFunc("GET /api/vault", s.vault)
 	mux.HandleFunc("POST /api/vault/index-strategy", s.indexStrategy)
 	mux.HandleFunc("POST /api/vault/atlas", s.atlas)
-	mux.HandleFunc("GET /api/draft", s.getDraft)
-	mux.HandleFunc("POST /api/draft", s.changeDraft)
-	mux.HandleFunc("POST /api/draft/save", s.saveDraft)
-	mux.HandleFunc("POST /api/draft/rebase", s.rebaseDraft)
+	mux.HandleFunc("POST /api/drafts/open", s.openVault)
+	mux.HandleFunc("POST /api/drafts/new", s.newDraft)
+	mux.HandleFunc("GET /api/drafts/{id}", s.getDraft)
+	mux.HandleFunc("POST /api/drafts/{id}/items", s.changeItems)
+	mux.HandleFunc("POST /api/drafts/{id}/updates", s.changeUpdates)
+	mux.HandleFunc("POST /api/drafts/{id}/edition", s.changeEdition)
+	mux.HandleFunc("POST /api/drafts/{id}/target", s.changeTarget)
+	mux.HandleFunc("POST /api/drafts/{id}/stage", s.changeStage)
+	mux.HandleFunc("POST /api/drafts/{id}/rebase", s.rebaseDraft)
+	mux.HandleFunc("POST /api/drafts/{id}/discard", s.discardDraft)
 	mux.HandleFunc("GET /api/items/{id}/preview", s.preview)
 	s.jobRoutes(mux)
 	s.uiRoutes(mux)
 }
 
-// vaultInfo is a vault the welcome screen lists.
+// vaultDraftID names the draft of the vault at root; one vault has one draft.
+func vaultDraftID(root string) string {
+	sum := sha256.Sum256([]byte(filepath.Clean(root)))
+	return "v-" + hex.EncodeToString(sum[:8])
+}
+
+// newDraftID names the draft of a vault not created yet.
+func newDraftID() string {
+	b := make([]byte, 8)
+	_, _ = rand.Read(b)
+	return "n-" + hex.EncodeToString(b)
+}
+
+// vaultInfo is a vault the cover lists.
 type vaultInfo struct {
 	Root    string  `json:"root"`
 	Volume  string  `json:"volume"`
@@ -47,8 +70,24 @@ type volumeInfo struct {
 	Network bool    `json:"network"`
 }
 
-// state lists detected volumes, the vaults on them and the vaults this
-// server has opened.
+// recentInfo is a recently opened vault and whether it can be opened now.
+type recentInfo struct {
+	Recent
+	Available bool `json:"available"`
+}
+
+// resumable is a new vault's draft the cover offers to resume.
+type resumable struct {
+	ID     string `json:"id"`
+	Label  string `json:"label"`
+	Preset string `json:"preset"`
+	Stage  string `json:"stage"`
+	Root   string `json:"root"`
+	Items  int    `json:"items"`
+}
+
+// state lists detected volumes and the vaults on them, recently opened
+// vaults, and drafts of vaults not created yet.
 func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 	var vols []volumeInfo
 	roots := map[string]string{}
@@ -62,13 +101,15 @@ func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	drafts := []resumable{}
 	s.mu.Lock()
-	for root, d := range s.drafts {
-		if _, seen := roots[root]; !seen && !d.New {
-			roots[root] = ""
+	for _, d := range s.drafts {
+		if d.New {
+			drafts = append(drafts, resumable{d.ID, d.Label, d.Preset, d.Stage, d.Root, len(d.items())})
 		}
 	}
 	s.mu.Unlock()
+	slices.SortFunc(drafts, func(a, b resumable) int { return strings.Compare(a.ID, b.ID) })
 	vaults := []vaultInfo{}
 	for root, volume := range roots {
 		info := vaultInfo{Root: root, Volume: volume}
@@ -82,7 +123,15 @@ func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 		vaults = append(vaults, info)
 	}
 	slices.SortFunc(vaults, func(a, b vaultInfo) int { return strings.Compare(a.Root, b.Root) })
-	writeJSON(w, 200, map[string]any{"volumes": vols, "vaults": vaults})
+	recents := []recentInfo{}
+	if s.store != nil {
+		list, _ := s.store.Recents()
+		for _, rec := range list {
+			_, err := s.deps.Load(rec.Root)
+			recents = append(recents, recentInfo{rec, err == nil})
+		}
+	}
+	writeJSON(w, 200, map[string]any{"volumes": vols, "vaults": vaults, "recents": recents, "drafts": drafts})
 }
 
 func (s *Server) catalog(w http.ResponseWriter, r *http.Request) {
@@ -127,22 +176,21 @@ func (s *Server) vault(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, out)
 }
 
-// openVault starts a draft from the vault's saved selection, or returns the
-// draft already open for it.
+// openVault returns the vault's draft, starting one from its saved
+// selection when it has none.
 func (s *Server) openVault(w http.ResponseWriter, r *http.Request) {
 	var req struct{ Root string }
 	if !readJSON(w, r, &req) {
 		return
 	}
 	root := filepath.Clean(req.Root)
+	id := vaultDraftID(root)
 	s.mu.Lock()
-	d, ok := s.drafts[root]
-	isNew := ok && d.New
+	d, ok := s.drafts[id]
 	s.mu.Unlock()
-	if ok && !isNew {
-		s.refreshDraft(root)
-	}
-	if !ok || isNew {
+	if ok {
+		s.refreshDraft(id)
+	} else {
 		m, err := s.deps.Load(root)
 		if err != nil {
 			writeError(w, err)
@@ -150,56 +198,72 @@ func (s *Server) openVault(w http.ResponseWriter, r *http.Request) {
 		}
 		identity, _ := identityOf(root)
 		d = &draft{
-			Root: root, Rev: 1, Base: slices.Clone(m.Desired.Items), Identity: identity,
+			ID: id, Root: root, Rev: 1, Base: slices.Clone(m.Desired.Items), Identity: identity,
 			Explicit:  splitSaved(m.Desired.Items, s.deps.Resolve),
+			Updates:   map[string]bool{},
 			Platforms: m.Desired.Options.HostPlatforms, Region: m.Desired.Options.Region,
+			Label: m.Vault.Name,
 		}
 		if len(m.Desired.Presets) > 0 {
 			d.Preset = m.Desired.Presets[0]
 		}
 		d.resolve(s.deps.Resolve)
 		s.mu.Lock()
-		s.drafts[root] = d
+		s.drafts[id] = d
 		s.mu.Unlock()
+		s.save(d)
+	}
+	if s.store != nil {
+		_ = s.store.TouchRecent(root, d.Label)
 	}
 	s.reply(w, d)
 }
 
-// newVault starts a draft for a vault that Create will make at target.
-func (s *Server) newVault(w http.ResponseWriter, r *http.Request) {
+// newDraft starts the draft of a vault not created yet, from a preset. Its
+// target is chosen later.
+func (s *Server) newDraft(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Target, Preset, Region string
-		Platforms, Items       []string
+		Preset, Region string
+		Platforms      []string
 	}
 	if !readJSON(w, r, &req) {
 		return
 	}
-	if !filepath.IsAbs(req.Target) {
-		http.Error(w, "Choose a full path for the new vault.", http.StatusBadRequest)
+	d := &draft{ID: newDraftID(), New: true, Rev: 1, Explicit: map[string]bool{}, Updates: map[string]bool{},
+		Platforms: req.Platforms, Region: req.Region, Stage: "target"}
+	if err := s.setEdition(d, req.Preset); err != nil {
+		writeError(w, err)
 		return
 	}
-	root := filepath.Clean(req.Target)
-	if _, err := os.Stat(filepath.Join(root, "manifest.yaml")); err == nil {
-		http.Error(w, "A vault already exists there; open it instead.", http.StatusConflict)
-		return
-	}
-	d := &draft{Root: root, New: true, Rev: 1, Explicit: map[string]bool{},
-		Platforms: req.Platforms, Region: req.Region, Preset: req.Preset}
-	for _, id := range req.Items {
-		d.Explicit[id] = true
-	}
-	d.resolve(s.deps.Resolve)
 	s.mu.Lock()
-	s.drafts[root] = d
+	s.drafts[d.ID] = d
 	s.mu.Unlock()
+	s.save(d)
 	s.reply(w, d)
 }
 
+// setEdition replaces d's explicit items with preset's.
+func (s *Server) setEdition(d *draft, preset string) error {
+	d.Explicit = map[string]bool{}
+	d.Preset = preset
+	if preset != "" && s.deps.Preset != nil {
+		items, err := s.deps.Preset(preset)
+		if err != nil {
+			return err
+		}
+		for _, id := range items {
+			d.Explicit[id] = true
+		}
+	}
+	d.resolve(s.deps.Resolve)
+	return nil
+}
+
 func (s *Server) getDraft(w http.ResponseWriter, r *http.Request) {
-	root := filepath.Clean(r.URL.Query().Get("root"))
-	s.refreshDraft(root)
+	id := r.PathValue("id")
+	s.refreshDraft(id)
 	s.mu.Lock()
-	d, ok := s.drafts[root]
+	d, ok := s.drafts[id]
 	s.mu.Unlock()
 	if !ok {
 		writeError(w, errNoDraft)
@@ -208,42 +272,58 @@ func (s *Server) getDraft(w http.ResponseWriter, r *http.Request) {
 	s.reply(w, d)
 }
 
-// draftRequest names a draft and the revision a change was made against.
+// draftRequest is a change to a draft made against revision Rev.
 type draftRequest struct {
-	Root      string
 	Rev       int
 	IDs       []string
 	On        bool
 	Platforms []string
+	Preset    string
+	Target    string
+	Stage     string
 }
 
-// withDraft runs change on the named draft if req.Rev is current, then
-// advances the revision.
-func (s *Server) withDraft(req draftRequest, change func(d *draft) error) (*draft, error) {
+// withDraft runs change on draft id if rev is current, then advances the
+// revision and stores the draft.
+func (s *Server) withDraft(id string, rev int, change func(d *draft) error) (*draft, error) {
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	d, ok := s.drafts[filepath.Clean(req.Root)]
+	d, ok := s.drafts[id]
 	if !ok {
+		s.mu.Unlock()
 		return nil, errNoDraft
 	}
-	if req.Rev != d.Rev {
+	if rev != d.Rev {
+		s.mu.Unlock()
 		return d, errStaleDraft
 	}
 	if err := change(d); err != nil {
+		s.mu.Unlock()
 		return d, err
 	}
 	d.Rev++
+	s.mu.Unlock()
+	s.save(d)
 	return d, nil
 }
 
-// changeDraft ticks or unticks items, or a whole pack's items. Unticking an
-// item another selected item needs leaves it in as automatic.
-func (s *Server) changeDraft(w http.ResponseWriter, r *http.Request) {
+// changeRoute decodes a draft change and replies with the changed draft.
+func (s *Server) changeRoute(w http.ResponseWriter, r *http.Request, change func(d *draft, req draftRequest) error) {
 	var req draftRequest
 	if !readJSON(w, r, &req) {
 		return
 	}
-	d, err := s.withDraft(req, func(d *draft) error {
+	d, err := s.withDraft(r.PathValue("id"), req.Rev, func(d *draft) error { return change(d, req) })
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	s.reply(w, d)
+}
+
+// changeItems ticks or unticks items, or a whole pack's items. Unticking an
+// item another selected item needs leaves it in as automatic.
+func (s *Server) changeItems(w http.ResponseWriter, r *http.Request) {
+	s.changeRoute(w, r, func(d *draft, req draftRequest) error {
 		for _, id := range req.IDs {
 			if req.On {
 				d.Explicit[id] = true
@@ -258,55 +338,79 @@ func (s *Server) changeDraft(w http.ResponseWriter, r *http.Request) {
 		d.Edited = true
 		return nil
 	})
-	if err != nil {
-		writeError(w, err)
-		return
-	}
-	s.reply(w, d)
 }
 
-// saveDraft writes the draft's effective selection, unless the saved one
-// changed since the draft began.
-func (s *Server) saveDraft(w http.ResponseWriter, r *http.Request) {
+// changeUpdates stages or unstages installed items to acquire again.
+func (s *Server) changeUpdates(w http.ResponseWriter, r *http.Request) {
+	s.changeRoute(w, r, func(d *draft, req draftRequest) error {
+		if d.Updates == nil {
+			d.Updates = map[string]bool{}
+		}
+		for _, id := range req.IDs {
+			if req.On {
+				d.Updates[id] = true
+			} else {
+				delete(d.Updates, id)
+			}
+		}
+		d.Edited = true
+		return nil
+	})
+}
+
+// changeEdition starts a new vault's selection over from another preset.
+func (s *Server) changeEdition(w http.ResponseWriter, r *http.Request) {
+	s.changeRoute(w, r, func(d *draft, req draftRequest) error {
+		if !d.New {
+			return errEditionOfExisting
+		}
+		return s.setEdition(d, req.Preset)
+	})
+}
+
+// changeTarget sets where a new vault will be created.
+func (s *Server) changeTarget(w http.ResponseWriter, r *http.Request) {
+	s.changeRoute(w, r, func(d *draft, req draftRequest) error {
+		if !d.New {
+			return errEditionOfExisting
+		}
+		target, err := inspectTarget(req.Target)
+		if err != nil {
+			return err
+		}
+		d.Root, d.Target = target.Path, target
+		return nil
+	})
+}
+
+// changeStage records the screen a new draft is on, for Resume. It is not
+// a change to the vault, so it does not advance the revision.
+func (s *Server) changeStage(w http.ResponseWriter, r *http.Request) {
 	var req draftRequest
 	if !readJSON(w, r, &req) {
 		return
 	}
-	d, err := s.withDraft(req, func(d *draft) error {
-		if d.New {
-			return errNotCreated
-		}
-		items := d.items()
-		_, err := s.deps.Edit(r.Context(), d.Root, func(m *manifest.Manifest) error {
-			if !sameSet(m.Desired.Items, d.Base) {
-				outside := append(difference(m.Desired.Items, d.Base), difference(d.Base, m.Desired.Items)...)
-				return conflictError{Outside: outside}
-			}
-			m.Desired.Items = items
-			return nil
-		})
-		if err != nil {
-			return err
-		}
-		d.Base = items
-		d.Edited = false
-		return nil
-	})
-	if err != nil {
-		writeError(w, err)
+	s.mu.Lock()
+	d, ok := s.drafts[r.PathValue("id")]
+	if ok {
+		d.Stage = req.Stage
+	}
+	s.mu.Unlock()
+	if !ok {
+		writeError(w, errNoDraft)
 		return
 	}
-	s.reply(w, d)
+	s.save(d)
+	writeJSON(w, 200, map[string]string{"stage": req.Stage})
 }
 
 // rebaseDraft carries the draft's own changes over onto the selection as it
 // is saved now.
 func (s *Server) rebaseDraft(w http.ResponseWriter, r *http.Request) {
-	var req draftRequest
-	if !readJSON(w, r, &req) {
-		return
-	}
-	d, err := s.withDraft(req, func(d *draft) error {
+	s.changeRoute(w, r, func(d *draft, req draftRequest) error {
+		if d.New {
+			return errNotCreated
+		}
 		m, err := s.deps.Load(d.Root)
 		if err != nil {
 			return err
@@ -317,11 +421,21 @@ func (s *Server) rebaseDraft(w http.ResponseWriter, r *http.Request) {
 		d.resolve(s.deps.Resolve)
 		return nil
 	})
-	if err != nil {
-		writeError(w, err)
+}
+
+// discardDraft drops a draft and everything it staged.
+func (s *Server) discardDraft(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	s.mu.Lock()
+	_, ok := s.drafts[id]
+	delete(s.drafts, id)
+	s.mu.Unlock()
+	if !ok {
+		writeError(w, errNoDraft)
 		return
 	}
-	s.reply(w, d)
+	s.forget(id)
+	writeJSON(w, 200, map[string]string{"discarded": id})
 }
 
 func (s *Server) indexStrategy(w http.ResponseWriter, r *http.Request) {
@@ -371,30 +485,69 @@ func (s *Server) preview(w http.ResponseWriter, r *http.Request) {
 	http.ServeFile(w, r, path)
 }
 
-// reply sends the draft with its plan. The plan is computed outside the
-// server lock, from a snapshot of the draft.
+// reply sends the draft with its plan and item states. They are computed
+// outside the server lock, from a snapshot of the draft.
 func (s *Server) reply(w http.ResponseWriter, d *draft) {
 	s.mu.Lock()
+	snap := &draft{Explicit: maps.Clone(d.Explicit), Auto: maps.Clone(d.Auto), Updates: maps.Clone(d.Updates)}
 	view := DraftView{
-		Root: d.Root, New: d.New, Rev: d.Rev, Items: d.items(),
-		Explicit: sortedKeys(d.Explicit), Missing: d.Missing,
-		Platforms: d.Platforms, Region: d.Region, Preset: d.Preset,
+		ID: d.ID, Root: d.Root, New: d.New, Rev: d.Rev, Items: d.items(),
+		Explicit: sortedKeys(d.Explicit), Missing: d.Missing, Updates: sortedKeys(d.Updates),
+		Platforms: d.Platforms, Region: d.Region, Preset: d.Preset, Label: d.Label,
+		Stage: d.Stage, Target: d.Target, Available: []commands.PlanItem{},
 	}
 	for _, id := range sortedKeys(d.Auto) {
 		if !d.Explicit[id] {
 			view.Auto = append(view.Auto, id)
 		}
 	}
-	view.Unsaved = !d.New && d.Edited
 	s.mu.Unlock()
-	if s.deps.Draft != nil {
-		var m manifest.Manifest
-		if !d.New && s.deps.Load != nil {
-			m, _ = s.deps.Load(d.Root)
-		} else {
-			m = manifest.New(filepath.Base(d.Root))
+	var m manifest.Manifest
+	installed := map[string]bool{}
+	var available []string
+	if !view.New && s.deps.Load != nil {
+		m, _ = s.deps.Load(view.Root)
+		if s.deps.Installed != nil {
+			installed, _ = s.deps.Installed(view.Root)
 		}
-		view.Plan = s.deps.Draft(d.Root, m, view.Items, view.Platforms)
+		if s.deps.Updates != nil {
+			if updates, err := s.deps.Updates(view.Root); err == nil {
+				view.Available = updates
+				for _, u := range updates {
+					available = append(available, u.ID)
+				}
+			}
+		}
+	} else {
+		m = manifest.New(filepath.Base(view.Root))
+	}
+	var needs map[string][]string
+	if s.deps.Needs != nil {
+		needs = s.deps.Needs(view.Explicit)
+	}
+	view.States = itemStates(snap, installed, available, needs)
+	view.Changes = changeCount(view.States)
+	if s.deps.Draft != nil && view.Root != "" {
+		view.Plan = s.deps.Draft(view.Root, m, view.Items, view.Platforms)
 	}
 	writeJSON(w, 200, view)
 }
+
+// save stores d; the store is optional.
+func (s *Server) save(d *draft) {
+	if s.store == nil {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_ = s.store.SaveDraft(d)
+}
+
+// forget removes draft id from the store.
+func (s *Server) forget(id string) {
+	if s.store != nil {
+		_ = s.store.DeleteDraft(id)
+	}
+}
+
+var errEditionOfExisting = errors.New("an existing vault keeps its edition; change its recipes instead")

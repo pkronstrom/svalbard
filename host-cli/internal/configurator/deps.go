@@ -24,6 +24,9 @@ type Deps struct {
 	Load             func(root string) (manifest.Manifest, error)
 	Draft            func(root string, m manifest.Manifest, items, platforms []string) commands.DraftPlan
 	Resolve          func(ids map[string]bool) (auto map[string]bool, missing []string)
+	Needs            func(ids []string) map[string][]string // for each dependency, the ids that need it
+	Installed        func(root string) (map[string]bool, error)
+	Preset           func(name string) ([]string, error)
 	Edit             func(ctx context.Context, root string, edit func(*manifest.Manifest) error) (manifest.Manifest, error)
 	Lock             func(ctx context.Context, root string) (context.Context, func(), error)
 	Init             func(ctx context.Context, path string, items []string, preset, region string, platforms []string) error
@@ -73,6 +76,34 @@ func NewDeps() (Deps, error) {
 		},
 		Resolve: func(ids map[string]bool) (map[string]bool, []string) {
 			return base.ResolveDepsChecked(ids)
+		},
+		Needs: func(ids []string) map[string][]string {
+			needs := map[string][]string{}
+			for _, id := range ids {
+				deps, _ := commands.RequiredDependencies(base, []string{id})
+				for _, dep := range deps {
+					needs[dep] = append(needs[dep], id)
+				}
+			}
+			return needs
+		},
+		Installed: func(root string) (map[string]bool, error) {
+			m, err := manifest.Load(filepath.Join(root, "manifest.yaml"))
+			if err != nil {
+				return nil, err
+			}
+			installed := map[string]bool{}
+			for _, e := range m.Realized.Entries {
+				installed[e.ID] = true
+			}
+			return installed, nil
+		},
+		Preset: func(name string) ([]string, error) {
+			p, err := base.ResolvePreset(name)
+			if err != nil {
+				return nil, err
+			}
+			return p.Sources, nil
 		},
 		Edit: commands.EditDesired,
 		Lock: commands.LockVault,

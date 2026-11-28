@@ -106,7 +106,11 @@ func Serve(ctx context.Context) error {
 		return err
 	}
 	key := rand.Text()
-	srv := New(deps, key)
+	dir, err := DefaultStoreDir()
+	if err != nil {
+		return err
+	}
+	srv := New(deps, key, NewStore(dir))
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		return err

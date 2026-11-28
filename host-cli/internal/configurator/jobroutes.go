@@ -26,6 +26,7 @@ func (s *Server) jobRoutes(mux *http.ServeMux) {
 
 type jobRequest struct {
 	Root      string
+	Draft     string // the draft Create makes a vault from
 	Kind      string // apply, create, update, import, index or platforms
 	Rev       int
 	IDs       []string
@@ -43,6 +44,13 @@ func (s *Server) startJob(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	root := filepath.Clean(req.Root)
+	if req.Draft != "" {
+		s.mu.Lock()
+		if d, ok := s.drafts[req.Draft]; ok {
+			root = d.Root
+		}
+		s.mu.Unlock()
+	}
 	run, err := s.prepareJob(r, root, req)
 	if err != nil {
 		writeError(w, err)
@@ -73,9 +81,7 @@ func (s *Server) startPrepared(kind, root string, job preparedJob) (JobView, err
 		err := job.run(ctx, emit)
 		if errors.Is(context.Cause(ctx), ErrVaultReplaced) {
 			// The draft described a disk that is gone.
-			s.mu.Lock()
-			delete(s.drafts, root)
-			s.mu.Unlock()
+			s.dropDraft(vaultDraftID(root))
 		}
 		return err
 	})
@@ -97,8 +103,12 @@ func (s *Server) prepareJob(r *http.Request, root string, req jobRequest) (prepa
 		if s.deps.ApplyAndIndex == nil || s.deps.Lock == nil {
 			return preparedJob{}, errUnsupported
 		}
+		id := vaultDraftID(root)
+		if req.Kind == "create" {
+			id = req.Draft
+		}
 		s.mu.Lock()
-		d, ok := s.drafts[root]
+		d, ok := s.drafts[id]
 		var items []string
 		stale := false
 		if ok {
@@ -117,6 +127,9 @@ func (s *Server) prepareJob(r *http.Request, root string, req jobRequest) (prepa
 			if !d.New {
 				return preparedJob{}, errors.New("this vault already exists; apply its selection instead")
 			}
+			if root == "" {
+				return preparedJob{}, errNoTarget
+			}
 			if err := os.MkdirAll(root, 0o755); err != nil {
 				return preparedJob{}, err
 			}
@@ -130,11 +143,18 @@ func (s *Server) prepareJob(r *http.Request, root string, req jobRequest) (prepa
 				release()
 				return preparedJob{}, err
 			}
+			// The new vault's draft becomes the vault's.
+			identity, _ := identityOf(root)
 			s.mu.Lock()
-			d.New, d.Base, d.Edited = false, items, false
+			delete(s.drafts, d.ID)
+			old := d.ID
+			d.ID, d.New, d.Base, d.Edited, d.Identity = vaultDraftID(root), false, items, false, identity
 			d.Rev++
+			s.drafts[d.ID] = d
 			s.mu.Unlock()
-		} else if _, err := s.withDraft(draftRequest{Root: root, Rev: req.Rev}, func(d *draft) error {
+			s.forget(old)
+			s.save(d)
+		} else if _, err := s.withDraft(id, req.Rev, func(d *draft) error {
 			return s.saveLocked(locked, d)
 		}); err != nil {
 			release()
@@ -161,7 +181,7 @@ func (s *Server) prepareJob(r *http.Request, root string, req jobRequest) (prepa
 			id, err := s.deps.Import(ctx, root, req.Source)
 			if err == nil {
 				emit(Event{Kind: "log", Message: "Imported " + id})
-				s.refreshDraft(root)
+				s.refreshDraft(vaultDraftID(root))
 			}
 			return err
 		}}, nil
@@ -178,7 +198,7 @@ func (s *Server) prepareJob(r *http.Request, root string, req jobRequest) (prepa
 		}
 		return preparedJob{run: func(ctx context.Context, emit func(Event)) error {
 			err := s.deps.SetPlatforms(ctx, root, req.Platforms, applyEvents(emit), indexEvents(emit))
-			s.refreshDraft(root)
+			s.refreshDraft(vaultDraftID(root))
 			return err
 		}}, nil
 	}
@@ -188,17 +208,26 @@ func (s *Server) prepareJob(r *http.Request, root string, req jobRequest) (prepa
 // checkIdentity closes root's draft and refuses work when the directory is
 // no longer the one the draft opened, such as another disk at the same path.
 func (s *Server) checkIdentity(root string) error {
+	id := vaultDraftID(root)
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	d, ok := s.drafts[root]
+	d, ok := s.drafts[id]
+	s.mu.Unlock()
 	if !ok || d.New || d.Identity == (vaultID{}) {
 		return nil
 	}
 	if now, ok := identityOf(root); !ok || now != d.Identity {
-		delete(s.drafts, root)
+		s.dropDraft(id)
 		return ErrVaultReplaced
 	}
 	return nil
+}
+
+// dropDraft forgets draft id, in memory and in the store.
+func (s *Server) dropDraft(id string) {
+	s.mu.Lock()
+	delete(s.drafts, id)
+	s.mu.Unlock()
+	s.forget(id)
 }
 
 // saveLocked saves d under the change lock ctx holds; the caller holds s.mu.
@@ -222,21 +251,23 @@ func (s *Server) saveLocked(ctx context.Context, d *draft) error {
 	return err
 }
 
-// refreshDraft reopens root's draft from its manifest after a job changed
-// the saved selection, unless the draft has unsaved changes; those meet the
-// change as a conflict when saved.
-func (s *Server) refreshDraft(root string) {
-	if s.deps.Load == nil {
+// refreshDraft reopens a vault's draft from its manifest after the saved
+// selection changed, unless the draft has staged changes; those meet the
+// change as a conflict when written.
+func (s *Server) refreshDraft(id string) {
+	s.mu.Lock()
+	d, ok := s.drafts[id]
+	s.mu.Unlock()
+	if !ok || d.New || s.deps.Load == nil {
 		return
 	}
-	m, err := s.deps.Load(root)
+	m, err := s.deps.Load(d.Root)
 	if err != nil {
 		return
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	d, ok := s.drafts[root]
-	if !ok || d.New || d.Edited {
+	if d.Edited {
 		return
 	}
 	if sameSet(m.Desired.Items, d.Base) && slices.Equal(m.Desired.Options.HostPlatforms, d.Platforms) {

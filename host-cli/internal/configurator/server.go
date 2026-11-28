@@ -17,15 +17,24 @@ type Server struct {
 	deps   Deps
 	key    string
 	mu     sync.Mutex
-	drafts map[string]*draft
+	drafts map[string]*draft // by id
+	store  *Store            // nil keeps drafts in memory only
 	jobs   *Runner
 	// redeem serves the launcher's browser handoff; nil without a launcher.
 	redeem http.HandlerFunc
 }
 
-// New returns a server whose API answers requests carrying key.
-func New(deps Deps, key string) *Server {
-	return &Server{deps: deps, key: key, drafts: map[string]*draft{}, jobs: NewRunner()}
+// New returns a server whose API answers requests carrying key, with the
+// drafts store holds.
+func New(deps Deps, key string, store *Store) *Server {
+	s := &Server{deps: deps, key: key, drafts: map[string]*draft{}, store: store, jobs: NewRunner()}
+	if store != nil {
+		drafts, _ := store.LoadDrafts()
+		for _, d := range drafts {
+			s.drafts[d.ID] = d
+		}
+	}
+	return s
 }
 
 // Handler serves the page and API for a listener bound to addr, such as
@@ -87,8 +96,11 @@ func writeError(w http.ResponseWriter, err error) {
 	case errors.As(err, &conflict):
 		writeJSON(w, http.StatusConflict, map[string]any{"error": err.Error(), "outside": conflict.Outside})
 		return
-	case errors.Is(err, errStaleDraft), errors.Is(err, errNotCreated), errors.Is(err, ErrJobRunning), errors.Is(err, commands.ErrVaultBusy), errors.Is(err, ErrVaultReplaced):
+	case errors.Is(err, errStaleDraft), errors.Is(err, errNotCreated), errors.Is(err, ErrJobRunning), errors.Is(err, commands.ErrVaultBusy),
+		errors.Is(err, ErrVaultReplaced), errors.Is(err, errEditionOfExisting), errors.Is(err, errVaultAtTarget), errors.Is(err, errNoTarget):
 		status = http.StatusConflict
+	case errors.Is(err, errBadTarget):
+		status = http.StatusBadRequest
 	case errors.Is(err, errNoDraft), errors.Is(err, errNoPreview):
 		status = http.StatusNotFound
 	case errors.Is(err, errUnsupported):
@@ -99,10 +111,11 @@ func writeError(w http.ResponseWriter, err error) {
 
 var (
 	errStaleDraft  = errors.New("the selection changed in another tab; it has been refreshed")
-	errNoDraft     = errors.New("open the vault first")
+	errNoDraft     = errors.New("this draft is gone; open the vault again")
 	errNotCreated  = errors.New("this vault does not exist yet; create it to save its selection")
 	errUnsupported = errors.New("not available in this configurator")
 	errNoPreview   = errors.New("no preview image")
+	errNoTarget    = errors.New("choose where the vault goes first")
 )
 
 // shutdown stops what the server runs before it exits.

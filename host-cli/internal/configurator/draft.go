@@ -138,20 +138,28 @@ func (e conflictError) Error() string {
 	return fmt.Sprintf("the selection changed elsewhere: %v", e.Outside)
 }
 
-// DraftView is a draft as the page shows it.
+// DraftView is a draft as the page shows it: the selection, what
+// Synchronize would do to each item, and the plan.
 type DraftView struct {
-	Root      string             `json:"root"`
-	New       bool               `json:"new"`
-	Rev       int                `json:"rev"`
-	Items     []string           `json:"items"`
-	Explicit  []string           `json:"explicit"`
-	Auto      []string           `json:"auto"`
-	Missing   []string           `json:"missing"`
-	Platforms []string           `json:"platforms"`
-	Region    string             `json:"region"`
-	Preset    string             `json:"preset"`
-	Unsaved   bool               `json:"unsaved"`
-	Plan      commands.DraftPlan `json:"plan"`
+	ID        string               `json:"id"`
+	Root      string               `json:"root"`
+	New       bool                 `json:"new"`
+	Rev       int                  `json:"rev"`
+	Items     []string             `json:"items"`
+	Explicit  []string             `json:"explicit"`
+	Auto      []string             `json:"auto"`
+	Missing   []string             `json:"missing"`
+	Updates   []string             `json:"updates"`
+	Available []commands.PlanItem  `json:"available"`
+	States    map[string]ItemState `json:"states"`
+	Changes   int                  `json:"changes"`
+	Platforms []string             `json:"platforms"`
+	Region    string               `json:"region"`
+	Preset    string               `json:"preset"`
+	Label     string               `json:"label"`
+	Stage     string               `json:"stage"`
+	Target    targetInfo           `json:"target"`
+	Plan      commands.DraftPlan   `json:"plan"`
 }
 
 func sortedKeys(set map[string]bool) []string {
