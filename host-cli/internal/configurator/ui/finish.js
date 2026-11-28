@@ -34,7 +34,10 @@ function planSection(kind, title, items, note) {
       })))));
 }
 
-export function renderReview() {
+export async function renderReview() {
+  // Review shows the draft as the server has it now, not as this tab last
+  // saw it: another tab may have changed it.
+  app.draft = await api("GET", "/api/drafts/" + app.draft.id);
   const d = app.draft;
   const detail = (d.plan && d.plan.Detail) || {};
   const download = detail.download || [];
@@ -98,7 +101,9 @@ export function renderOps() {
   const want = items.reduce((s, it) => s + (it.total || 0), 0);
   const active = items.filter((it) => it.status && !["done", "skip", "failed", "queued", "waiting"].includes(it.status));
   const kind = job.kind || (job.request && job.request.kind) || "sync";
-  const [running, finished] = TITLES[kind] || ["Working", "Finished"];
+  // A sync that started from a new vault's draft created the vault.
+  const creating = kind === "sync" && job.request && String(job.request.draft || "").startsWith("n-");
+  const [running, finished] = creating ? ["Creating the vault", "Vault created"] : TITLES[kind] || ["Working", "Finished"];
   const pct = items.length ? (done / items.length) * 100 : job.state === "done" ? 100 : 0;
   const phase = job.state !== "running" ? "" : job.phase === "Index" || (items.length && done === items.length) ? "Index" : items.length ? "Download" : "Prepare";
   return shell({
