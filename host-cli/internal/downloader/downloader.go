@@ -30,7 +30,45 @@ type Result struct {
 }
 type ProgressFunc func(downloaded, total int64)
 
-var httpClient = &http.Client{}
+// httpClient fetches every download. A server that never answers fails
+// after a minute; one that stops sending mid-body is caught by stallGuard.
+var httpClient = &http.Client{Transport: headerTimeoutTransport()}
+
+func headerTimeoutTransport() http.RoundTripper {
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.ResponseHeaderTimeout = time.Minute
+	return transport
+}
+
+// idleTimeout is how long a download may receive nothing before it is given
+// up as stalled. The part file stays, so a retry resumes it.
+var idleTimeout = 2 * time.Minute
+
+var errStalled = errors.New("download stalled")
+
+// stallGuard calls stalled when the body it wraps delivers no bytes for idle.
+type stallGuard struct {
+	io.ReadCloser
+	idle  time.Duration
+	timer *time.Timer
+}
+
+func newStallGuard(body io.ReadCloser, idle time.Duration, stalled func()) *stallGuard {
+	return &stallGuard{ReadCloser: body, idle: idle, timer: time.AfterFunc(idle, stalled)}
+}
+
+func (g *stallGuard) Read(p []byte) (int, error) {
+	n, err := g.ReadCloser.Read(p)
+	if n > 0 {
+		g.timer.Reset(g.idle)
+	}
+	return n, err
+}
+
+func (g *stallGuard) Close() error {
+	g.timer.Stop()
+	return g.ReadCloser.Close()
+}
 
 // userAgent names the client. Some document hosts answer Go's default
 // "Go-http-client" agent with 403.
@@ -162,14 +200,23 @@ func reusablePart(ctx context.Context, part, dest string, state transferState, p
 	return Result{dest, hash, true}, true, nil
 }
 
-func download(ctx context.Context, url, dest, part, statePath string, state transferState, progress ProgressFunc, retried416 bool) (Result, error) {
+func download(ctx context.Context, url, dest, part, statePath string, state transferState, progress ProgressFunc, retried416 bool) (result Result, err error) {
+	// The request has its own context, so a stalled body can end it while
+	// ctx, the caller's, is still live.
+	reqCtx, cancelReq := context.WithCancelCause(ctx)
+	defer cancelReq(nil)
+	defer func() {
+		if err != nil && ctx.Err() == nil && errors.Is(context.Cause(reqCtx), errStalled) {
+			err = fmt.Errorf("%w: nothing received for %v from %s", errStalled, idleTimeout, url)
+		}
+	}()
 	info, _ := os.Stat(part)
 	existing := int64(0)
 	if info != nil {
 		existing = info.Size()
 	}
 	canResume := existing > 0 && (state.ETag != "" || state.LastModified != "" || state.ExpectedSHA256 != "")
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, url, nil)
 	if err != nil {
 		return Result{}, fmt.Errorf("create request: %w", err)
 	}
@@ -187,6 +234,7 @@ func download(ctx context.Context, url, dest, part, statePath string, state tran
 	if err != nil {
 		return Result{}, registryTransferError{fmt.Errorf("http request: %w", err)}
 	}
+	resp.Body = newStallGuard(resp.Body, idleTimeout, func() { cancelReq(errStalled) })
 	defer resp.Body.Close()
 	responseState := updateValidators(state, resp)
 	switch resp.StatusCode {

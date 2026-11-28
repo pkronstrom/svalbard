@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func TestDownloadNewFile(t *testing.T) {
@@ -681,5 +682,32 @@ func TestCancelledSafe416ValidationRetainsRecoverableBytes(t *testing.T) {
 	}
 	if _, err := Download(context.Background(), "http://fixture.test/file", dest, ""); err != nil {
 		t.Fatalf("later promotion failed: %v", err)
+	}
+}
+
+// A server that stops sending mid-body, with the connection still open, ends
+// the download instead of holding apply forever; the part file stays for a
+// resumed retry.
+func TestDownloadAbortsAStalledBody(t *testing.T) {
+	previous := idleTimeout
+	idleTimeout = 200 * time.Millisecond
+	t.Cleanup(func() { idleTimeout = previous })
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Length", "100000")
+		w.Header().Set("ETag", `"v1"`)
+		_, _ = w.Write(make([]byte, 1024))
+		w.(http.Flusher).Flush()
+		<-r.Context().Done()
+	}))
+	defer server.Close()
+
+	dest := filepath.Join(t.TempDir(), "file.bin")
+	start := time.Now()
+	_, err := Download(context.Background(), server.URL+"/file.bin", dest, "")
+	if err == nil || !strings.Contains(err.Error(), "stalled") {
+		t.Fatalf("Download = %v, want a stall error", err)
+	}
+	if elapsed := time.Since(start); elapsed > 5*time.Second {
+		t.Errorf("stall noticed after %v", elapsed)
 	}
 }
