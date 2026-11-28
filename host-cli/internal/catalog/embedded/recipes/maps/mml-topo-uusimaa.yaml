@@ -3,24 +3,25 @@ type: pmtiles
 display_group: maps
 tags: [basemap, topo, vector]
 depth: comprehensive
-size_gb: 0.5
-description: MML maastotietokanta vector topo for Uusimaa — all 133 feature classes
+size_gb: 0.8
+description: "Topographic map of Uusimaa: roads and paths, contours, mires, rock, farmland, water, buildings, springs, fireplaces and place names (MML)"
 strategy: build
 
+# The National Land Survey's topographic database for the area, read from the
+# funet mirror's per-theme GeoPackages over HTTP range requests.
 build:
   family: mml-topo
-  maasto_url: "http://kartat.kapsi.fi/files/maastotietokanta/geopackage_maasto/mtkmaasto.zip"
-  korkeus_url: "http://kartat.kapsi.fi/files/maastotietokanta/geopackage_korkeus/mtkkorkeus.zip"
-  bbox: "23.8,59.8,26.8,61.7"
-  max_zoom: 14
+  source: https://www.nic.funet.fi/index/geodata/mml/maastotietokanta/2025/gpkg/
+  snapshot: 25-04-03
+  area: "22.8,59.75,26.6,60.95"
+  max_zoom: 15
+  estimated_download_gb: 1.5
 
 viewer:
-  name: MML Topo (vector)
-  name_fi: MML Topografinen kartta (vektori)
+  name: MML Topo Uusimaa
   category: basemap
-  tile_type: mml-topo
 
 license:
   id: CC-BY-4.0
-  attribution: "National Land Survey of Finland (Maanmittauslaitos), maastotietokanta"
-  url: https://www.maanmittauslaitos.fi
+  attribution: "National Land Survey of Finland (Maanmittauslaitos), Topographic Database 2025"
+  url: https://www.maanmittauslaitos.fi/en/opendata-licence-cc40

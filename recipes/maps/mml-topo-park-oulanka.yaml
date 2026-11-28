@@ -1,0 +1,27 @@
+id: mml-topo-park-oulanka
+type: pmtiles
+display_group: maps
+tags: [topo, vector, hiking, national-park]
+depth: comprehensive
+size_gb: 0.04
+description: "Topographic map of Oulanka National Park and its surroundings: paths, contours, mires, water, fireplaces, springs and place names (MML)"
+strategy: build
+
+# The National Land Survey's topographic database for the area, read from the
+# funet mirror's per-theme GeoPackages over HTTP range requests.
+build:
+  family: mml-topo
+  source: https://www.nic.funet.fi/index/geodata/mml/maastotietokanta/2025/gpkg/
+  snapshot: 25-04-03
+  area: "28.981,66.222,29.721,66.542"
+  max_zoom: 15
+  estimated_download_gb: 0.1
+
+viewer:
+  name: Oulanka National Park (topo)
+  category: basemap
+
+license:
+  id: CC-BY-4.0
+  attribution: "National Land Survey of Finland (Maanmittauslaitos), Topographic Database 2025"
+  url: https://www.maanmittauslaitos.fi/en/opendata-licence-cc40

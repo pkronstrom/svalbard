@@ -158,6 +158,42 @@ function protomapsLayers(source) {
   ];
 }
 
+// The topographic database as a maastokartta in the atlas palette: water,
+// farmland and mires under contours, roads and paths by class, then
+// buildings, outdoor features and names. Water has no outline: MTK splits
+// lakes along its map sheet edges, and an outline would draw those seams.
+function topoLayers(source, names) {
+  const layer = (id, type, sourceLayer, extra) => names.includes(sourceLayer) ? [{id:source+'-'+id, type, source, 'source-layer':sourceLayer, ...extra}] : [];
+  const polygons = ['==',['geometry-type'],'Polygon'];
+  const roadWidth = cls => ['interpolate',['exponential',1.4],['zoom'],8,['case',['<',cls,12131],1.2,0.5],15,['case',['<',cls,12131],5,['<',cls,12141],3.2,1.8]];
+  return [
+    ...layer('farmland','fill','farmland',{paint:{'fill-color':'#f1ecd2','fill-opacity':0.9}}),
+    ...layer('meadow','fill','meadow',{paint:{'fill-color':atlas.grass}}),
+    ...layer('built-up','fill','built_up',{paint:{'fill-color':atlas.urban,'fill-opacity':0.8}}),
+    ...layer('rock','fill','rock',{paint:{'fill-color':'#e2ded3'}}),
+    ...layer('mire','fill','mire',{paint:{'fill-color':'#e4eae0','fill-opacity':0.9}}),
+    ...layer('mire-stipple','fill','mire',{paint:{'fill-pattern':'stipple'}}),
+    ...layer('water','fill','water',{filter:polygons,paint:{'fill-color':atlas.sea}}),
+    ...layer('protected','line','protected',{paint:{'line-color':'#5f8a4f','line-width':zoomed(6,0.8,14,2.4),'line-dasharray':[3,2],'line-opacity':0.8}}),
+    ...layer('contour','line','contour',{paint:{'line-color':atlas.boundary,'line-opacity':0.6,
+      // Every fourth 5 m contour (20 m) is an index contour, drawn heavier.
+      'line-width':['interpolate',['exponential',1.4],['zoom'],11,['case',['==',['%',['coalesce',['get','elevation_m'],1],20],0],0.5,0.2],15,['case',['==',['%',['coalesce',['get','elevation_m'],1],20],0],1.1,0.5]]}}),
+    ...layer('stream','line','stream',{paint:{'line-color':atlas.river,'line-width':zoomed(11,0.5,15,1.4)}}),
+    ...layer('cliff','line','cliff',{paint:{'line-color':atlas.ink,'line-width':zoomed(12,0.7,15,1.6)}}),
+    ...layer('powerline','line','powerline',{paint:{'line-color':atlas.minor,'line-width':0.6}}),
+    ...layer('railway','line','railway',{paint:{'line-color':atlas.ink,'line-width':zoomed(7,0.8,15,2.2),'line-dasharray':[4,2]}}),
+    ...layer('path','line','path',{paint:{'line-color':atlas.path,'line-width':zoomed(12,0.7,16,1.8),'line-dasharray':[2,1.5]}}),
+    ...layer('road-casing','line','road',{minzoom:11,paint:{'line-color':atlas.ink,'line-opacity':0.35,'line-gap-width':roadWidth(['get','_class']),'line-width':0.6}}),
+    ...layer('road','line','road',{paint:{'line-color':['case',['<',['get','_class'],12131],'#e7c68a','#fbfaf4'],'line-width':roadWidth(['get','_class'])}}),
+    ...layer('building','fill','building',{minzoom:13,paint:{'fill-color':atlas.building,'fill-outline-color':atlas.buildingLine}}),
+    ...layer('outdoor','circle','outdoor',{paint:{'circle-color':'#b5562f','circle-radius':zoomed(12,2,16,5),'circle-stroke-color':atlas.halo,'circle-stroke-width':1}}),
+    ...layer('spot-height','symbol','spot_height',{layout:{'text-field':['to-string',['get','elevation_m']],'text-font':mono,'text-size':10},paint:{'text-color':atlas.muted,...halo}}),
+    ...layer('labels','symbol','label',{layout:{'text-field':['get','name'],'text-font':serif,
+      'text-size':['interpolate',['linear'],['zoom'],8,10,15,['min',22,['max',11,['/',['coalesce',['get','_size'],120],10]]]],
+      'symbol-sort-key':['-',0,['coalesce',['get','_size'],0]],'text-padding':4,'text-max-width':8},paint:{'text-color':atlas.label,...halo}})
+  ];
+}
+
 // Any other basemap or overlay is styled per source layer.
 function paints(config, name) {
   if (config.Category !== 'basemap') {
@@ -183,6 +219,7 @@ function vectorLayers(config, source, metadata) {
   if (!names.length && config.SourceLayer) names.push(config.SourceLayer);
   if (!names.length) throw Error('Archive does not identify any vector layers');
   if (config.Category === 'basemap' && ['earth','water','roads','places'].every(n => names.includes(n))) return protomapsLayers(source);
+  if (['mire','contour'].every(n => names.includes(n))) return topoLayers(source, names);
   // Other archives list layers alphabetically. Paint land and water before buildings and roads.
   const order = ['earth','landcover','landuse','water','buildings','boundaries','transit','roads','places'];
   const rank = name => order.includes(name) ? order.indexOf(name) : 3.5;

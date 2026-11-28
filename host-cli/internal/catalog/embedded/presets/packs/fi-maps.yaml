@@ -11,7 +11,6 @@ target_size_gb: 4
 sources:
 - natural-earth
 - osm-finland
-- mml-maastokartta
 - mml-topo-uusimaa
 - pohjavesialueet
 - luonnonsuojelualueet
@@ -20,7 +19,6 @@ sources:
 - maplibre-vendor
 - dufs
 - foraging-habitats-fi
-- mml-map-sheets
 - osm-uusimaa
 # ── Added 2026-09-30 catalog audit ──
 - openstreetmap-wiki
@@ -28,3 +26,11 @@ sources:
 - syke-uomaverkosto
 - syke-tulvariskialueet
 - hsy-vesipostit
+# ── National parks, topographic detail (vector) ──
+- mml-topo-park-repovesi
+- mml-topo-park-koli
+- mml-topo-park-oulanka
+- mml-topo-park-pyha-luosto
+- mml-topo-park-pallas-yllastunturi
+- mml-topo-park-urho-kekkonen
+- mml-topo-park-lemmenjoki
