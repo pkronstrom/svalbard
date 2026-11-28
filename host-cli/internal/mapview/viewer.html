@@ -31,6 +31,16 @@ input { accent-color:#35585e; }
 .maplibregl-ctrl-scale { border-color:#171b1c !important; background:rgb(247 247 242 / .85) !important; color:#171b1c; font:11px/1.3 "Plex Mono",ui-monospace,monospace; }
 .maplibregl-ctrl-attrib { background:rgb(247 247 242 / .85) !important; font:11px/1.4 "Plex Mono",ui-monospace,monospace; }
 .maplibregl-ctrl-attrib a { color:#4c5a59; }
+/* A tapped feature's details, as a catalogue slip pinned to the map. */
+.maplibregl-popup-content { font:16px/1.35 "EB Garamond",Georgia,serif; color:#171b1c; max-width:min(320px,80vw); max-height:45dvh; overflow:auto; padding:10px 28px 10px 12px; border:1px solid #687774; border-radius:0; box-shadow:none; background:#f7f7f2; }
+.maplibregl-popup-close-button { width:28px; height:28px; font-size:20px; color:#29474b; }
+.maplibregl-popup-tip { display:none; }
+.feature-details h2 { margin:0 0 4px; font:12px/1.6 "Plex Mono",ui-monospace,monospace; text-transform:uppercase; letter-spacing:.1em; color:#4c5a59; }
+.feature-details h3 { margin:0 0 6px; font:400 18px/1.25 "EB Garamond",Georgia,serif; }
+.feature-details dl { display:grid; grid-template-columns:auto 1fr; gap:3px 10px; margin:0; font-size:15px; }
+.feature-details dt { color:#4c5a59; font:12px/1.7 "Plex Mono",ui-monospace,monospace; }
+.feature-details dd { margin:0; overflow-wrap:anywhere; }
+.feature-details + .feature-details { margin-top:10px; padding-top:8px; border-top:1px solid #c1c9c3; }
 @media(max-width:580px){body{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto;height:100dvh}#map{height:100%}aside{max-height:30dvh;border-left:0;border-top:1px solid #687774;padding:6px 12px}#coordinates{margin:4px 0}}
 </style>
 </head>
@@ -347,6 +357,40 @@ async function start() {
     });
     fit.disabled=!loaded.some(a=>a.input.checked);
     fit.onclick=fitVisible;
+    // Tap or click an overlay feature to read its properties.
+    const overlayOf = new Map();
+    for (const a of loaded) if (a.config.Category !== 'basemap') for (const layer of a.layers) overlayOf.set(layer.id, a);
+    const visibleOverlays = () => [...overlayOf.keys()].filter(id => overlayOf.get(id).input.checked);
+    const hitBox = point => [[point.x-6,point.y-6],[point.x+6,point.y+6]];
+    map.on('mousemove', event => {
+      const ids = visibleOverlays();
+      map.getCanvas().style.cursor = ids.length && map.queryRenderedFeatures(hitBox(event.point),{layers:ids}).length ? 'pointer' : '';
+    });
+    let popup;
+    map.on('click', event => {
+      const ids = visibleOverlays();
+      if (!ids.length) return;
+      const seen = new Set(), sections = [];
+      // Areas answer for the exact point; small points and thin lines get a margin.
+      // At low zoom one point can sit under several merged areas; the topmost
+      // area answers for its overlay. Nearby points each get their own slip.
+      let hits = map.queryRenderedFeatures(event.point,{layers:ids});
+      const exact = hits.length > 0;
+      if (!exact) hits = map.queryRenderedFeatures(hitBox(event.point),{layers:ids});
+      for (const feature of hits) {
+        const a = overlayOf.get(feature.layer.id);
+        const area = /Polygon/.test(feature.geometry.type);
+        const key = exact || area ? a.source : a.source + ':' + (feature.id ?? JSON.stringify(feature.properties));
+        if (seen.has(key) || sections.length >= 3) continue;
+        seen.add(key);
+        sections.push(featureDetails(a.config, feature.properties));
+      }
+      popup?.remove();
+      if (!sections.length) return;
+      const body = document.createElement('div');
+      body.append(...sections);
+      popup = new maplibregl.Popup({maxWidth:'none', focusAfterOpen:false}).setLngLat(event.lngLat).setDOMContent(body).addTo(map);
+    });
     for (const a of loaded) {
       a.input.disabled = false;
       a.input.addEventListener('change', () => {
@@ -358,6 +402,35 @@ async function start() {
       });
     }
   });
+}
+// One overlay feature as a slip: the layer, the feature's name, then its
+// other properties. Identifiers, projected coordinates and tile bookkeeping
+// are left out.
+function featureDetails(config, properties) {
+  const section = document.createElement('section');
+  section.className = 'feature-details';
+  const heading = document.createElement('h2');
+  heading.textContent = config.Name;
+  section.append(heading);
+  const entries = Object.entries(properties || {}).filter(([key, value]) =>
+    value !== null && value !== '' && !/^(id|fid|ogc_fid|gml_id|objectid|x|y|easting|northing|_.*|tippecanoe.*)$/i.test(key));
+  const nameKey = entries.find(([key]) => /^(name|nimi|label|title)$/i.test(key));
+  if (nameKey) {
+    const title = document.createElement('h3');
+    title.textContent = String(nameKey[1]);
+    section.append(title);
+  }
+  const list = document.createElement('dl');
+  for (const [key, value] of entries.slice(0, 14)) {
+    if (nameKey && key === nameKey[0]) continue;
+    const term = document.createElement('dt'), detail = document.createElement('dd');
+    term.textContent = key.replace(/[_-]+/g, ' ').replace(/^./, c => c.toUpperCase());
+    const text = String(value);
+    detail.textContent = text.length > 300 ? text.slice(0, 297) + '…' : text;
+    list.append(term, detail);
+  }
+  if (list.childElementCount) section.append(list);
+  return section;
 }
 start().catch(error => report(error.message));
 </script>

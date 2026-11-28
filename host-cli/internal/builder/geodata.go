@@ -134,6 +134,11 @@ func buildPMTilesFromGeoJSON(ctx context.Context, root, workdir string, recipe c
 	if _, err := runToolCommand(ctx, root, workdir, BaseToolsImage, "tippecanoe", args); err != nil {
 		return nil, err
 	}
+	return realizedPMTiles(recipe, output)
+}
+
+// realizedPMTiles records a built PMTiles file as the recipe's one entry.
+func realizedPMTiles(recipe catalog.Item, output string) ([]manifest.RealizedEntry, error) {
 	info, err := os.Stat(output)
 	if err != nil {
 		return nil, err
