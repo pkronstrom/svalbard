@@ -8,13 +8,11 @@ import (
 	"fmt"
 	"io"
 	"maps"
-	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/pkronstrom/svalbard/drive-runtime/internal/binary"
 	"github.com/pkronstrom/svalbard/drive-runtime/internal/contextpicker"
@@ -713,12 +711,18 @@ func Run(ctx context.Context, stdout io.Writer, driveRoot, clientName, selectedM
 	if err := llamaCmd.Start(); err != nil {
 		return err
 	}
-	defer func() {
-		if llamaCmd.Process != nil {
-			_ = llamaCmd.Process.Kill()
-		}
+	exited := make(chan error, 1)
+	reaped := make(chan struct{})
+	go func() {
+		err := llamaCmd.Wait()
+		exited <- fmt.Errorf("llama-server stopped (%v); see %s", err, logPath)
+		close(reaped)
 	}()
-	if err := waitForHTTPReady(hostRoot + "/health"); err != nil {
+	defer func() {
+		_ = llamaCmd.Process.Kill()
+		<-reaped // waited for, so no zombie is left
+	}()
+	if err := netutil.WaitReady(ctx, hostRoot+"/health", exited); err != nil {
 		return err
 	}
 
@@ -840,22 +844,6 @@ func isGooseExtensionKey(line string) bool {
 		!strings.HasPrefix(line, "    ") &&
 		trimmed != "" &&
 		!strings.HasPrefix(trimmed, "#")
-}
-
-func waitForHTTPReady(url string) error {
-	client := &http.Client{Timeout: 2 * time.Second}
-	deadline := time.Now().Add(30 * time.Second)
-	for time.Now().Before(deadline) {
-		resp, err := client.Get(url)
-		if err == nil {
-			resp.Body.Close()
-			if resp.StatusCode == http.StatusOK {
-				return nil
-			}
-		}
-		time.Sleep(1 * time.Second)
-	}
-	return fmt.Errorf("llama-server did not become healthy in time")
 }
 
 func openRuntimeLogFile(driveRoot, clientName, filename string) (*os.File, string, error) {

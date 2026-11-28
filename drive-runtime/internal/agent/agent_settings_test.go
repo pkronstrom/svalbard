@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/pkronstrom/svalbard/drive-runtime/internal/platform"
 )
@@ -165,5 +166,34 @@ func TestRunRefusesOmpBeforeStartingAnything(t *testing.T) {
 	}
 	if _, statErr := os.Stat(marker); !os.IsNotExist(statErr) {
 		t.Error("a process was started for a refused launch")
+	}
+}
+
+// A llama-server that dies at once is reported at once, not after a fixed
+// wait for it to become healthy.
+func TestRunReportsALlamaServerThatExits(t *testing.T) {
+	driveRoot := newSettingsDrive(t, `{}`)
+	platformName, err := platform.Detect()
+	if err != nil {
+		t.Skip(err)
+	}
+	binDir := filepath.Join(driveRoot, "bin", platformName)
+	if err := os.MkdirAll(binDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for name, script := range map[string]string{"opencode": "#!/bin/sh\nexit 0\n", "llama-server": "#!/bin/sh\nexit 3\n"} {
+		if err := os.WriteFile(filepath.Join(binDir, name), []byte(script), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	stubPicker(t, 131072)
+
+	start := time.Now()
+	err = Run(context.Background(), &bytes.Buffer{}, driveRoot, "opencode", "")
+	if err == nil || !strings.Contains(err.Error(), "llama-server") {
+		t.Fatalf("Run() error = %v, want llama-server named", err)
+	}
+	if elapsed := time.Since(start); elapsed > 10*time.Second {
+		t.Errorf("an exited llama-server was noticed after %v", elapsed)
 	}
 }

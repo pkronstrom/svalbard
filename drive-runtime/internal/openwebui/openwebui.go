@@ -481,7 +481,7 @@ func run(ctx context.Context, stdout io.Writer, driveRoot, selected string, pick
 	// deadline: the wait ends when both answer, one exits, or the user stops.
 	fmt.Fprintln(stdout, "Waiting for the model and Open WebUI to be ready (Ctrl+C to stop)...")
 	for _, url := range []string{llamaRoot + "/health", webuiRoot + "/health"} {
-		if err := waitReady(ctx, url, exited); err != nil {
+		if err := netutil.WaitReady(ctx, url, exited); err != nil {
 			return stopped(ctx, err)
 		}
 	}
@@ -653,26 +653,4 @@ func start(cmd *exec.Cmd, runtimeRoot, name string, stdout io.Writer, wg *sync.W
 		exited <- fmt.Errorf("%s stopped (%v); see %s", name, err, logPath)
 	}()
 	return nil
-}
-
-// waitReady polls url until it answers 200, a server exits, or ctx ends.
-func waitReady(ctx context.Context, url string, exited <-chan error) error {
-	client := &http.Client{Timeout: 2 * time.Second}
-	ticker := time.NewTicker(500 * time.Millisecond)
-	defer ticker.Stop()
-	for {
-		if resp, err := client.Get(url); err == nil {
-			resp.Body.Close()
-			if resp.StatusCode == http.StatusOK {
-				return nil
-			}
-		}
-		select {
-		case err := <-exited:
-			return err
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-ticker.C:
-		}
-	}
 }
