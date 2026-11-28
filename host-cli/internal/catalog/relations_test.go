@@ -195,3 +195,45 @@ func TestToolsForSortsAndMatchesType(t *testing.T) {
 		t.Errorf("ToolsFor(sqlite) = %v", got)
 	}
 }
+
+func TestOpenedByExcludesSelf(t *testing.T) {
+	recipes := map[string]Item{
+		"viewer": {ID: "viewer", Type: "sqlite", Opens: []OpenSpec{{Type: "sqlite"}}},
+		"fimea":  {ID: "fimea", Type: "sqlite"},
+	}
+	rel := ResolveRelations(recipes, []string{"viewer", "fimea"})
+	if !reflect.DeepEqual(rel["viewer"].OpenedBy, []string{}) {
+		t.Errorf("viewer opened_by = %v, want it not to open itself", rel["viewer"].OpenedBy)
+	}
+	if !reflect.DeepEqual(rel["fimea"].OpenedBy, []string{"viewer"}) {
+		t.Errorf("fimea opened_by = %v, want [viewer]", rel["fimea"].OpenedBy)
+	}
+}
+
+func TestServesDuplicateTypeMessage(t *testing.T) {
+	_, err := relationCatalog(t, map[string]string{"kiwix": "id: kiwix\ntype: binary\nserves: [zim, zim]\n"})
+	if err == nil || !strings.Contains(err.Error(), "kiwix lists zim twice") {
+		t.Fatalf("LoadFromFS() error = %v, want \"recipe kiwix lists zim twice\"", err)
+	}
+}
+
+func TestOpensMappingUnknownKeyFails(t *testing.T) {
+	_, err := relationCatalog(t, map[string]string{"tool": "id: tool\ntype: app\nopens: [{type: sqlite, lunch: x}]\n"})
+	if err == nil || !strings.Contains(err.Error(), "lunch") {
+		t.Fatalf("LoadFromFS() error = %v, want one naming the unknown key lunch", err)
+	}
+}
+
+func TestUserCompanionDeclaredBeforeItsTargetLoads(t *testing.T) {
+	cat := NewTestCatalog(t)
+	dir := t.TempDir()
+	// a.yaml sorts first and names z, which has not loaded yet.
+	writeUserRecipe(t, dir, "a.yaml", "type: zim\nurl_pattern: https://mirror.example/a_{date}.zim\ncompanions: [z]\n")
+	writeUserRecipe(t, dir, "z.yaml", "type: zim\nurl_pattern: https://mirror.example/z_{date}.zim\n")
+	if skipped := cat.LoadUserRecipes(dir); len(skipped) > 0 {
+		t.Fatalf("LoadUserRecipes skipped %v", skipped)
+	}
+	if got := cat.Companions("z"); !reflect.DeepEqual(got, []string{"a"}) {
+		t.Errorf(`Companions("z") = %v, want [a]`, got)
+	}
+}

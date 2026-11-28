@@ -66,6 +66,18 @@ jobs:
             type=raw,value=${{ inputs.version }},enable=${{ inputs.version != '' }}
             type=sha
 
+      - uses: docker/metadata-action@v6
+        id: meta-node
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          flavor: |
+            suffix=-node,onlatest=true
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=semver,pattern={{version}}
+            type=raw,value=${{ inputs.version }},enable=${{ inputs.version != '' }}
+            type=sha
+
       - uses: docker/build-push-action@v7
         with:
           context: .
@@ -83,3 +95,12 @@ jobs:
           push: true
           tags: ${{ steps.meta-browser.outputs.tags }}
           labels: ${{ steps.meta-browser.outputs.labels }}
+
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          target: tools-node
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta-node.outputs.tags }}
+          labels: ${{ steps.meta-node.outputs.labels }}

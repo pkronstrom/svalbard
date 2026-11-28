@@ -226,7 +226,7 @@ func runNativeInvocation(invocation actions.NativeInvocation, driveRoot string) 
 	case "browse":
 		return browse.Run(ctx, os.Stdout, driveRoot, invocation.Args["zim"], nil)
 	case "apps":
-		return apps.Run(ctx, os.Stdout, driveRoot, invocation.Args["app"], nil)
+		return apps.Run(ctx, os.Stdout, driveRoot, invocation.Args["app"], invocation.Args["path"], nil)
 	case "maps":
 		return maps.Run(ctx, os.Stdout, driveRoot, nil)
 	case "chat":

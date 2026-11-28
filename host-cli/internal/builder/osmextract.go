@@ -80,7 +80,7 @@ func buildOSMExtract(root string, recipe catalog.Item, _ *catalog.Catalog, opts 
 	if err := os.Rename(partial, output); err != nil {
 		return nil, err
 	}
-	if err := os.RemoveAll(workdir); err != nil {
+	if err := removeBuildFiles(workdir); err != nil {
 		slog.Warn("osm-extract: could not remove build files", "dir", workdir, "err", err)
 	}
 	info, err := os.Stat(output)
