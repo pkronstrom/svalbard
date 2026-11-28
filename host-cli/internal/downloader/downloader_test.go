@@ -711,3 +711,18 @@ func TestDownloadAbortsAStalledBody(t *testing.T) {
 		t.Errorf("stall noticed after %v", elapsed)
 	}
 }
+
+// A server that accepts the request and never answers ends the same way.
+func TestDownloadAbortsWhenNoHeadersArrive(t *testing.T) {
+	previous := idleTimeout
+	idleTimeout = 200 * time.Millisecond
+	t.Cleanup(func() { idleTimeout = previous })
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		<-r.Context().Done()
+	}))
+	defer server.Close()
+	_, err := Download(context.Background(), server.URL+"/file.bin", filepath.Join(t.TempDir(), "file.bin"), "")
+	if err == nil || !strings.Contains(err.Error(), "stalled") {
+		t.Fatalf("Download = %v, want a stall error", err)
+	}
+}

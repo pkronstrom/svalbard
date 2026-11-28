@@ -30,15 +30,9 @@ type Result struct {
 }
 type ProgressFunc func(downloaded, total int64)
 
-// httpClient fetches every download. A server that never answers fails
-// after a minute; one that stops sending mid-body is caught by stallGuard.
-var httpClient = &http.Client{Transport: headerTimeoutTransport()}
-
-func headerTimeoutTransport() http.RoundTripper {
-	transport := http.DefaultTransport.(*http.Transport).Clone()
-	transport.ResponseHeaderTimeout = time.Minute
-	return transport
-}
+// httpClient fetches every download. A server that stops answering, before
+// its headers or mid-body, is caught by the stall timer in download.
+var httpClient = &http.Client{}
 
 // idleTimeout is how long a download may receive nothing before it is given
 // up as stalled. The part file stays, so a retry resumes it.
@@ -46,15 +40,13 @@ var idleTimeout = 2 * time.Minute
 
 var errStalled = errors.New("download stalled")
 
-// stallGuard calls stalled when the body it wraps delivers no bytes for idle.
+// stallGuard restarts its timer whenever the body it wraps delivers bytes;
+// the timer, started before the request was sent, ends the download when it
+// fires.
 type stallGuard struct {
 	io.ReadCloser
 	idle  time.Duration
 	timer *time.Timer
-}
-
-func newStallGuard(body io.ReadCloser, idle time.Duration, stalled func()) *stallGuard {
-	return &stallGuard{ReadCloser: body, idle: idle, timer: time.AfterFunc(idle, stalled)}
 }
 
 func (g *stallGuard) Read(p []byte) (int, error) {
@@ -230,11 +222,14 @@ func download(ctx context.Context, url, dest, part, statePath string, state tran
 			req.Header.Set("If-Range", state.LastModified)
 		}
 	}
+	stall := time.AfterFunc(idleTimeout, func() { cancelReq(errStalled) })
+	defer stall.Stop()
 	resp, err := httpClient.Do(req)
 	if err != nil {
 		return Result{}, registryTransferError{fmt.Errorf("http request: %w", err)}
 	}
-	resp.Body = newStallGuard(resp.Body, idleTimeout, func() { cancelReq(errStalled) })
+	stall.Reset(idleTimeout)
+	resp.Body = &stallGuard{ReadCloser: resp.Body, idle: idleTimeout, timer: stall}
 	defer resp.Body.Close()
 	responseState := updateValidators(state, resp)
 	switch resp.StatusCode {
