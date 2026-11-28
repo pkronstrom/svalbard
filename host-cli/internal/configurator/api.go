@@ -37,6 +37,7 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/drafts/{id}/rebase", s.rebaseDraft)
 	mux.HandleFunc("POST /api/drafts/{id}/discard", s.discardDraft)
 	mux.HandleFunc("GET /api/items/{id}/preview", s.preview)
+	mux.HandleFunc("GET /api/browse", s.browse)
 	s.jobRoutes(mux)
 	s.uiRoutes(mux)
 }
@@ -76,10 +77,14 @@ type volumeInfo struct {
 	Vault   string  `json:"vault,omitempty"` // the vault already there, if any
 }
 
-// recentInfo is a recently opened vault and whether it can be opened now.
+// recentInfo is a recently opened vault, whether it can be opened now and,
+// when it can, what it holds.
 type recentInfo struct {
 	Recent
-	Available bool `json:"available"`
+	Available bool    `json:"available"`
+	Name      string  `json:"name,omitempty"`
+	Items     int     `json:"items"`
+	UsedGB    float64 `json:"used_gb"`
 }
 
 // resumable is a new vault's draft the cover offers to resume.
@@ -136,7 +141,13 @@ func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 		list, _ := s.store.Recents()
 		for _, rec := range list {
 			_, err := s.deps.Load(rec.Root)
-			recents = append(recents, recentInfo{rec, err == nil})
+			info := recentInfo{Recent: rec, Available: err == nil}
+			if info.Available && s.deps.Summary != nil {
+				if sum, err := s.deps.Summary(rec.Root); err == nil {
+					info.Name, info.Items, info.UsedGB = sum.Name, sum.Realized, sum.UsedGB
+				}
+			}
+			recents = append(recents, info)
 		}
 	}
 	writeJSON(w, 200, map[string]any{"volumes": vols, "vaults": vaults, "recents": recents, "drafts": drafts})

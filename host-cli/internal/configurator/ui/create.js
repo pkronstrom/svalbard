@@ -1,6 +1,7 @@
 // Creating a vault: where it goes (or later), and which edition it starts
 // from. Both only change the draft; nothing is written until Review.
 import { app, el, icon, gb, bytes, api, fail, go, shell, change, presetOf, banner, action } from "/app.js";
+import { pickFolder } from "/picker.js";
 
 function stage(name) {
   if (app.draft.stage !== name) api("POST", "/api/drafts/" + app.draft.id + "/stage", { stage: name }).catch(() => {});
@@ -49,7 +50,12 @@ export async function renderTarget() {
       })) : el("p", { class: "muted" }, "No drives detected. Plug in a USB drive, or choose a folder below."),
       el("form", { class: "open-path", onsubmit: (e) => { e.preventDefault(); const p = path.value.trim(); if (!p.startsWith("/")) return banner("Enter the full path, starting with /.", "error"); setTarget(p); } },
         el("label", { class: "field" }, el("span", {}, "Or a folder on this computer"), path),
-        el("button", { class: "ghost", type: "submit" }, "Use this folder")),
+        el("div", { class: "path-actions" },
+          el("button", { class: "ghost", type: "button", onclick: async () => {
+            const chosen = await pickFolder({ purpose: "target", start: path.value.trim() || "" });
+            if (chosen) setTarget(chosen);
+          } }, icon("folder"), "Browse…"),
+          el("button", { class: "ghost", type: "submit" }, "Use this path"))),
       d.target.path ? el("p", { class: "note" }, "Chosen: " + d.target.path + " · " + d.target.volume + " · " + d.target.fs_type + " · " + bytes(d.target.free_bytes) + " free. The disk is checked again before anything is written.") : null,
     ],
     actions: [

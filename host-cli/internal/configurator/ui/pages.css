@@ -182,3 +182,30 @@ dialog.panel h2 { font: 500 2rem/1.1 var(--display); }
 .log pre { max-height: 320px; overflow: auto; padding: 12px; border: 1px solid var(--line); background: var(--surface); font: var(--label)/1.5 var(--mono); white-space: pre-wrap; }
 .checks .entry { grid-template-columns: minmax(0, 1fr) auto; }
 .cover-list .entry .meta { max-width: 11rem; text-align: right; }
+.cover-list h2 { display: flex; align-items: baseline; gap: 10px; }
+.list-note { letter-spacing: .04em; text-transform: none; font: italic .9rem/1 var(--serif); color: var(--muted); }
+.cover-list .more { border-bottom: 0; padding: 4px 6px; }
+/* The cover is one screen: the left column scrolls inside it, not the page. */
+@media (min-width: 900px) and (min-height: 640px) {
+  .cover { height: 100dvh; }
+  .cover-body { min-height: 0; }
+  .cover-actions { overflow-y: auto; scrollbar-width: thin; }
+}
+.cover-list .entry .sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+.cover-list .entry > span:first-child { min-width: 0; }
+
+/* ── Folder picker ────────────────────────────────────────────────── */
+.path-actions { display: flex; gap: 8px; }
+.open-path { grid-template-columns: minmax(0, 1fr) auto; }
+dialog.picker { width: min(680px, calc(100vw - 32px)); }
+.picker-places { display: flex; flex-wrap: wrap; gap: 8px; }
+.picker-places .ghost, .picker-here .ghost { min-height: 34px; padding: 4px 12px; font-size: .95rem; }
+.picker-here { display: flex; align-items: center; gap: 12px; padding: 10px 0 6px; border-bottom: 1px solid var(--rule); }
+.picker-here .meta { overflow-wrap: anywhere; }
+.picker-list { max-height: min(46vh, 420px); overflow-y: auto; }
+.picker-list li { border-bottom: 1px solid var(--line); }
+.picker-list button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 6px 6px; border: 0; background: none; text-align: left; font-size: 1.02rem; }
+.picker-list button:hover, .picker-list button:focus-visible { background: var(--tint); }
+.picker-list .meta { margin-left: auto; }
+.empty-folder { padding: 14px 6px; }
+.hidden-toggle { margin-left: auto; }

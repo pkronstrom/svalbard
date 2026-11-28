@@ -7,6 +7,8 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -426,19 +428,27 @@ func TestStateListsResumableDrafts(t *testing.T) {
 }
 
 func TestStateListsRecentVaults(t *testing.T) {
-	c := newTestServer(t, testDeps(vaultWith("zim-wikem")))
+	deps := testDeps(vaultWith("zim-wikem"))
+	deps.Summary = func(root string) (commands.VaultSummary, error) {
+		return commands.VaultSummary{Root: root, Name: "vault", Desired: 1, Realized: 1, UsedGB: 2}, nil
+	}
+	c := newTestServer(t, deps)
 	c.open("/v")
 	c.store.TouchRecent("/gone", "Unplugged")
 	var state struct {
 		Recents []struct {
 			Root      string
 			Available bool
+			Items     int
 		}
 	}
 	c.do("GET", "/api/state", "", &state)
 	got := map[string]bool{}
 	for _, r := range state.Recents {
 		got[r.Root] = r.Available
+		if r.Root == "/v" && r.Items != 1 {
+			t.Errorf("the connected vault reports %d items, want 1", r.Items)
+		}
 	}
 	if len(got) != 2 || !got["/v"] || got["/gone"] {
 		t.Fatalf("recents %+v", state.Recents)
@@ -451,5 +461,50 @@ func TestNewDraftDefaultsToThisComputer(t *testing.T) {
 	c.do("POST", "/api/drafts/new", `{}`, &d)
 	if !slices.Equal(d.Platforms, []string{apply.HostPlatform()}) || d.Region != "default" {
 		t.Fatalf("platforms %v region %q", d.Platforms, d.Region)
+	}
+}
+
+func TestBrowseListsFolders(t *testing.T) {
+	c := newTestServer(t, testDeps(vaultWith()))
+	dir := t.TempDir()
+	os.Mkdir(filepath.Join(dir, "Documents"), 0o755)
+	os.Mkdir(filepath.Join(dir, ".hidden"), 0o755)
+	os.MkdirAll(filepath.Join(dir, "stick", "svalbard"), 0o755)
+	os.WriteFile(filepath.Join(dir, "stick", "svalbard", "manifest.yaml"), []byte("version: 2\n"), 0o644)
+	os.WriteFile(filepath.Join(dir, "notes.txt"), []byte("x"), 0o644)
+	var got struct {
+		Path, Parent string
+		Entries      []struct {
+			Name, Path string
+			Vault      bool
+		}
+	}
+	if code := c.do("GET", "/api/browse?path="+dir, "", &got); code != 200 {
+		t.Fatalf("browse: %d", code)
+	}
+	var names []string
+	for _, e := range got.Entries {
+		names = append(names, e.Name)
+	}
+	if got.Path != dir || got.Parent != filepath.Dir(dir) || !slices.Equal(names, []string{"Documents", "stick"}) {
+		t.Fatalf("listing %+v", got)
+	}
+	var inner struct {
+		Entries []struct {
+			Name  string
+			Vault bool
+		}
+	}
+	c.do("GET", "/api/browse?path="+filepath.Join(dir, "stick"), "", &inner)
+	if len(inner.Entries) != 1 || !inner.Entries[0].Vault {
+		t.Fatalf("a folder holding a vault is not marked: %+v", inner.Entries)
+	}
+	var hidden struct{ Entries []struct{ Name string } }
+	c.do("GET", "/api/browse?hidden=1&path="+dir, "", &hidden)
+	if len(hidden.Entries) != 3 || hidden.Entries[0].Name != ".hidden" {
+		t.Fatalf("with hidden folders: %+v", hidden.Entries)
+	}
+	if code := c.do("GET", "/api/browse?path=relative", "", nil); code != 400 {
+		t.Fatalf("relative path: %d, want 400", code)
 	}
 }
