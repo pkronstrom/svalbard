@@ -1,6 +1,6 @@
 // A vault's overview: what it is, how full it is, and where to go next.
 // Staged changes appear only when there are some.
-import { app, el, icon, gb, api, banner, fail, shell, presetOf, plural, action, draftStatus, startJob } from "/app.js";
+import { app, el, icon, gb, api, banner, fail, shell, presetOf, plural, action, draftStatus, startJob, refreshVault, render } from "/app.js";
 
 // downloadOnly reports whether the draft's pending changes are only things
 // to download: chosen when the vault was made, or added since. Those need no
@@ -30,14 +30,54 @@ export function searchLine(strategy, index) {
 
 const date = (iso) => iso ? new Date(iso).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : "never";
 
+// vaultName is what people call the vault: its label, else its name.
+export function vaultName() {
+  const sum = (app.vault && app.vault.summary) || {};
+  return sum.Label || sum.Name || app.draft.label || "Vault";
+}
+
+async function rename(input) {
+  try {
+    await api("POST", "/api/vault/label", { root: app.draft.root, label: input.value });
+    await refreshVault();
+    app.ui.renaming = false;
+    render();
+  } catch (error) { fail(error); }
+}
+
+async function reveal() {
+  try { await api("POST", "/api/vault/reveal", { root: app.draft.root }); }
+  catch (error) { fail(error); }
+}
+
+const mac = /Mac/.test(navigator.platform);
+
+// storage shows what the vault takes beside everything else on its disk,
+// so a small vault on a large shared disk does not look nearly full.
+function storage(sum, disk) {
+  const vault = sum.UsedGB || 0;
+  if (!disk || !disk.total_gb) return el("dl", { class: "figures-row" }, el("div", {}, el("dt", { class: "label" }, "This vault"), el("dd", {}, gb(vault))));
+  const free = disk.free_gb, other = Math.max(0, disk.total_gb - free - vault);
+  const pct = (x) => Math.max(0, Math.min(100, (x / disk.total_gb) * 100));
+  return el("section", { class: "storage", "aria-label": "Storage" },
+    el("dl", { class: "figures-row" },
+      el("div", {}, el("dt", { class: "label" }, "This vault"), el("dd", {}, gb(vault))),
+      el("div", {}, el("dt", { class: "label" }, "Free on this disk"), el("dd", {}, gb(free))),
+      el("div", {}, el("dt", { class: "label" }, "Disk size"), el("dd", {}, gb(disk.total_gb)))),
+    el("div", { class: "split-bar", role: "img", "aria-label": "This vault " + gb(vault) + ", other files " + gb(other) + ", free " + gb(free) },
+      el("span", { class: "vault", style: `width:${pct(vault)}%` }), el("span", { class: "other", style: `width:${pct(other)}%` })),
+    el("p", { class: "legend" },
+      el("span", { class: "key vault" }, "This vault " + gb(vault)),
+      el("span", { class: "key other" }, (disk.shared ? "Other files on this computer " : "Other files ") + gb(other)),
+      el("span", { class: "key free" }, "Free " + gb(free))));
+}
+
 export function renderOverview() {
   const d = app.draft;
   const sum = (app.vault && app.vault.summary) || {};
   const index = (app.vault && app.vault.index) || {};
+  const disk = app.vault && app.vault.disk;
   const preset = presetOf(d.preset);
-  const total = (app.vault && app.vault.total_gb) || 0;
-  const inUse = total ? total - (sum.FreeGB || 0) : 0;
-  const pct = total ? Math.min(100, (inUse / total) * 100) : 0;
   const strategy = sum.IndexStrategy || "keyword";
   const intents = [
     d.available.length ? [`#/d/${d.id}/updates`, plural(d.available.length, "update") + " available", "Newer versions of installed recipes.", "warn"] : null,
@@ -45,17 +85,24 @@ export function renderOverview() {
     [`#/d/${d.id}/custom`, "Add custom content", "Your own files, kept with the vault."],
     [`#/d/${d.id}/config`, "Configuration", "Computers it runs on, and its search index."],
   ].filter(Boolean);
+  const nameInput = el("input", { class: "input rename-input", value: vaultName(), "aria-label": "Vault name", onkeydown: (e) => { if (e.key === "Enter") rename(nameInput); if (e.key === "Escape") { app.ui.renaming = false; render(); } } });
   return shell({
-    page: "overview", folio: ["Vault / Overview", sum.Name || ""],
-    title: preset ? preset.Label || preset.Name : sum.Name || "Vault",
-    subtitle: (preset ? "A Svalbard archive from the " + (preset.Label || preset.Name) + " edition" : "A Svalbard archive") + " · " + d.root,
+    page: "overview", folio: ["Vault / Overview", preset ? (preset.Label || preset.Name) + " edition" : ""],
+    title: vaultName(),
+    subtitle: preset ? "A Svalbard archive from the " + (preset.Label || preset.Name) + " edition" : "A Svalbard archive",
     body: [
-      el("section", { class: "storage", "aria-label": "Storage" },
-        el("dl", { class: "figures-row" },
-          el("div", {}, el("dt", { class: "label" }, "Archive contents"), el("dd", {}, gb(sum.UsedGB || 0))),
-          el("div", {}, el("dt", { class: "label" }, "Drive capacity"), el("dd", {}, gb(total))),
-          el("div", {}, el("dt", { class: "label" }, "Remaining space"), el("dd", {}, gb(sum.FreeGB || 0)))),
-        total ? el("div", { class: "bar", role: "img", "aria-label": Math.round(pct) + "% of the drive in use, by the vault and anything else on it" }, el("span", { style: `width:${pct}%` })) : null),
+      app.ui.renaming ? el("div", { class: "rename" }, nameInput,
+        el("button", { class: "btn", type: "button", onclick: () => rename(nameInput) }, "Save name"),
+        el("button", { class: "ghost", type: "button", onclick: () => { app.ui.renaming = false; render(); } }, "Cancel"),
+        el("span", { class: "meta" }, "The name is for people; the folder stays as it is.")) : null,
+      el("section", { class: "location", "aria-label": "Location" },
+        el("div", {}, el("span", { class: "label" }, "Location"),
+          el("p", { class: "path", title: d.root }, d.root),
+          disk ? el("p", { class: "meta" }, disk.shared ? "On this computer's own disk" : "On " + disk.name + " · " + disk.mount_point) : null),
+        el("div", { class: "location-actions" },
+          el("button", { class: "ghost", type: "button", onclick: reveal }, icon("folder"), mac ? "Show in Finder" : "Open folder"),
+          app.ui.renaming ? null : el("button", { class: "ghost", type: "button", onclick: () => { app.ui.renaming = true; render().then(() => { const i = document.querySelector(".rename-input"); i && (i.focus(), i.select()); }); } }, "Rename"))),
+      storage(sum, disk),
       el("div", { class: "overview-grid" },
         el("dl", { class: "facts" },
           el("dt", { class: "label" }, "Edition"), el("dd", {}, preset ? (preset.Label || preset.Name) + " (" + gb(preset.TargetGB) + ")" : "Custom selection"),

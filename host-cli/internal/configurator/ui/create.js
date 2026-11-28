@@ -28,6 +28,21 @@ async function setTarget(path) {
   }
 }
 
+const PLATFORMS = { "macos-arm64": "Mac, Apple silicon", "macos-x86_64": "Mac, Intel", "linux-x86_64": "Linux, x86-64", "linux-arm64": "Linux, ARM" };
+
+// platformChoice lets a new vault carry programs for other computers too;
+// this computer is ticked from the start.
+function platformChoice(d, host) {
+  const chosen = new Set(d.platforms || []);
+  return el("fieldset", { class: "platform-choice" },
+    el("legend", { class: "label section-label" }, "Computers it runs on"),
+    el("p", { class: "meta" }, "Programs on the vault are downloaded for each computer ticked here."),
+    el("div", { class: "platforms" }, Object.entries(PLATFORMS).map(([id, label]) => el("label", { class: "check" },
+      el("input", { type: "checkbox", checked: chosen.has(id), disabled: chosen.size === 1 && chosen.has(id),
+        onchange: (e) => { e.target.checked ? chosen.add(id) : chosen.delete(id); change("/items", { ids: [], on: true, platforms: [...chosen] }); } }),
+      el("span", {}, label, id === host ? el("span", { class: "meta" }, " · this computer") : null)))));
+}
+
 export async function renderTarget() {
   stage("target");
   const d = app.draft;
@@ -56,6 +71,7 @@ export async function renderTarget() {
             if (chosen) setTarget(chosen);
           } }, icon("folder"), "Browse…"),
           el("button", { class: "ghost", type: "submit" }, "Use this path"))),
+      platformChoice(d, state.host_platform),
       d.target.path ? el("p", { class: "note" }, "Chosen: " + d.target.path + " · " + d.target.volume + " · " + d.target.fs_type + " · " + bytes(d.target.free_bytes) + " free. The disk is checked again before anything is written.") : null,
     ],
     actions: [

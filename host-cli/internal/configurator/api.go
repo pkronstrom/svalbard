@@ -1,6 +1,7 @@
 package configurator
 
 import (
+	"cmp"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
@@ -24,6 +25,8 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/vault", s.vault)
 	mux.HandleFunc("POST /api/vault/index-strategy", s.indexStrategy)
 	mux.HandleFunc("POST /api/vault/atlas", s.atlas)
+	mux.HandleFunc("POST /api/vault/label", s.setLabel)
+	mux.HandleFunc("POST /api/vault/reveal", s.reveal)
 	mux.HandleFunc("GET /api/vaults/ready", s.ready)
 	mux.HandleFunc("POST /api/vaults/eject", s.eject)
 	mux.HandleFunc("POST /api/drafts/open", s.openVault)
@@ -133,7 +136,7 @@ func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 			if sum, err := s.deps.Summary(root); err != nil {
 				info.Error = err.Error()
 			} else {
-				info.Name, info.Preset, info.Items, info.Installed, info.Updates, info.UsedGB, info.FreeGB = sum.Name, sum.Preset, sum.Desired, sum.Realized, sum.Updates, sum.UsedGB, sum.FreeGB
+				info.Name, info.Preset, info.Items, info.Installed, info.Updates, info.UsedGB, info.FreeGB = cmp.Or(sum.Label, sum.Name), sum.Preset, sum.Desired, sum.Realized, sum.Updates, sum.UsedGB, sum.FreeGB
 			}
 		}
 		vaults = append(vaults, info)
@@ -147,13 +150,13 @@ func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 			info := recentInfo{Recent: rec, Available: err == nil}
 			if info.Available && s.deps.Summary != nil {
 				if sum, err := s.deps.Summary(rec.Root); err == nil {
-					info.Name, info.Items, info.Installed, info.UsedGB = sum.Name, sum.Desired, sum.Realized, sum.UsedGB
+					info.Name, info.Items, info.Installed, info.UsedGB = cmp.Or(sum.Label, sum.Name), sum.Desired, sum.Realized, sum.UsedGB
 				}
 			}
 			recents = append(recents, info)
 		}
 	}
-	writeJSON(w, 200, map[string]any{"volumes": vols, "vaults": vaults, "recents": recents, "drafts": drafts})
+	writeJSON(w, 200, map[string]any{"volumes": vols, "vaults": vaults, "recents": recents, "drafts": drafts, "host_platform": apply.HostPlatform()})
 }
 
 func (s *Server) catalog(w http.ResponseWriter, r *http.Request) {
@@ -197,6 +200,7 @@ func (s *Server) vault(w http.ResponseWriter, r *http.Request) {
 	}
 	if fs, err := volumes.Inspect(root); err == nil {
 		out["total_gb"] = float64(fs.TotalBytes) / (1 << 30)
+		out["disk"] = diskOf(fs)
 	}
 	writeJSON(w, 200, out)
 }
@@ -602,3 +606,81 @@ func (s *Server) forget(id string) {
 }
 
 var errEditionOfExisting = errors.New("an existing vault keeps its edition; change its recipes instead")
+
+// diskInfo is the disk a vault is on. Shared is set for this computer's own
+// disk, where most of the space belongs to other files.
+type diskInfo struct {
+	Name       string  `json:"name"`
+	MountPoint string  `json:"mount_point"`
+	TotalGB    float64 `json:"total_gb"`
+	FreeGB     float64 `json:"free_gb"`
+	Shared     bool    `json:"shared"`
+}
+
+func diskOf(fs volumes.Info) diskInfo {
+	shared := fs.MountPoint == "/" || fs.MountPoint == "/System/Volumes/Data" || fs.MountPoint == "/home"
+	name := filepath.Base(fs.MountPoint)
+	if shared {
+		name = "This computer's disk"
+	}
+	return diskInfo{Name: name, MountPoint: fs.MountPoint, TotalGB: float64(fs.TotalBytes) / (1 << 30), FreeGB: float64(fs.FreeBytes) / (1 << 30), Shared: shared}
+}
+
+// openRoot reports whether root is a vault open in the page: only those are
+// renamed or shown in the file manager.
+func (s *Server) openRoot(root string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	d, ok := s.drafts[vaultDraftID(root)]
+	return ok && !d.New
+}
+
+func (s *Server) setLabel(w http.ResponseWriter, r *http.Request) {
+	var req struct{ Root, Label string }
+	if !readJSON(w, r, &req) {
+		return
+	}
+	root := filepath.Clean(req.Root)
+	if s.deps.SetLabel == nil {
+		writeError(w, errUnsupported)
+		return
+	}
+	if !s.openRoot(root) {
+		writeError(w, errNoDraft)
+		return
+	}
+	if err := s.deps.SetLabel(r.Context(), root, req.Label); err != nil {
+		writeError(w, err)
+		return
+	}
+	s.mu.Lock()
+	if d, ok := s.drafts[vaultDraftID(root)]; ok {
+		d.Label = strings.TrimSpace(req.Label)
+	}
+	s.mu.Unlock()
+	if s.store != nil {
+		_ = s.store.TouchRecent(root, strings.TrimSpace(req.Label))
+	}
+	writeJSON(w, 200, map[string]string{"label": strings.TrimSpace(req.Label)})
+}
+
+func (s *Server) reveal(w http.ResponseWriter, r *http.Request) {
+	var req struct{ Root string }
+	if !readJSON(w, r, &req) {
+		return
+	}
+	root := filepath.Clean(req.Root)
+	if s.deps.Reveal == nil {
+		writeError(w, errUnsupported)
+		return
+	}
+	if !s.openRoot(root) {
+		writeError(w, errNoDraft)
+		return
+	}
+	if err := s.deps.Reveal(root); err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, 200, map[string]string{"shown": root})
+}

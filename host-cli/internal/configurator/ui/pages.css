@@ -262,3 +262,21 @@ fieldset.regional legend { width: 100%; margin-bottom: 6px; }
 .check-state.ok { color: var(--spine); }
 .check-state.not-yet { color: var(--ochre); }
 @media (max-width: 767px) { .downloads li.download { grid-template-columns: 18px minmax(0, 1fr) auto; } .downloads .bar.small { grid-column: 2 / -1; } .downloads .state-word { display: none; } }
+
+/* ── Overview: location, rename and the split bar ─────────────────── */
+.location { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 22px; padding-bottom: 18px; border-bottom: 1px solid var(--line); }
+.location .path { margin-top: 4px; font: 1rem/1.4 var(--mono); overflow-wrap: anywhere; }
+.location-actions { display: flex; gap: 8px; }
+.location-actions .ghost { min-height: 36px; padding: 6px 14px; font-size: .95rem; }
+.rename { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 18px; }
+.rename-input { max-width: 420px; font-size: 1.2rem; }
+.split-bar { display: flex; height: 12px; margin: 10px 0 8px; background: var(--tint); border: 1px solid var(--line); }
+.split-bar .vault { background: var(--spine); }
+.split-bar .other { background: var(--glacier); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-bottom: 26px; font: var(--label)/1.4 var(--mono); color: var(--muted); }
+.legend .key::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 7px; vertical-align: -1px; border: 1px solid var(--line); }
+.legend .vault::before { background: var(--spine); }
+.legend .other::before { background: var(--glacier); }
+.legend .free::before { background: var(--tint); }
+.platform-choice { margin: 26px 0 0; padding: 0; border: 0; }
+.platform-choice .meta { margin-bottom: 8px; }

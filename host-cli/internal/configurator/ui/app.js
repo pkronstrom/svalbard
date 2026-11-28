@@ -406,7 +406,7 @@ function draftIndex(page) {
     el("a", { class: "brand", href: "#/" }, el("strong", {}, "Svalbard"), el("small", {}, "Provisioner · Vol. II")),
     el("div", { class: "vault-id" },
       el("span", { class: "label" }, d.new ? "New vault" : "Current vault"),
-      el("h2", {}, d.new ? (presetOf(d.preset)?.Label || "New archive") : (sum?.Name || d.label || "Vault")),
+      el("h2", {}, d.new ? (presetOf(d.preset)?.Label || "New archive") : (sum?.Label || sum?.Name || d.label || "Vault")),
       el("span", { class: "meta" }, editionLine(d))),
     el("nav", { "aria-label": "Vault pages" }, el("ol", {}, links.map(([p, label], i) => el("li", { class: done(p) ? "done" : "" },
       el("a", { href: (d.new && (p === "recipes" || p === "review") ? "#/d/" + d.id + "/" : base) + p, "aria-current": p === page ? "page" : null,

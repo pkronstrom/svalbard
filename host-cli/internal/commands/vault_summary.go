@@ -15,7 +15,7 @@ import (
 // VaultSummary is a vault's state at a glance: what it holds, what is
 // pending, and the options it was made with.
 type VaultSummary struct {
-	Root, Name, Preset string
+	Root, Name, Label, Preset string
 	// Desired leaves out items with nothing to install on the vault's
 	// platforms when a catalog was given, so a synced vault reads as synced.
 	Desired, Realized, Pending, Updates, Withdrawn int
@@ -36,6 +36,7 @@ func SummarizeVault(root string, cat *catalog.Catalog) (VaultSummary, error) {
 	s := VaultSummary{
 		Root:          root,
 		Name:          m.Vault.Name,
+		Label:         m.Vault.Label,
 		LastApplied:   m.Realized.AppliedAt,
 		FreeGB:        volumes.FreeSpaceGB(root),
 		Platforms:     m.Desired.Options.HostPlatforms,

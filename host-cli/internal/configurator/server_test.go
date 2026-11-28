@@ -553,3 +553,50 @@ func TestANewDraftIsPlannedBeforeItHasATarget(t *testing.T) {
 		t.Fatalf("free space %v reported for a vault with no target", d.Plan.FreeGB)
 	}
 }
+
+func TestRenameSetsTheVaultLabel(t *testing.T) {
+	deps := testDeps(vaultWith("zim-wikem"))
+	var got []string
+	deps.SetLabel = func(_ context.Context, root, label string) error { got = append(got, root, label); return nil }
+	c := newTestServer(t, deps)
+	if code := c.do("POST", "/api/vault/label", `{"root":"/v","label":"Field kit"}`, nil); code != 404 {
+		t.Fatalf("renaming a vault that is not open: %d, want 404", code)
+	}
+	c.open("/v")
+	if code := c.do("POST", "/api/vault/label", `{"root":"/v","label":"Field kit"}`, nil); code != 200 {
+		t.Fatalf("rename: %d", code)
+	}
+	if !slices.Equal(got, []string{"/v", "Field kit"}) {
+		t.Fatalf("label set as %v", got)
+	}
+}
+
+func TestRevealOpensOnlyOpenVaults(t *testing.T) {
+	deps := testDeps(vaultWith("zim-wikem"))
+	var shown []string
+	deps.Reveal = func(path string) error { shown = append(shown, path); return nil }
+	c := newTestServer(t, deps)
+	if code := c.do("POST", "/api/vault/reveal", `{"root":"/etc"}`, nil); code != 404 || len(shown) != 0 {
+		t.Fatalf("revealing a folder that is no open vault: %d %v", code, shown)
+	}
+	c.open("/v")
+	if code := c.do("POST", "/api/vault/reveal", `{"root":"/v"}`, nil); code != 200 || !slices.Equal(shown, []string{"/v"}) {
+		t.Fatalf("reveal: %d %v", code, shown)
+	}
+}
+
+func TestVaultReportsItsDisk(t *testing.T) {
+	c := newTestServer(t, testDeps(vaultWith()))
+	var out struct {
+		Disk struct {
+			Name       string  `json:"name"`
+			MountPoint string  `json:"mount_point"`
+			TotalGB    float64 `json:"total_gb"`
+			Shared     bool    `json:"shared"`
+		} `json:"disk"`
+	}
+	c.do("GET", "/api/vault?root="+t.TempDir(), "", &out)
+	if out.Disk.MountPoint == "" || out.Disk.TotalGB <= 0 || out.Disk.Name == "" {
+		t.Fatalf("disk %+v", out.Disk)
+	}
+}
