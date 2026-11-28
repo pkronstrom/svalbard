@@ -1,6 +1,6 @@
 #!/bin/sh
-# Finder can start this script under Rosetta. Give the drive's run script
-# the architecture of its available runtime.
+# Finder can start this script under Rosetta. Start the drive's runtime with
+# the architecture it was built for.
 root=$(CDPATH= cd -P -- "$(dirname -- "$0")/../../.." && pwd -P) || exit 1
 arch=x86_64
 runtime="$root/.svalbard/runtime"
@@ -11,9 +11,12 @@ if [ "$(/usr/sbin/sysctl -in hw.optional.arm64)" = "1" ] ||
         arch=arm64
     fi
 fi
+# Start the runtime itself, as ./run does. macOS lets an unsigned app start a
+# program on a removable volume but not read files there, so /bin/sh would
+# fail to open the run script with "Operation not permitted".
 launch() (
     cd "$root" || exit 1
-    exec /usr/bin/arch "-$arch" /bin/sh -c 'exec ./run launch'
+    DRIVE_ROOT=$root exec /usr/bin/arch "-$arch" "$runtime/macos-$arch/svalbard-drive" launch
 )
 open_tray() {
     [ "${SVALBARD_NO_TRAY:-}" != 1 ] || return 0
@@ -22,7 +25,7 @@ open_tray() {
         "$tray" -root "$root" -runtime "$runtime/macos-$arch/svalbard-drive" >/dev/null 2>&1 || :
     fi
 }
-if [ -x "$root/run" ]; then
+if [ -x "$runtime/macos-$arch/svalbard-drive" ]; then
     if message=$(launch 2>&1); then
         open_tray
         exit 0
@@ -32,7 +35,7 @@ if [ -x "$root/run" ]; then
         *"/svalbard-drive:"*) message="The Mac drive runtime could not run. Apply the web-launcher recipe for this Mac. $message" ;;
     esac
 else
-    message="Keep Svalbard.app beside the existing vault’s executable run file and apply the web-launcher recipe. If macOS isolated the app, use a trusted local copy of the complete vault."
+    message="Keep Svalbard.app in the vault folder, beside its run file. This vault needs its Mac runtime: apply the web-launcher recipe with the Svalbard host. If macOS isolated the app, use a trusted local copy of the complete vault."
 fi
 /usr/bin/osascript - "$message" <<'APPLESCRIPT'
 on run argv

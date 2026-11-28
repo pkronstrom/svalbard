@@ -66,8 +66,11 @@ type WizardConfig struct {
 	// at its nearest existing parent; nil leaves a typed path unmeasured.
 	FreeSpace   func(path string) float64
 	StartAtStep int
-	InitVault   InitFunc                    // called after review confirm
-	ResolveDeps DepResolver                 // nil = no dep resolution
+	InitVault   InitFunc    // called after review confirm
+	ResolveDeps DepResolver // nil = no dep resolution
+	// Companions returns the recipes that go with id; the picker pre-ticks
+	// them. Nil pre-ticks nothing.
+	Companions  func(id string) []string
 	RunApply    ApplyFunc                   // called to download content
 	RunIndex    IndexFunc                   // called to build search index after apply
 	ShouldIndex func(vaultPath string) bool // nil means automatic indexing is enabled

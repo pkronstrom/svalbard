@@ -71,10 +71,6 @@ func NewRootCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			defaults, err := catalog.LoadDepDefaultsAuto()
-			if err != nil {
-				return fmt.Errorf("loading dep defaults: %w", err)
-			}
 			var before, requested int
 			m, err := commands.EditDesired(cmd.Context(), vaultRoot, func(m *manifest.Manifest) error {
 				// An item this vault already holds can be selected again even after
@@ -85,7 +81,7 @@ func NewRootCommand() *cobra.Command {
 				if len(unknown) > 0 {
 					return fmt.Errorf("not in the catalog: %s; run \"svalbard catalog\" to list ids", strings.Join(unknown, ", "))
 				}
-				deps, missing := commands.RequiredDependencies(cat, defaults, ids)
+				deps, missing := commands.RequiredDependencies(cat, ids)
 				if len(missing) > 0 {
 					return fmt.Errorf("missing catalog recipes: %s", strings.Join(missing, ", "))
 				}
@@ -114,6 +110,13 @@ func NewRootCommand() *cobra.Command {
 			fmt.Fprintf(out, "Added %d item(s) to desired state (%s)\n", len(added), sizeOf(cat, added, m.Desired.Options.HostPlatforms))
 			if required := m.Desired.Items[requested:]; len(required) > 0 {
 				fmt.Fprintf(out, "Includes required: %s\n", strings.Join(required, ", "))
+			}
+			for _, s := range commands.Suggestions(cat, m.Desired.Items, added) {
+				label := "Goes with"
+				if s.Kind == "opens" {
+					label = "Also opens this"
+				}
+				fmt.Fprintf(out, "%s: %s (svalbard add %s)\n", label, s.ID, s.ID)
 			}
 			fmt.Fprintf(out, "Run %q to download\n", applyCommand(vaultFlag))
 			for _, warning := range commands.DrafterWarnings(cat, m.Desired.Items) {
@@ -160,10 +163,8 @@ func NewRootCommand() *cobra.Command {
 			}
 			out := cmd.OutOrStdout()
 			fmt.Fprintf(out, "Removed %d item(s) from desired state\n", removed)
-			if defaults, err := catalog.LoadDepDefaultsAuto(); err == nil {
-				if required := commands.StillRequired(cat, defaults, m.Desired.Items, ids); len(required) > 0 {
-					fmt.Fprintf(cmd.ErrOrStderr(), "warning: selected items still need %s\n", strings.Join(required, ", "))
-				}
+			if required := commands.StillRequired(cat, m.Desired.Items, ids); len(required) > 0 {
+				fmt.Fprintf(cmd.ErrOrStderr(), "warning: selected items still need %s\n", strings.Join(required, ", "))
 			}
 			for _, id := range ids {
 				if slices.Contains(withdrawn, id) {
@@ -464,12 +465,8 @@ func initWithoutWizard(cmd *cobra.Command, args []string, presetName string, add
 	if err != nil {
 		return err
 	}
-	defaults, err := catalog.LoadDepDefaultsAuto()
-	if err != nil {
-		return fmt.Errorf("loading dep defaults: %w", err)
-	}
 	remove, _ := cmd.Flags().GetStringSlice("remove")
-	ids, region, err := commands.ResolveInitSelection(cat, defaults, presetName, add, remove)
+	ids, region, err := commands.ResolveInitSelection(cat, presetName, add, remove)
 	if err != nil {
 		return err
 	}
@@ -613,7 +610,17 @@ func newCatalogCommand() *cobra.Command {
 			if len(entries) == 0 {
 				return fmt.Errorf("no catalog item matches %q", strings.Join(args, " "))
 			}
-			return commands.WriteCatalog(cmd.OutOrStdout(), entries)
+			if err := commands.WriteCatalog(cmd.OutOrStdout(), entries); err != nil {
+				return err
+			}
+			if len(args) == 1 {
+				if _, ok := cat.RecipeByID(args[0]); ok {
+					for _, line := range commands.RelationLines(cat, args[0]) {
+						fmt.Fprintln(cmd.OutOrStdout(), "  "+line)
+					}
+				}
+			}
+			return nil
 		},
 	}
 	cmd.Flags().Bool("json", false, "print the items as JSON")
@@ -773,11 +780,6 @@ func buildWizardConfig(prefillPath string, warn io.Writer) (hosttui.WizardConfig
 		return hosttui.WizardConfig{}, err
 	}
 
-	depDefaults, err := catalog.LoadDepDefaultsAuto()
-	if err != nil {
-		return hosttui.WizardConfig{}, fmt.Errorf("loading dep defaults: %w", err)
-	}
-
 	// Detect volumes
 	vols := volumes.Detect()
 	var wizVols []hosttui.Volume
@@ -810,8 +812,9 @@ func buildWizardConfig(prefillPath string, warn io.Writer) (hosttui.WizardConfig
 		PrefillPath: prefillPath,
 		FreeSpace:   volumes.FreeSpaceGB,
 		ResolveDeps: func(selectedIDs map[string]bool) (map[string]bool, []string) {
-			return cat.ResolveDepsChecked(selectedIDs, depDefaults)
+			return cat.ResolveDepsChecked(selectedIDs)
 		},
+		Companions: cat.Companions,
 		ForPlatforms: func(platforms []string) ([]hosttui.PresetOption, []hosttui.PackGroup) {
 			return wizardCatalog(cat, platforms)
 		},
@@ -830,7 +833,7 @@ func buildWizardConfig(prefillPath string, warn io.Writer) (hosttui.WizardConfig
 // wizardCatalog lists the presets and pack groups the wizard and browse
 // screens offer, with sizes estimated for a vault that targets platforms.
 func wizardCatalog(cat *catalog.Catalog, platforms []string) ([]hosttui.PresetOption, []hosttui.PackGroup) {
-	view := commands.BuildCatalogView(cat, nil, platforms)
+	view := commands.BuildCatalogView(cat, platforms)
 	var presetOpts []hosttui.PresetOption
 	for _, p := range view.Presets {
 		presetOpts = append(presetOpts, hosttui.PresetOption{
@@ -847,7 +850,7 @@ func wizardCatalog(cat *catalog.Catalog, platforms []string) ([]hosttui.PresetOp
 				item := view.Items[id]
 				pack.Sources = append(pack.Sources, hosttui.PackSource{
 					ID: item.ID, Type: item.Type, Strategy: item.Strategy,
-					Description: item.Description, SizeGB: item.SizeGB,
+					Description: item.Description, SizeGB: item.SizeGB, Notes: item.Relations,
 				})
 			}
 			group.Packs = append(group.Packs, pack)
@@ -866,6 +869,7 @@ func buildDashboardDeps(vaultFlag string, wizConfig *hosttui.WizardConfig) *host
 		deps.PackGroups = wizConfig.PackGroups
 		deps.Presets = wizConfig.Presets
 		deps.ResolveDeps = wizConfig.ResolveDeps
+		deps.Companions = wizConfig.Companions
 		if wizConfig.ForPlatforms != nil {
 			// Browse estimates sizes for the open vault's platforms.
 			if root, err := ResolveVaultRoot(vaultFlag); err == nil {

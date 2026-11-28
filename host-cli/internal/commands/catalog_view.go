@@ -10,7 +10,7 @@ import (
 // ItemView is one recipe as a person choosing a vault's contents reads it.
 type ItemView struct {
 	ID, Type, Strategy, Description, Summary, License string
-	Tags, Requires, InPresets                         []string
+	Tags, Requires, InPresets, Relations              []string
 	SizeGB                                            float64
 	PerPlatform                                       bool
 	PreviewURL, PreviewAlt                            string
@@ -46,9 +46,9 @@ type CatalogView struct {
 
 // BuildCatalogView arranges cat for a vault that targets platforms. Groups
 // hold the catalog's packs, with every recipe in no pack under "Other".
-// Each item's Requires lists what selecting it alone pulls in under
-// defaults, which may be nil.
-func BuildCatalogView(cat *catalog.Catalog, defaults catalog.DepDefaults, platforms []string) CatalogView {
+// Each item's Requires lists what selecting it alone pulls in, and its
+// Relations the tools, engines and companions it goes with.
+func BuildCatalogView(cat *catalog.Catalog, platforms []string) CatalogView {
 	view := CatalogView{Items: make(map[string]ItemView), Regions: cat.Regions()}
 	inPresets := make(map[string][]string)
 	for _, region := range view.Regions {
@@ -89,7 +89,7 @@ func BuildCatalogView(cat *catalog.Catalog, defaults catalog.DepDefaults, platfo
 	}
 	var loose []string
 	for _, item := range cat.AllRecipes() {
-		view.Items[item.ID] = itemView(cat, defaults, item, platforms, inPresets[item.ID])
+		view.Items[item.ID] = itemView(cat, item, platforms, inPresets[item.ID])
 		if !inPack[item.ID] {
 			loose = append(loose, item.ID)
 		}
@@ -113,7 +113,7 @@ func BuildCatalogView(cat *catalog.Catalog, defaults catalog.DepDefaults, platfo
 	return view
 }
 
-func itemView(cat *catalog.Catalog, defaults catalog.DepDefaults, item catalog.Item, platforms, presets []string) ItemView {
+func itemView(cat *catalog.Catalog, item catalog.Item, platforms, presets []string) ItemView {
 	v := ItemView{
 		ID: item.ID, Type: item.Type, Strategy: item.Strategy, Description: item.Description,
 		Tags: item.Tags, InPresets: slices.Clone(presets),
@@ -128,8 +128,7 @@ func itemView(cat *catalog.Catalog, defaults catalog.DepDefaults, item catalog.I
 			v.PreviewURL, v.PreviewAlt = item.Preview.Image.URL, item.Preview.Image.Alt
 		}
 	}
-	if defaults != nil {
-		v.Requires, _ = RequiredDependencies(cat, defaults, []string{item.ID})
-	}
+	v.Requires, _ = RequiredDependencies(cat, []string{item.ID})
+	v.Relations = RelationLines(cat, item.ID)
 	return v
 }

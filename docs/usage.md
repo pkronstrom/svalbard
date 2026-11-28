@@ -27,7 +27,7 @@ cd /Volumes/MyDrive && ./run
 
 Run `./run web` from the vault for a browser dashboard. The sidebar lists installed actions and HTML pages under the vault's `workspace/`. In the catalogue, filter installed items by name, description, tag, or format and view them by collection, under the menu's headings, or A–Z. Archives, documents, maps and apps open in the page when selected. AI clients and models open in the dashboard's terminal with their own command, such as `./run opencode` or `./run qwen-4b`; a model's **Chat in browser** opens it in Open WebUI. **Wiki** opens the SilverBullet Markdown editor when installed. **Serve everything** starts the vault's available services and provides a local link to browse drive files. **Share on local network** starts the file server on the network.
 
-`./run <name>` opens any menu entry directly, by one of its aliases or its id.
+`./run <name>` opens any menu entry directly, by one of its aliases or its id. `./run --help` lists the commands and each entry's name.
 
 Use the activity count near the foot of the rail to open the service drawer. **Full register** shows service state, endpoints, affected resources and recorded lifecycle events. Two archives sharing one Kiwix listener count as one running service. Stop or restart the whole listener from the register, or release a single archive from its Inspector. **Prepare for removal** pauses new launches, closes managed services and checks for remaining drive users. Close the dashboard and use the operating system’s eject command. A shared viewer such as the saved-apps workspace has one stop control. A catalogue row marked **Serving** uses a running service. Closing a reader lets it keep serving other tabs.
 

@@ -21,12 +21,15 @@ type recipeMetadata struct {
 	Tags        []string          `json:"tags"`
 	Viewer      map[string]string `json:"viewer,omitempty"`
 	Preview     *recipePreview    `json:"preview,omitempty"`
+	// Relations links this recipe to the other realized recipes.
+	Relations catalog.Relations `json:"relations"`
 }
 
 // writeRecipesMetadata writes catalog metadata for realized entries, keyed by
 // recipe ID. Without any, a stale file from an earlier apply is removed.
 func writeRecipesMetadata(ctx context.Context, root string, entries []manifest.RealizedEntry, recipes map[string]catalog.Item, notice func(string)) error {
 	path := filepath.Join(root, svalbardDir, recipesFile)
+	relations := relationsForEntries(entries, recipes)
 	out := make(map[string]recipeMetadata)
 	var previous map[string]recipeMetadata
 	previousLoaded := false
@@ -38,7 +41,7 @@ func writeRecipesMetadata(ctx context.Context, root string, entries []manifest.R
 		if !ok {
 			continue
 		}
-		meta := recipeMetadata{ID: recipe.ID, Type: recipe.Type, Description: recipe.Description, Tags: recipe.Tags}
+		meta := recipeMetadata{ID: recipe.ID, Type: recipe.Type, Description: recipe.Description, Tags: recipe.Tags, Relations: relations[entry.ID]}
 		if meta.Tags == nil {
 			meta.Tags = []string{}
 		}

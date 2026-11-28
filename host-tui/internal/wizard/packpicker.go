@@ -25,12 +25,19 @@ type packPickerConfig struct {
 	explicitIDs map[string]bool
 	freeGB      float64
 	resolveDeps DepResolver
+	companions  func(id string) []string
 }
+
+// packReservedLines is the height around the tree: shell chrome, the detail
+// pane (up to four lines), the pre-tick notice and the size summary.
+const packReservedLines = 15
 
 // packPickerModel is the Bubble Tea sub-model for the pack picker sub-screen.
 type packPickerModel struct {
 	picker      tui.TreePicker
 	resolveDeps DepResolver
+	companions  *tui.CompanionTicker
+	notice      string // what the last toggle pre-ticked
 	missingIDs  []string
 	width       int
 	height      int
@@ -48,6 +55,7 @@ func newPackPicker(cfg packPickerConfig) packPickerModel {
 	m := packPickerModel{
 		picker:      tp,
 		resolveDeps: cfg.resolveDeps,
+		companions:  tui.NewCompanionTicker(cfg.companions),
 	}
 	m.recalcDeps()
 	return m
@@ -63,7 +71,7 @@ func (m *packPickerModel) recalcDeps() {
 		}
 	}
 	m.missingIDs = missingIDSlice(missing)
-	m.picker.ReserveLines = 10 + validationLines(m.width, packValidation(*m))
+	m.picker.ReserveLines = packReservedLines + validationLines(m.width, packValidation(*m))
 	m.picker.EnsureVisible()
 }
 
@@ -80,14 +88,19 @@ func (m packPickerModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.height = msg.Height
 		m.picker.Width = msg.Width
 		m.picker.Height = msg.Height
-		m.picker.ReserveLines = 10 + validationLines(m.width, packValidation(m))
+		m.picker.ReserveLines = packReservedLines + validationLines(m.width, packValidation(m))
 		m.picker.EnsureVisible()
 		return m, nil
 
 	case tea.KeyMsg:
 		// Let the shared picker handle navigation/toggle.
+		before := m.picker.UserSelection()
 		result := m.picker.UpdateWithResult(msg)
 		if result == tui.UpdateToggled {
+			m.notice = ""
+			if added := m.companions.Apply(&m.picker, before); len(added) > 0 {
+				m.notice = "  Also ticked: " + strings.Join(added, ", ") + " (goes with what you picked; untick to leave out)"
+			}
 			m.recalcDeps()
 		}
 		if result != tui.UpdateNone {
@@ -179,6 +192,14 @@ func (m packPickerModel) View() string {
 	}
 	b.WriteString(m.picker.RenderTree())
 	b.WriteString("\n")
+	if detail := m.picker.RenderDetail(); detail != "" {
+		b.WriteString(detail)
+		b.WriteString("\n")
+	}
+	if m.notice != "" {
+		b.WriteString(m.picker.Theme.Muted.Render(m.notice))
+		b.WriteString("\n")
+	}
 	b.WriteString(m.picker.RenderSizeSummary())
 	b.WriteString("\n")
 

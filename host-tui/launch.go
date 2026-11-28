@@ -449,6 +449,7 @@ func (m *appModel) newBrowse(readOnly bool) browse.Model {
 		}
 		cfg.SaveDesired = m.deps.SaveDesiredItems
 		cfg.ResolveDeps = m.deps.ResolveDeps
+		cfg.Companions = m.deps.Companions
 	}
 	return browse.New(cfg)
 }

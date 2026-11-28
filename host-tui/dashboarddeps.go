@@ -37,6 +37,8 @@ type DashboardDeps struct {
 	// ResolveDeps returns the dependencies a selection requires and the ones
 	// the catalog lacks, as the wizard's resolver does.
 	ResolveDeps func(selectedIDs map[string]bool) (autoDeps map[string]bool, missingIDs []string)
+	// Companions returns the recipes that go with id, for Browse to pre-tick.
+	Companions func(id string) []string
 
 	// RebuildForVault returns a new DashboardDeps targeting a different vault path.
 	// Used when the user opens a different vault via the Open Vault screen.

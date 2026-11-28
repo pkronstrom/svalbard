@@ -129,11 +129,13 @@ func TestMacBundleSelectsInstalledARMRuntimeUnderRosetta(t *testing.T) {
 		t.Fatal(err)
 	}
 	binary := filepath.Join(dir, "svalbard-drive")
-	if err := os.WriteFile(binary, []byte("#!/bin/sh\nexit 0\n"), 0755); err != nil {
+	// The app starts the runtime itself: an unsigned app cannot have /bin/sh
+	// read the run script on a removable volume.
+	record := "#!/bin/sh\nprintf '%s %s' \"$(/usr/bin/uname -m)\" \"$*\" > \"$DRIVE_ROOT/selected\"\n"
+	if err := os.WriteFile(binary, []byte(record), 0755); err != nil {
 		t.Fatal(err)
 	}
-	run := "#!/bin/sh\nprintf '%s %s' \"$(/usr/bin/uname -m)\" \"$*\" > \"$PWD/selected\"\n"
-	if err := os.WriteFile(filepath.Join(root, "run"), []byte(run), 0755); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "run"), []byte("#!/bin/sh\nexit 1\n"), 0755); err != nil {
 		t.Fatal(err)
 	}
 	wrapper := filepath.Join(root, "Svalbard.app", "Contents", "MacOS", "svalbard-launcher")

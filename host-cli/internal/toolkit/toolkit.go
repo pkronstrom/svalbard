@@ -271,6 +271,9 @@ type typeDefault struct {
 	ActionID  string
 	// ArgsFunc builds action args from an entry. Nil means no args.
 	ArgsFunc func(e manifest.RealizedEntry) map[string]string
+	// OpenWithTool lists the entry only when a realized tool opens its type,
+	// and opens it in the first such tool.
+	OpenWithTool bool
 }
 
 var typeDefaults = map[string]typeDefault{
@@ -278,7 +281,7 @@ var typeDefaults = map[string]typeDefault{
 	"pmtiles": {Group: "maps", Subheader: "Maps", ActionID: "maps"},
 	"gguf":    {Group: "local-ai", Subheader: "Chat Models", ActionID: "chat", ArgsFunc: func(e manifest.RealizedEntry) map[string]string { return map[string]string{"model": e.Filename} }},
 	"app":     {Group: "apps", Subheader: "Apps", ActionID: "apps", ArgsFunc: func(e manifest.RealizedEntry) map[string]string { return map[string]string{"app": e.ID} }},
-	"sqlite":  {Group: "tools", Subheader: "Data", ActionID: "apps", ArgsFunc: func(e manifest.RealizedEntry) map[string]string { return map[string]string{"app": "sqliteviz"} }},
+	"sqlite":  {Group: "tools", Subheader: "Data", ActionID: "apps", OpenWithTool: true},
 	"binary":  {Group: "tools", Subheader: "Tools"},
 }
 
@@ -317,8 +320,8 @@ type builtinCapability struct {
 const chatModelsOrder = 100000
 
 var builtinCapabilities = []builtinCapability{
-	{ID: "drive-frontpage", Group: "tools", Subheader: "Drive", Label: "Open Browser Dashboard",
-		Description: "Browse and launch installed content from the browser.", Order: 490, ActionID: "web",
+	{ID: "drive-frontpage", Group: "tools", Subheader: "Drive", Label: "Open the dashboard",
+		Description: "Serve the drive's dashboard in the background and open it in your browser.", Order: 490, ActionID: "web",
 		Aliases: []string{"web"}, Condition: func(s driveState) bool { return s.HasWebLauncher }},
 	// Search
 	{ID: "search-all", Group: "search", Label: "Search all content",
@@ -402,10 +405,7 @@ func writeActionsConfig(root string, entries []manifest.RealizedEntry, presetNam
 	var state driveState
 	hasChatModels := false
 	names := newRunNames()
-	installed := make(map[string]bool, len(entries))
-	for _, e := range entries {
-		installed[e.ID] = true
-	}
+	relations := relationsForEntries(entries, recipes)
 	// A recipe with a file per platform gets one row, not one per file.
 	listed := make(map[string]bool)
 
@@ -443,8 +443,8 @@ func writeActionsConfig(root string, entries []manifest.RealizedEntry, presetNam
 		if !ok {
 			continue
 		}
-		// A database opens in SQLiteViz, which is a recipe of its own.
-		if e.Type == "sqlite" && !installed["sqliteviz"] {
+		// A database is listed once a tool that opens it is installed.
+		if td.OpenWithTool && len(relations[e.ID].OpenedBy) == 0 {
 			continue
 		}
 
@@ -520,6 +520,8 @@ func writeActionsConfig(root string, entries []manifest.RealizedEntry, presetNam
 		var args map[string]string
 		if actionID == "agent" {
 			args = map[string]string{"client": e.ID}
+		} else if td.OpenWithTool {
+			args = map[string]string{"app": relations[e.ID].OpenedBy[0]}
 		} else if td.ArgsFunc != nil {
 			args = td.ArgsFunc(e)
 		}
@@ -839,4 +841,22 @@ func resolveDriveRuntimeDir() (string, error) {
 		return "", fmt.Errorf("resolve drive-runtime dir: runtime.Caller failed")
 	}
 	return filepath.Join(filepath.Dir(thisFile), "..", "..", "..", "drive-runtime"), nil
+}
+
+// relationsForEntries resolves the relations of the realized entries. An
+// entry the recipes don't define (a local import, a withdrawn recipe) takes
+// part with the type it was installed as, so a tool still opens it.
+func relationsForEntries(entries []manifest.RealizedEntry, recipes map[string]catalog.Item) map[string]catalog.Relations {
+	known := make(map[string]catalog.Item, len(recipes)+len(entries))
+	for id, recipe := range recipes {
+		known[id] = recipe
+	}
+	ids := make([]string, 0, len(entries))
+	for _, e := range entries {
+		if _, ok := known[e.ID]; !ok {
+			known[e.ID] = catalog.Item{ID: e.ID, Type: e.Type}
+		}
+		ids = append(ids, e.ID)
+	}
+	return catalog.ResolveRelations(known, ids)
 }

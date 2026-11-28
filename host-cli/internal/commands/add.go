@@ -84,14 +84,14 @@ func UnknownItems(cat *catalog.Catalog, ids []string) []string {
 // not already list, and the dependency ids the catalog does not have. Ids the
 // catalog does not know (local imports, withdrawn recipes) have no
 // dependencies.
-func RequiredDependencies(cat *catalog.Catalog, defaults catalog.DepDefaults, ids []string) (deps, missing []string) {
+func RequiredDependencies(cat *catalog.Catalog, ids []string) (deps, missing []string) {
 	selected := make(map[string]bool, len(ids))
 	for _, id := range ids {
 		if _, ok := cat.RecipeByID(id); ok {
 			selected[id] = true
 		}
 	}
-	auto, missing := cat.ResolveDepsChecked(selected, defaults)
+	auto, missing := cat.ResolveDepsChecked(selected)
 	for id := range auto {
 		deps = append(deps, id)
 	}

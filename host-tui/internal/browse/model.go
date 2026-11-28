@@ -27,6 +27,9 @@ type Config struct {
 	// ResolveDeps returns the dependencies a selection requires; nil skips
 	// dependency resolution.
 	ResolveDeps func(selectedIDs map[string]bool) (autoDeps map[string]bool, missingIDs []string)
+	// Companions returns the recipes that go with id; toggling id on
+	// pre-ticks them. Nil pre-ticks nothing.
+	Companions func(id string) []string
 }
 
 // PresetOption mirrors wizard.PresetOption for Browse's preset cycling.
@@ -44,6 +47,8 @@ type Model struct {
 	readOnly   bool
 	saveFunc   func(ids []string) error
 	resolve    func(map[string]bool) (map[string]bool, []string)
+	companions *tui.CompanionTicker
+	notice     string // what the last toggle pre-ticked
 
 	// Save prompt
 	showSavePrompt bool
@@ -71,7 +76,7 @@ func New(cfg Config) Model {
 		ShowAction:  cfg.SaveDesired != nil,
 		ActionLabel: "Save & review plan →",
 	})
-	tp.ReserveLines = 11 // detail(3) + summary(1) + shell chrome(7)
+	tp.ReserveLines = 13 // detail(4) + notice(1) + summary(1) + shell chrome(7)
 
 	m := Model{
 		picker:     tp,
@@ -80,6 +85,7 @@ func New(cfg Config) Model {
 		initialIDs: initialIDs,
 		readOnly:   cfg.SaveDesired == nil,
 		saveFunc:   cfg.SaveDesired,
+		companions: tui.NewCompanionTicker(cfg.Companions),
 		keys:       tui.DefaultKeyMap(),
 	}
 	if !m.readOnly {
@@ -124,8 +130,13 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 
 		// Let tree picker handle navigation/toggle first.
+		before := m.picker.UserSelection()
 		result := m.picker.UpdateWithResult(msg)
 		if result == tui.UpdateToggled {
+			m.notice = ""
+			if added := m.companions.Apply(&m.picker, before); len(added) > 0 {
+				m.notice = "  Also ticked: " + strings.Join(added, ", ") + " (goes with what you picked; untick to leave out)"
+			}
 			m.recalcDeps()
 		}
 		if result != tui.UpdateNone {
@@ -220,6 +231,10 @@ func (m Model) View() string {
 	body.WriteString(m.picker.RenderTree())
 	body.WriteString("\n")
 	body.WriteString(m.picker.RenderSizeSummary())
+	if m.notice != "" {
+		body.WriteString("\n")
+		body.WriteString(m.picker.Theme.Muted.Render(m.notice))
+	}
 
 	// Detail for focused item below the tree.
 	detail := m.picker.RenderDetail()

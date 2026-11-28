@@ -29,6 +29,9 @@ type PackSource struct {
 	Description string
 	SizeGB      float64
 	Unavailable bool // source is selected but absent from the current catalog
+	// Notes are short facts shown in the detail pane, such as the recipe's
+	// relations to other recipes.
+	Notes []string
 }
 
 // Row kinds for the flattened tree display.
@@ -681,6 +684,9 @@ func (tp *TreePicker) RenderDetail() string {
 		}
 		if src.Description != "" {
 			info += "\n" + tp.Theme.Muted.Render("  "+src.Description)
+		}
+		if len(src.Notes) > 0 {
+			info += "\n" + tp.Theme.Muted.Render("  "+strings.Join(src.Notes, " · "))
 		}
 		return info
 	}

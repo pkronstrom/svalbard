@@ -8,7 +8,7 @@ import (
 )
 
 func TestCatalogViewGroupsLikeTheWizard(t *testing.T) {
-	view := BuildCatalogView(catalog.NewTestCatalog(t), nil, nil)
+	view := BuildCatalogView(catalog.NewTestCatalog(t), nil)
 	var got []string
 	for _, g := range view.Groups {
 		for _, p := range g.Packs {
@@ -35,11 +35,7 @@ func TestItemViewDetails(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defaults, err := catalog.LoadDepDefaultsAuto()
-	if err != nil {
-		t.Fatal(err)
-	}
-	item := BuildCatalogView(cat, defaults, nil).Items["wikiciv"]
+	item := BuildCatalogView(cat, nil).Items["wikiciv"]
 	if item.License == "" || item.Summary == "" || len(item.Tags) == 0 {
 		t.Fatalf("details missing: %+v", item)
 	}

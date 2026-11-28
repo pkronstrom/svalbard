@@ -46,10 +46,6 @@ func NewDeps() (Deps, error) {
 	if err != nil {
 		return Deps{}, err
 	}
-	defaults, err := catalog.LoadDepDefaultsAuto()
-	if err != nil {
-		return Deps{}, err
-	}
 	vaultCatalog := func(root string) (*catalog.Catalog, error) {
 		return commands.LoadVaultCatalog(io.Discard, root)
 	}
@@ -67,7 +63,7 @@ func NewDeps() (Deps, error) {
 	}
 	return Deps{
 		Catalog: func(platforms []string) (commands.CatalogView, error) {
-			return commands.BuildCatalogView(base, defaults, platforms), nil
+			return commands.BuildCatalogView(base, platforms), nil
 		},
 		Volumes: func() []volumes.Volume {
 			return append(volumes.Detect(), volumes.HomeSvalbardVolume())
@@ -82,7 +78,7 @@ func NewDeps() (Deps, error) {
 			return commands.DescribeDraft(root, withCatalog(root), m, items, platforms)
 		},
 		Resolve: func(ids map[string]bool) (map[string]bool, []string) {
-			return base.ResolveDepsChecked(ids, defaults)
+			return base.ResolveDepsChecked(ids)
 		},
 		Edit: commands.EditDesired,
 		Lock: commands.LockVault,

@@ -1,5 +1,6 @@
 id: sqliteviz
 type: app
+opens: [sqlite]
 display_group: tools
 tags: [data, database]
 depth: reference-only

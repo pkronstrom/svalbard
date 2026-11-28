@@ -1,5 +1,6 @@
 id: kiwix-serve
 type: binary
+serves: [zim]
 display_group: tools
 tags:
 - general-reference
