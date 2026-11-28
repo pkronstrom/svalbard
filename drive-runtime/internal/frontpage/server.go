@@ -453,7 +453,7 @@ func (d *dashboard) runSearch(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, struct {
 			Hits    []hit  `json:"hits"`
 			Status  string `json:"status,omitempty"`
-			Mode    string `json:"mode"`    // the mode that was asked for
+			Mode    string `json:"mode"`    // the mode used, keyword when meaning was asked of a drive without it
 			Meaning bool   `json:"meaning"` // whether this drive can search by meaning
 		}{hits, result.Status, string(mode), s.Info().BestMode == search.ModeHybrid})
 		return nil

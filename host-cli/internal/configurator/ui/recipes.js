@@ -33,8 +33,9 @@ const names = (ids) => ids.length > 3 ? ids.slice(0, 3).map(labelOf).join(", ") 
 // ticked: tools that stay because something needs them, and tools added or
 // dropped with it.
 async function toggle(ids, on, focusID) {
-  const before = new Set(app.draft.items);
-  await change("/items", { ids, on });
+  const previous = await change("/items", { ids, on });
+  if (!previous) return; // the failure is on the banner
+  const before = new Set(previous.items);
   const after = new Set(app.draft.items);
   const notes = [];
   if (!on) {
@@ -140,7 +141,7 @@ export function renderRecipes() {
     search.timer = setTimeout(() => go(location.hash.slice(1)), 180);
   });
   const groups = (app.catalog.Groups || []).map((g) => group(g, d, filtering)).filter(Boolean);
-  const base = d.new ? "#/d/" + d.id : "#/d/" + d.id;
+  const base = "#/d/" + d.id;
   setTimeout(() => { if (app.ui.filter && document.activeElement === document.body) { const s = $("#main input[type=search]"); s && (s.focus(), s.setSelectionRange(s.value.length, s.value.length)); } });
   return shell({
     page: "recipes", folio: [d.new ? "Assembly / 03" : "Vault / Recipes", plural(d.items.length, "recipe") + " chosen"],

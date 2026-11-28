@@ -69,7 +69,8 @@ async function stopSearchReader(stop) {
 
 // Meaning search starts an embedding model on the drive, which takes a few
 // seconds the first time and holds memory; it is asked for, not assumed.
-let searchMeaning = sessionStorage.getItem("svalbard-search-meaning") === "1";
+let searchMeaning = false;
+try { searchMeaning = sessionStorage.getItem("svalbard-search-meaning") === "1"; } catch {} // storage may be off
 
 // itemMatches lists the drive's items whose words hold every term.
 function itemMatches(query) {
@@ -83,7 +84,7 @@ function meaningControl(available) {
   if (!available) return;
   const toggle = button(searchMeaning ? "Keyword search only" : "Search by meaning too", "text-button", () => {
     searchMeaning = !searchMeaning;
-    sessionStorage.setItem("svalbard-search-meaning", searchMeaning ? "1" : "");
+    try { sessionStorage.setItem("svalbard-search-meaning", searchMeaning ? "1" : ""); } catch {}
     runSearch();
   });
   holder.replaceChildren(searchMeaning ? "Also matching by meaning. " : "Matching words. Meaning search finds related articles; its first search takes a few seconds. ", toggle);

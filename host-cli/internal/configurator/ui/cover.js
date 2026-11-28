@@ -17,18 +17,13 @@ export async function createDraft({ preset = "", target = "", step = "" } = {}) 
 }
 
 // openFolder opens the vault in a folder, or in its svalbard folder.
-async function openFolder(path) {
-  const inner = path.replace(/\/$/, "") + "/svalbard";
-  try {
-    const d = await api("POST", "/api/drafts/open", { root: path });
-    app.draft = d; app.vault = null;
-    go("/d/" + d.id + "/overview");
-  } catch {
-    openVault(inner);
-  }
+function openFolder(path) {
+  return openVault(path, path.replace(/\/$/, "") + "/svalbard");
 }
 
-async function openVault(root) {
+// openVault opens the vault at root. When there is no vault there and
+// fallback is given, it tries fallback; any other refusal is shown as is.
+async function openVault(root, fallback) {
   try {
     const d = await api("POST", "/api/drafts/open", { root });
     app.draft = d;
@@ -43,6 +38,7 @@ async function openVault(root) {
           openVault(root);
         } }, "Discard them and open"));
     }
+    if (fallback && error.status !== 401 && error.status !== 409) return openVault(fallback);
     fail(error);
   }
 }

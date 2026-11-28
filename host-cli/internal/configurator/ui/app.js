@@ -131,18 +131,31 @@ export async function refreshVault() {
   app.vault = { root: app.draft.root, ...(await api("GET", "/api/vault?root=" + encodeURIComponent(app.draft.root)).catch(() => ({}))) };
 }
 
-// change sends a change to the shown draft and re-renders.
-export async function change(path, body) {
-  try {
-    app.draft = await api("POST", "/api/drafts/" + app.draft.id + path, { rev: app.draft.rev, ...body });
-    await render();
-  } catch (error) {
-    if (error.status === 409 && /another tab/.test(error.message)) {
-      await loadDraft(app.draft.id);
-      banner(error.message);
-      render();
-    } else fail(error);
-  }
+// change sends a change to the shown draft and re-renders. Changes go one
+// at a time, each with the revision the last one returned, so quick clicks
+// are not mistaken for another tab. It resolves to the draft as it was just
+// before the change, or null when the change was not saved.
+let changing = Promise.resolve();
+export function change(path, body) {
+  const id = app.draft.id;
+  const run = changing.then(async () => {
+    if (!app.draft || app.draft.id !== id) return null;
+    const before = app.draft;
+    try {
+      app.draft = await api("POST", "/api/drafts/" + id + path, { rev: app.draft.rev, ...body });
+      await render();
+      return before;
+    } catch (error) {
+      if (error.status === 409 && /another tab/.test(error.message)) {
+        await loadDraft(id);
+        banner(error.message);
+        render();
+      } else fail(error);
+      return null;
+    }
+  });
+  changing = run.catch(() => null);
+  return changing;
 }
 
 function offerRebase(outside) {
@@ -215,18 +228,19 @@ let stream = null;
 // returns the error when the server refuses, for callers that show it in
 // place; without onError the error goes to the banner.
 export async function startJob(kind, extra = {}, onError = fail) {
+  const d = app.draft; // the vault the job is for, even if the page moves on
   const body = { kind, ...extra };
-  if (kind === "sync") Object.assign(body, { draft: app.draft.id, rev: app.draft.rev });
-  else body.root = app.draft.root;
+  if (kind === "sync") Object.assign(body, { draft: d.id, rev: d.rev });
+  else body.root = d.root;
   try {
     const view = await api("POST", "/api/jobs", body);
     banner("");
     // The plan as reviewed is the list Operations shows, item by item.
-    const detail = (app.draft.plan && app.draft.plan.Detail) || {};
-    const planned = kind === "sync" ? [...(detail.download || []), ...app.draft.updates.map((id) => ({ id, size_gb: (app.draft.available.find((u) => u.id === id) || {}).size_gb || 0, replace: true }))] : [];
+    const detail = (d.plan && d.plan.Detail) || {};
+    const planned = kind === "sync" ? [...(detail.download || []), ...d.updates.map((id) => ({ id, size_gb: ((d.available || []).find((u) => u.id === id) || {}).size_gb || 0, replace: true }))] : [];
     app.job = { root: view.root, kind, request: body, planned, removing: kind === "sync" ? detail.remove || [] : [], items: new Map(), log: [], state: "running", error: "", since: 0 };
     watchJob(view.root, true);
-    go("/d/" + app.draft.id + "/ops");
+    if (app.draft === d) go("/d/" + d.id + "/ops");
     return null;
   } catch (error) { onError(error); return error; }
 }
@@ -242,9 +256,14 @@ export function watchJob(root, fresh) {
 
 async function follow(mine) {
   const job = app.job;
+  // A job seen running finishes here; one that had already finished when
+  // the page connected was reported then, so it is not reported again.
+  let sawRunning = job.state === "running";
   try {
     const response = await fetch("/api/events?root=" + encodeURIComponent(mine.root) + "&since=" + job.since, {
       headers: { "X-Svalbard-Key": key }, signal: mine.controller.signal });
+    if (response.status === 401) return sessionEnded();
+    if (!response.ok) throw new Error("events: " + response.status);
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
     let buffer = "";
@@ -257,6 +276,7 @@ async function follow(mine) {
       for (const frame of frames) {
         const data = frame.split("\n").find((line) => line.startsWith("data: "));
         if (data) applyEvent(job, JSON.parse(data.slice(6)));
+        sawRunning = sawRunning || job.state === "running";
       }
       paintJob();
     }
@@ -264,7 +284,10 @@ async function follow(mine) {
     if (error.name !== "AbortError") banner("Lost contact with the Assembly Room. Is svalbard launch still running?", "error");
     return;
   }
-  if (job.state && job.state !== "running") await jobFinished(job);
+  if (job.state && job.state !== "running") {
+    if (sawRunning) await jobFinished(job);
+    else paintJob();
+  }
 }
 
 function applyEvent(job, ev) {
@@ -292,10 +315,14 @@ async function jobFinished(job) {
     banner("The drive was removed or replaced, so the work stopped. Your staged changes are kept.", "error");
     return render();
   }
-  // A created vault's draft now goes by the vault's id.
+  // A created vault's draft now goes by the vault's id. The page may have
+  // moved to another vault meanwhile; that one stays shown.
+  if (!app.draft || app.draft.root !== job.root) return paintJob();
+  const onOps = route().page === "ops";
   const opened = await api("POST", "/api/drafts/open", { root: job.root }).catch(() => null);
+  if (!app.draft || app.draft.root !== job.root) return paintJob();
   if (opened) { app.draft = opened; await refreshVault(); }
-  if (job.state === "done" && route().page === "ops") return go("/d/" + app.draft.id + "/done");
+  if (job.state === "done" && onOps && route().page === "ops") return go("/d/" + app.draft.id + "/done");
   render();
 }
 
@@ -337,7 +364,9 @@ export async function render() {
     if (r.kind === "cover" || r.kind === "open") {
       app.state = await api("GET", "/api/state");
       if (mine !== rendering) return;
-      return mount(r.kind === "cover" ? await renderCover() : renderOpen());
+      const view = r.kind === "cover" ? await renderCover() : renderOpen();
+      if (mine !== rendering) return; // a newer navigation won meanwhile
+      return mount(view);
     }
     if (!app.draft || app.draft.id !== r.id) await loadDraft(r.id);
     else {
@@ -347,7 +376,9 @@ export async function render() {
     }
     if (mine !== rendering) return;
     const screen = pages[r.page] || renderOverview;
-    mount(await screen());
+    const view = await screen();
+    if (mine !== rendering) return;
+    mount(view);
   } catch (error) {
     if (error.status === 404) { banner("That draft is gone. Open the vault again.", "error"); return go("/"); }
     if (error.status !== 401) { mount(shell({ title: "Something went wrong", body: [el("p", {}, error.message)] })); }

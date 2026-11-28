@@ -76,7 +76,7 @@ export async function renderReview() {
       el("dl", { class: "facts review-facts" },
         el("dt", { class: "label" }, "Target"), el("dd", {}, d.root || "Not chosen yet",
           d.new && d.target.path ? el("span", { class: "meta" }, " · " + d.target.volume + " · " + d.target.fs_type + " · checked again before writing") : null),
-        preset ? [el("dt", { class: "label" }, "Edition"), el("dd", {}, (preset.Label || preset.Name) + (d.changes && !d.new ? "" : ""))] : null,
+        preset ? [el("dt", { class: "label" }, "Edition"), el("dd", {}, preset.Label || preset.Name)] : null,
         el("dt", { class: "label" }, "Writes"), el("dd", {}, d.new ? "Creates the vault: its folders, settings and list of recipes. Downloading them is the next step, when you choose." : "Saves the selection, downloads and removes what it lists, then rebuilds the search index")),
       el("dl", { class: "figures-row review-figures" },
         el("div", {}, el("dt", { class: "label" }, "Download"), el("dd", {}, gb((detail.download_gb || 0) + replace.reduce((s, u) => s + (u.size_gb || 0), 0)))),
@@ -96,7 +96,7 @@ export async function renderReview() {
       remove.length ? el("label", { class: "check confirm-remove" }, confirm, el("span", {}, "Also remove " + plural(remove.length, "item") + " (" + gb(detail.remove_gb || 0) + ") from the drive")) : null,
     ],
     status: d.new ? "Nothing written yet" : plural(d.changes, "change") + " staged · nothing written yet",
-    actions: [action(d.new ? "#/d/" + d.id + "/recipes" : "#/d/" + d.id + "/recipes", "Back to recipes"), go_],
+    actions: [action("#/d/" + d.id + "/recipes", "Back to recipes"), go_],
   });
 }
 

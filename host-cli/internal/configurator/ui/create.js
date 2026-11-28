@@ -2,6 +2,7 @@
 // from. Both only change the draft; nothing is written until Review.
 import { app, el, icon, gb, bytes, api, fail, go, shell, change, presetOf, banner, action, plural, collectionOf } from "/app.js";
 import { pickFolder } from "/picker.js";
+import { platformNames } from "/overview.js";
 
 function stage(name) {
   if (app.draft.stage !== name) api("POST", "/api/drafts/" + app.draft.id + "/stage", { stage: name }).catch(() => {});
@@ -28,7 +29,6 @@ async function setTarget(path) {
   }
 }
 
-const PLATFORMS = { "macos-arm64": "Mac, Apple silicon", "macos-x86_64": "Mac, Intel", "linux-x86_64": "Linux, x86-64", "linux-arm64": "Linux, ARM" };
 
 // platformChoice lets a new vault carry programs for other computers too;
 // this computer is ticked from the start.
@@ -37,7 +37,7 @@ function platformChoice(d, host) {
   return el("fieldset", { class: "platform-choice" },
     el("legend", { class: "label section-label" }, "Computers it runs on"),
     el("p", { class: "meta" }, "Programs on the vault are downloaded for each computer ticked here."),
-    el("div", { class: "platforms" }, Object.entries(PLATFORMS).map(([id, label]) => el("label", { class: "check" },
+    el("div", { class: "platforms" }, Object.entries(platformNames).map(([id, label]) => el("label", { class: "check" },
       el("input", { type: "checkbox", checked: chosen.has(id), disabled: chosen.size === 1 && chosen.has(id),
         onchange: (e) => { e.target.checked ? chosen.add(id) : chosen.delete(id); change("/items", { ids: [], on: true, platforms: [...chosen] }); } }),
       el("span", {}, label, id === host ? el("span", { class: "meta" }, " · this computer") : null)))));
