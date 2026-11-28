@@ -410,7 +410,7 @@ function draftIndex(page) {
         d.new && d.target.path ? el("dd", {}, (d.target.volume || "") + " · " + d.target.fs_type + " · " + bytes(d.target.free_bytes) + " free") : null,
         !d.new && sum ? el("dd", {}, gb(sum.UsedGB) + " installed · " + gb(sum.FreeGB) + " free") : null),
       el("dl", {}, el("dt", { class: "label" }, "Draft"),
-        el("dd", {}, d.new ? plural(d.items.length, "recipe") + " chosen · nothing written yet"
+        el("dd", {}, d.new ? plural(d.items.length, "recipe") + " chosen · about " + gb(draftSize(d).size)
           : d.changes ? plural(d.changes, "change") + " staged" : "No changes staged")),
       el("a", { class: "link", href: "#/" }, icon("back"), "All vaults")));
 }
@@ -433,11 +433,27 @@ export function shell({ page = "", folio = [], title, subtitle, body = [], statu
   return { indexed: indexed && !!d, nodes };
 }
 
+// draftSize estimates what the draft takes and whether it fits: for a new
+// vault its download, for an existing one the vault after the staged
+// changes. free is unknown (null) until there is a target.
+export function draftSize(d) {
+  const detail = (d.plan && d.plan.Detail) || {};
+  const download = detail.download_gb || 0, removed = detail.remove_gb || 0;
+  const used = d.new ? 0 : ((app.vault && app.vault.summary && app.vault.summary.UsedGB) || 0);
+  const size = used + download - removed;
+  const free = d.root ? (d.plan.FreeGB || 0) - download + removed : null;
+  return { size, free, over: free !== null && free < 0 };
+}
+
 export function draftStatus() {
   const d = app.draft;
   if (!d) return "";
-  if (d.new) return "New vault · nothing written yet";
-  return d.changes ? plural(d.changes, "change") + " staged · nothing written yet" : "Draft · no changes staged";
+  const { size, free, over } = draftSize(d);
+  const fit = over ? el("span", { class: "warn" }, " · " + gb(-free) + " more than the drive has free")
+    : free !== null ? " · " + gb(free) + " free afterwards" : "";
+  if (d.new) return [plural(d.items.length, "recipe") + " · about " + gb(size), fit, " · nothing written yet"];
+  if (!d.changes) return ["Draft · no changes staged · " + gb(size) + " on the drive"];
+  return [plural(d.changes, "change") + " staged · about " + gb(size) + " after changes", fit, " · nothing written yet"];
 }
 
 // The skip link focuses the main panel without leaving the screen: the
