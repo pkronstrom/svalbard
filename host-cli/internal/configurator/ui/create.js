@@ -79,6 +79,7 @@ function editionContents(p) {
   const rows = [...groups.entries()].map(([name, items]) => ({ name, items, size: items.reduce((s, it) => s + (it.SizeGB || 0), 0) }))
     .sort((a, b) => b.size - a.size);
   return el("div", { class: "edition-contents" },
+    el("p", { class: "meta" }, "Tools required by recipes are added automatically."),
     el("dl", {}, rows.map((g) => {
       const names = g.items.sort((a, b) => (b.SizeGB || 0) - (a.SizeGB || 0)).map((it) => it.Label || it.ID);
       return [el("dt", {}, g.name, el("span", { class: "num" }, plural(g.items.length, "recipe") + " · " + gb(g.size))),
