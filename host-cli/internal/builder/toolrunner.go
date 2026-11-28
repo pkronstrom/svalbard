@@ -7,7 +7,6 @@ import (
 	"encoding/hex"
 	"fmt"
 	"os/exec"
-	"path/filepath"
 	"strings"
 	"time"
 )
@@ -81,8 +80,6 @@ func dockerRun(ctx context.Context, args ...string) (*exec.Cmd, error) {
 	cmd.WaitDelay = 10 * time.Second
 	return cmd, nil
 }
-
-func toolArg(path string) string { return filepath.Clean(path) }
 
 func isIdentifier(name string) bool {
 	if name == "" {

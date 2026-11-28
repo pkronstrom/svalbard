@@ -1,7 +1,6 @@
 package apply
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -10,7 +9,6 @@ import (
 	"maps"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -872,7 +870,7 @@ func downloadItem(ctx context.Context, root, id string, recipe catalog.Item, onP
 func downloadPlatformItems(ctx context.Context, root, id string, recipe catalog.Item, targetPlatforms []string, onProgress downloader.ProgressFunc) ([]manifest.RealizedEntry, error) {
 	targets := targetPlatforms
 	if len(targets) == 0 {
-		targets = hostPlatformCandidates()
+		targets = []string{hostPlatform()}
 	}
 
 	var entries []manifest.RealizedEntry
@@ -906,25 +904,6 @@ func downloadPlatformItems(ctx context.Context, root, id string, recipe catalog.
 		return nil, fmt.Errorf("no download URL for %s on any target platform %v (available: %v)", id, targets, slices.Collect(maps.Keys(recipe.Platforms)))
 	}
 	return entries, nil
-}
-
-func hostPlatformCandidates() []string {
-	goos := runtime.GOOS
-	goarch := runtime.GOARCH
-	archName := goarch
-	if goarch == "amd64" {
-		archName = "x86_64"
-	}
-
-	candidates := []string{goos + "-" + archName}
-	if goos == "darwin" {
-		candidates = append(candidates, "macos-"+archName)
-	} else if goos == "linux" {
-		if goarch == "arm64" {
-			candidates = append(candidates, goos+"-aarch64")
-		}
-	}
-	return candidates
 }
 
 // fetchAndRecord downloads a file and returns a RealizedEntry.
@@ -1060,65 +1039,6 @@ func isPlatformIORecipe(recipe catalog.Item) bool {
 	}
 	return false
 }
-
-func buildItem(ctx context.Context, root, id string, recipe catalog.Item) (manifest.RealizedEntry, error) {
-	family := recipe.Build.Family
-	typeDir := catalog.TypeDirs[recipe.Type]
-	filename := recipe.Filename
-	if filename == "" && recipe.Build != nil {
-		filename = id + "." + recipe.Type
-	}
-	destPath := filepath.Join(root, typeDir, filename)
-
-	if err := os.MkdirAll(filepath.Dir(destPath), 0o755); err != nil {
-		return manifest.RealizedEntry{}, err
-	}
-
-	slog.Info("building via docker", "id", id, "family", family)
-
-	builderScript := fmt.Sprintf("recipes/builders/%s.py", strings.ReplaceAll(family, "-", "_"))
-
-	args := []string{
-		"docker", "run", "--rm",
-		"-v", root + ":/vault",
-		"-v", filepath.Join(root, "..") + "/recipes/builders:/builders:ro",
-		builder.DefaultDockerImage,
-		"python3", "/builders/" + filepath.Base(builderScript),
-		"--output", "/vault/" + filepath.Join(typeDir, filename),
-	}
-
-	cmd := exec.CommandContext(ctx, args[0], args[1:]...)
-	var outputBuf bytes.Buffer
-	cmd.Stderr = &outputBuf
-	cmd.Stdout = &outputBuf
-	if err := cmd.Run(); err != nil {
-		// Include first 200 chars of output for context.
-		detail := outputBuf.String()
-		if len(detail) > 200 {
-			detail = detail[:200] + "..."
-		}
-		return manifest.RealizedEntry{}, fmt.Errorf("building %s: %w\n%s", id, err, strings.TrimSpace(detail))
-	}
-
-	fileInfo, err := os.Stat(destPath)
-	if err != nil {
-		return manifest.RealizedEntry{}, fmt.Errorf("stat built artifact %s: %w", destPath, err)
-	}
-
-	sha256, _ := downloader.ComputeSHA256(destPath)
-
-	return manifest.RealizedEntry{
-		ID:             id,
-		Type:           recipe.Type,
-		Filename:       filename,
-		RelativePath:   filepath.Join(typeDir, filename),
-		SizeBytes:      fileInfo.Size(),
-		ChecksumSHA256: sha256,
-		SourceStrategy: "build",
-	}, nil
-}
-
-var execCommand = exec.Command
 
 // writeEmbeddingSidecar writes a .embedding.json next to a downloaded gguf-embed
 // model so the indexer and search runtime can discover embedding params without

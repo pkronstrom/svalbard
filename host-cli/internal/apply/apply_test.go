@@ -950,3 +950,24 @@ func TestRemoveFailureKeepsEntry(t *testing.T) {
 		t.Errorf("file gone: %v", err)
 	}
 }
+
+// With no host platforms chosen, a platform binary is fetched once, for this
+// computer, not once per spelling of its platform name.
+func TestEmptyHostPlatformsFetchesOnce(t *testing.T) {
+	useMockHTTPResponses(t, map[string]string{
+		"/macos-arm64.bin": "a", "/macos-x86_64.bin": "b", "/linux-arm64.bin": "c", "/linux-x86_64.bin": "d",
+	})
+	recipe := catalog.Item{ID: "tool", Type: "binary", Platforms: map[string]string{
+		"macos-arm64":  "https://h.example/macos-arm64.bin",
+		"macos-x86_64": "https://h.example/macos-x86_64.bin",
+		"linux-arm64":  "https://h.example/linux-arm64.bin",
+		"linux-x86_64": "https://h.example/linux-x86_64.bin",
+	}}
+	entries, err := downloadPlatformItems(context.Background(), t.TempDir(), recipe.ID, recipe, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 {
+		t.Fatalf("entries = %+v, want one", entries)
+	}
+}

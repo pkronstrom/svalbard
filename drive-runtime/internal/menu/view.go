@@ -329,14 +329,6 @@ func shortSearchText(text string, width int) string {
 	return lipgloss.NewStyle().MaxWidth(width-1).Render(text) + "…"
 }
 
-func renderSearchResultSnippet(m Model, snippet string, selected bool) string {
-	value := "    " + snippet
-	if selected {
-		return m.theme.SelectedMuted.Render(value)
-	}
-	return m.theme.Muted.Render(value)
-}
-
 func renderTopLevelView(b *strings.Builder, m Model) {
 	visible := m.VisibleGroups()
 	keys := tui.DefaultKeyMap()

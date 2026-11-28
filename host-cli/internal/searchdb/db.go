@@ -727,12 +727,6 @@ func (d *DB) InsertChunkEmbeddings(chunks []ChunkEmbedding) error {
 	return tx.Commit()
 }
 
-// DeleteAllEmbeddings removes all stored embeddings.
-func (d *DB) DeleteAllEmbeddings() error {
-	_, err := d.db.Exec("DELETE FROM embeddings")
-	return err
-}
-
 // EmbeddingDims returns the dimension count from the first stored vector (4 bytes per float32).
 func (d *DB) EmbeddingDims() (int, error) {
 	var blobLen int

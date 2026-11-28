@@ -133,18 +133,6 @@ func limitArchiveSources(sources []archiveSource, maximum int) []archiveSource {
 	return sources
 }
 
-func archivePDFURLs(path string) ([]*url.URL, error) {
-	sources, err := archivePDFSources(path)
-	if err != nil {
-		return nil, err
-	}
-	urls := make([]*url.URL, len(sources))
-	for index, source := range sources {
-		urls[index] = source.URL
-	}
-	return urls, nil
-}
-
 func archivePDFSources(path string) ([]archiveSource, error) {
 	file, reader, err := pdf.Open(path)
 	if err != nil {

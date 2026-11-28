@@ -7,14 +7,6 @@ import (
 	"github.com/pkronstrom/svalbard/drive-runtime/internal/search"
 )
 
-func TestBuildFTSQueryPrefixesTermsForWildcardSearch(t *testing.T) {
-	got := search.BuildFTSQuery(`hello world`)
-	want := `"hello"* "world"*`
-	if got != want {
-		t.Fatalf("BuildFTSQuery() = %q, want %q", got, want)
-	}
-}
-
 func TestBestModeReturnsHybridWhenCapabilitiesAreAvailable(t *testing.T) {
 	got := search.BestMode(search.Capabilities{
 		HasEmbeddings:    true,

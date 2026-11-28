@@ -38,11 +38,6 @@ type Result = engine.Result
 
 var resolveRuntimeBinary = drivebinary.Resolve
 
-// BuildFTSQuery delegates to the engine package.
-func BuildFTSQuery(query string) string {
-	return engine.BuildFTSQuery(query)
-}
-
 func BestMode(c Capabilities) Mode {
 	if c.SemanticComplete && c.HasEmbeddings && c.HasEmbeddingData && c.HasLlamaServer && c.EmbeddingModel != "" {
 		return ModeHybrid

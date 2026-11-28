@@ -76,15 +76,6 @@ func NewDefaultCatalog() (*Catalog, error) {
 	return LoadFromFS(recipesFS, presetsFS)
 }
 
-// NewCatalogFromPaths loads recipes and presets from explicit directory paths.
-// Use this when the caller knows where the catalog data lives on disk (e.g.
-// via a --catalog CLI flag).
-func NewCatalogFromPaths(recipesDir, presetsDir string) (*Catalog, error) {
-	recipesFS := os.DirFS(recipesDir)
-	presetsFS := os.DirFS(presetsDir)
-	return LoadFromFS(recipesFS, presetsFS)
-}
-
 // LoadCatalog prefers the embedded real catalog and falls back to the repo
 // root during development if the embedded assets are unavailable. User
 // recipes from UserRecipeDirs and then user presets from UserPresetDirs are

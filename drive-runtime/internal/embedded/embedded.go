@@ -43,24 +43,6 @@ type inventoryItem struct {
 	Platform string `json:"platform"`
 }
 
-// PackageName remains for callers that display a human-readable archive name.
-// Preparation itself uses the inventory's registry identity instead.
-func PackageName(filename string) string {
-	name := filename
-	for _, suffix := range []string{".tar.gz", ".tgz", ".tar.xz", ".zip"} {
-		name = strings.TrimSuffix(name, suffix)
-	}
-	for _, marker := range []string{"-linux_", "-darwin_", "-windows_"} {
-		if index := strings.Index(name, marker); index >= 0 {
-			name = name[:index]
-		}
-	}
-	if index := strings.LastIndex(name, "-"); index >= 0 && index+1 < len(name) && name[index+1] >= '0' && name[index+1] <= '9' {
-		name = name[:index]
-	}
-	return name
-}
-
 func Environment(cache string) map[string]string {
 	return map[string]string{
 		"PLATFORMIO_CORE_DIR":                             cache,
