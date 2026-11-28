@@ -10,7 +10,6 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
-	"strconv"
 	"strings"
 	"syscall"
 
@@ -18,7 +17,6 @@ import (
 	"github.com/pkronstrom/svalbard/host-cli/internal/catalog"
 	"github.com/pkronstrom/svalbard/host-cli/internal/commands"
 	"github.com/pkronstrom/svalbard/host-cli/internal/manifest"
-	"github.com/pkronstrom/svalbard/host-cli/internal/searchdb"
 	"github.com/pkronstrom/svalbard/host-cli/internal/toolkit"
 	"github.com/pkronstrom/svalbard/host-cli/internal/volumes"
 	hosttui "github.com/pkronstrom/svalbard/host-tui"
@@ -956,51 +954,20 @@ func buildDashboardDeps(vaultFlag string, wizConfig *hosttui.WizardConfig) *host
 		if err != nil {
 			return hosttui.VaultStatus{}, err
 		}
-		mPath := filepath.Join(root, "manifest.yaml")
-		m, err := manifest.Load(mPath)
+		cat, catErr := commands.LoadVaultCatalog(io.Discard, root)
+		if catErr != nil {
+			cat = nil
+		}
+		s, err := commands.SummarizeVault(root, cat)
 		if err != nil {
 			return hosttui.VaultStatus{}, err
 		}
-
-		realizedByID := make(map[string]bool, len(m.Realized.Entries))
-		for _, e := range m.Realized.Entries {
-			realizedByID[e.ID] = true
-		}
-		realized := 0
-		for _, id := range m.Desired.Items {
-			if realizedByID[id] {
-				realized++
-			}
-		}
-
-		presetName := ""
-		if len(m.Desired.Presets) > 0 {
-			presetName = m.Desired.Presets[0]
-		}
-
-		status := hosttui.VaultStatus{
-			VaultPath:     root,
-			VaultName:     m.Vault.Name,
-			PresetName:    presetName,
-			DesiredCount:  len(m.Desired.Items),
-			RealizedCount: realized,
-			PendingCount:  len(m.Desired.Items) - realized,
-			LastApplied:   m.Realized.AppliedAt,
-			DiskFreeGB:    volumes.FreeSpaceGB(root),
-		}
-		for _, e := range m.Realized.Entries {
-			status.DiskUsedGB += float64(e.SizeBytes) / (1 << 30)
-		}
-		if cat, err := commands.LoadVaultCatalog(io.Discard, root); err == nil {
-			report := commands.BuildStatus(cat, m)
-			status.UpdateCount = len(report.Updates)
-			status.WithdrawnCount = len(report.Withdrawn)
-			// Items with nothing to install on this vault's platforms
-			// do not keep it from reading as synced.
-			status.DesiredCount -= len(report.OtherPlatform) + len(report.Unavailable)
-			status.PendingCount = report.Pending
-		}
-		return status, nil
+		return hosttui.VaultStatus{
+			VaultPath: s.Root, VaultName: s.Name, PresetName: s.Preset,
+			DesiredCount: s.Desired, RealizedCount: s.Realized, PendingCount: s.Pending,
+			UpdateCount: s.Updates, WithdrawnCount: s.Withdrawn,
+			DiskUsedGB: s.UsedGB, DiskFreeGB: s.FreeGB, LastApplied: s.LastApplied,
+		}, nil
 	}
 
 	deps.LoadUpdates = func() (hosttui.PlanSummary, error) {
@@ -1152,44 +1119,15 @@ func buildDashboardDeps(vaultFlag string, wizConfig *hosttui.WizardConfig) *host
 		if err != nil {
 			return hosttui.IndexStatus{}, err
 		}
-		dbPath := filepath.Join(root, "data", "search.db")
-		status := hosttui.IndexStatus{}
-		if _, statErr := os.Stat(dbPath); statErr == nil {
-			status.KeywordEnabled = true
-			// Try to get stats from the DB
-			db, dbErr := searchdb.Open(dbPath)
-			if dbErr == nil {
-				defer db.Close()
-				sc, ac, _ := db.Stats()
-				status.KeywordSources = sc
-				status.KeywordArticles = ac
-				if ts, err := db.GetMeta("indexed_at"); err == nil {
-					status.KeywordLastBuilt = ts
-				}
-				if model, err := db.GetMeta("embedding_model"); err == nil {
-					status.EmbeddingModel = model
-				}
-				if dimsStr, err := db.GetMeta("embedding_dims"); err == nil && dimsStr != "" {
-					if d, convErr := strconv.Atoi(dimsStr); convErr == nil {
-						status.EmbeddingDims = d
-					}
-				}
-			}
+		s, err := commands.ReadIndexState(root)
+		if err != nil {
+			return hosttui.IndexStatus{}, err
 		}
-		// Check for embedding model presence in models/embed/
-		embedDir := filepath.Join(root, "models", "embed")
-		if entries, err := os.ReadDir(embedDir); err == nil {
-			for _, e := range entries {
-				if !e.IsDir() && strings.HasSuffix(e.Name(), ".gguf") {
-					status.SemanticEnabled = true
-					break
-				}
-			}
-		}
-		if !status.SemanticEnabled {
-			status.SemanticStatus = "model not installed"
-		}
-		return status, nil
+		return hosttui.IndexStatus{
+			KeywordEnabled: s.Keyword, KeywordSources: s.Sources, KeywordArticles: s.Articles,
+			KeywordLastBuilt: s.LastBuilt, SemanticEnabled: s.Semantic, SemanticStatus: s.SemanticNote,
+			EmbeddingModel: s.Model, EmbeddingDims: s.Dims,
+		}, nil
 	}
 
 	deps.RunIndex = func(ctx context.Context, indexType string, onProgress func(hosttui.IndexEvent)) error {
