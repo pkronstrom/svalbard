@@ -30,8 +30,7 @@ type Deps struct {
 	Edit             func(ctx context.Context, root string, edit func(*manifest.Manifest) error) (manifest.Manifest, error)
 	Lock             func(ctx context.Context, root string) (context.Context, func(), error)
 	Init             func(ctx context.Context, path string, items []string, preset, region string, platforms []string) error
-	ApplyAndIndex    func(ctx context.Context, root string, onApply apply.ProgressFunc, idx commands.IndexReport) error
-	Update           func(ctx context.Context, root string, ids []string, replace bool, onApply apply.ProgressFunc, idx commands.IndexReport) error
+	Sync             func(ctx context.Context, root string, updates []string, onApply apply.ProgressFunc, idx commands.IndexReport) error
 	Updates          func(root string) ([]commands.PlanItem, error)
 	Import           func(ctx context.Context, root, source string) (string, error)
 	SetPlatforms     func(ctx context.Context, root string, platforms []string, onApply apply.ProgressFunc, idx commands.IndexReport) error
@@ -108,19 +107,12 @@ func NewDeps() (Deps, error) {
 		Edit: commands.EditDesired,
 		Lock: commands.LockVault,
 		Init: commands.InitVaultWithOptions,
-		ApplyAndIndex: func(ctx context.Context, root string, onApply apply.ProgressFunc, idx commands.IndexReport) error {
+		Sync: func(ctx context.Context, root string, updates []string, onApply apply.ProgressFunc, idx commands.IndexReport) error {
 			cat, err := vaultCatalog(root)
 			if err != nil {
 				return err
 			}
-			return commands.ApplyAndIndex(ctx, root, cat, onApply, idx)
-		},
-		Update: func(ctx context.Context, root string, ids []string, replace bool, onApply apply.ProgressFunc, idx commands.IndexReport) error {
-			cat, err := vaultCatalog(root)
-			if err != nil {
-				return err
-			}
-			return commands.UpdateAndIndex(ctx, root, cat, ids, replace, onApply, idx)
+			return commands.SyncVault(ctx, root, cat, updates, onApply, idx)
 		},
 		Updates: func(root string) ([]commands.PlanItem, error) {
 			cat, err := vaultCatalog(root)

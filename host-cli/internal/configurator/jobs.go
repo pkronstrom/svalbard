@@ -2,6 +2,7 @@ package configurator
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -46,6 +47,8 @@ type JobView struct {
 	Root  string `json:"root"`
 	State string `json:"state"` // running, done, failed or cancelled
 	Err   string `json:"error,omitempty"`
+	// Request is the body that started the job, so it can be retried.
+	Request json.RawMessage `json:"request,omitempty"`
 }
 
 type job struct {
@@ -75,6 +78,12 @@ func NewRunner() *Runner {
 // kept and broadcast; when root is an existing directory, a progress event
 // after its device and inode change cancels the job with ErrVaultReplaced.
 func (r *Runner) Start(kind, root string, run func(ctx context.Context, emit func(Event)) error) (JobView, error) {
+	return r.StartRequest(kind, root, nil, run)
+}
+
+// StartRequest is Start for a job started by request, which the job's view
+// keeps.
+func (r *Runner) StartRequest(kind, root string, request json.RawMessage, run func(ctx context.Context, emit func(Event)) error) (JobView, error) {
 	r.mu.Lock()
 	if current, ok := r.jobs[root]; ok && current.view.State == "running" {
 		r.mu.Unlock()
@@ -82,7 +91,7 @@ func (r *Runner) Start(kind, root string, run func(ctx context.Context, emit fun
 	}
 	r.nextID++
 	ctx, cancel := context.WithCancelCause(context.Background())
-	j := &job{view: JobView{ID: r.nextID, Kind: kind, Root: root, State: "running"}, items: map[string]Event{}, cancel: cancel, done: make(chan struct{})}
+	j := &job{view: JobView{ID: r.nextID, Kind: kind, Root: root, State: "running", Request: request}, items: map[string]Event{}, cancel: cancel, done: make(chan struct{})}
 	r.jobs[root] = j
 	r.broadcastLocked()
 	started := j.view

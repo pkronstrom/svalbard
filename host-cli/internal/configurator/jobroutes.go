@@ -19,44 +19,53 @@ import (
 )
 
 func (s *Server) jobRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/jobs", s.getJob)
 	mux.HandleFunc("POST /api/jobs", s.startJob)
 	mux.HandleFunc("POST /api/jobs/cancel", s.cancelJob)
 	mux.HandleFunc("GET /api/events", s.events)
 }
 
 type jobRequest struct {
-	Root      string
-	Draft     string // the draft Create makes a vault from
-	Kind      string // apply, create, update, import, index or platforms
+	Draft     string // the draft Synchronize writes
+	Root      string // the vault other jobs run on
+	Kind      string // sync, import, index or platforms
 	Rev       int
-	IDs       []string
-	Replace   bool
 	Source    string
 	Platforms []string
 }
 
-// startJob starts a long operation on a vault. Apply saves the draft and
-// applies it, and Create makes the vault and applies it, each under one
-// vault change lock taken here so that a busy vault is refused at once.
+// startJob starts a long operation on a vault. Synchronize writes a draft:
+// it creates the vault or saves its selection, under the vault change lock
+// taken here so that a busy vault is refused at once, then applies it.
 func (s *Server) startJob(w http.ResponseWriter, r *http.Request) {
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<20))
 	var req jobRequest
-	if !readJSON(w, r, &req) {
+	if err == nil {
+		err = json.Unmarshal(body, &req)
+	}
+	if err != nil {
+		http.Error(w, "Invalid request: "+err.Error(), http.StatusBadRequest)
 		return
 	}
 	root := filepath.Clean(req.Root)
 	if req.Draft != "" {
 		s.mu.Lock()
-		if d, ok := s.drafts[req.Draft]; ok {
+		d, ok := s.drafts[req.Draft]
+		if ok {
 			root = d.Root
 		}
 		s.mu.Unlock()
+		if !ok {
+			writeError(w, errNoDraft)
+			return
+		}
 	}
 	run, err := s.prepareJob(r, root, req)
 	if err != nil {
 		writeError(w, err)
 		return
 	}
-	view, err := s.startPrepared(req.Kind, root, run)
+	view, err := s.startPrepared(req.Kind, root, body, run)
 	if err != nil {
 		writeError(w, err)
 		return
@@ -64,8 +73,18 @@ func (s *Server) startJob(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, view)
 }
 
+// getJob reports root's latest job.
+func (s *Server) getJob(w http.ResponseWriter, r *http.Request) {
+	_, job, _ := s.jobs.Events(filepath.Clean(r.URL.Query().Get("root")), 0)
+	if job == nil {
+		writeError(w, errNoJob)
+		return
+	}
+	writeJSON(w, 200, job)
+}
+
 // preparedJob is a job ready to start and what to undo if it never does,
-// such as the vault lock Apply and Create take up front.
+// such as the vault lock Synchronize takes up front.
 type preparedJob struct {
 	run     func(context.Context, func(Event)) error
 	release func()
@@ -73,8 +92,8 @@ type preparedJob struct {
 
 // startPrepared starts job, or releases what preparing it took when the
 // runner refuses it.
-func (s *Server) startPrepared(kind, root string, job preparedJob) (JobView, error) {
-	view, err := s.jobs.Start(kind, root, func(ctx context.Context, emit func(Event)) error {
+func (s *Server) startPrepared(kind, root string, request json.RawMessage, job preparedJob) (JobView, error) {
+	view, err := s.jobs.StartRequest(kind, root, request, func(ctx context.Context, emit func(Event)) error {
 		if job.release != nil {
 			defer job.release()
 		}
@@ -92,84 +111,18 @@ func (s *Server) startPrepared(kind, root string, job preparedJob) (JobView, err
 }
 
 func (s *Server) prepareJob(r *http.Request, root string, req jobRequest) (preparedJob, error) {
-	if s.jobs.Running(root) {
+	if req.Kind != "sync" && s.jobs.Running(root) {
 		return preparedJob{}, ErrJobRunning
 	}
-	if err := s.checkIdentity(root); err != nil {
-		return preparedJob{}, err
+	switch req.Kind {
+	case "sync":
+		return s.prepareSync(req)
+	case "import", "index", "platforms":
+		if err := s.checkIdentity(root); err != nil {
+			return preparedJob{}, err
+		}
 	}
 	switch req.Kind {
-	case "apply", "create":
-		if s.deps.ApplyAndIndex == nil || s.deps.Lock == nil {
-			return preparedJob{}, errUnsupported
-		}
-		id := vaultDraftID(root)
-		if req.Kind == "create" {
-			id = req.Draft
-		}
-		s.mu.Lock()
-		d, ok := s.drafts[id]
-		var items []string
-		stale := false
-		if ok {
-			items = d.items()
-			stale = d.Rev != req.Rev
-		}
-		s.mu.Unlock()
-		if !ok {
-			return preparedJob{}, errNoDraft
-		}
-		// The page reviewed a revision; changes since then were not reviewed.
-		if stale {
-			return preparedJob{}, errStaleDraft
-		}
-		if req.Kind == "create" {
-			if !d.New {
-				return preparedJob{}, errors.New("this vault already exists; apply its selection instead")
-			}
-			if root == "" {
-				return preparedJob{}, errNoTarget
-			}
-			if err := os.MkdirAll(root, 0o755); err != nil {
-				return preparedJob{}, err
-			}
-		}
-		locked, release, err := s.deps.Lock(context.Background(), root)
-		if err != nil {
-			return preparedJob{}, err
-		}
-		if req.Kind == "create" {
-			if err := s.deps.Init(locked, root, items, d.Preset, d.Region, d.Platforms); err != nil {
-				release()
-				return preparedJob{}, err
-			}
-			// The new vault's draft becomes the vault's.
-			identity, _ := identityOf(root)
-			s.mu.Lock()
-			delete(s.drafts, d.ID)
-			old := d.ID
-			d.ID, d.New, d.Base, d.Edited, d.Identity = vaultDraftID(root), false, items, false, identity
-			d.Rev++
-			s.drafts[d.ID] = d
-			s.mu.Unlock()
-			s.forget(old)
-			s.save(d)
-		} else if _, err := s.withDraft(id, req.Rev, func(d *draft) error {
-			return s.saveLocked(locked, d)
-		}); err != nil {
-			release()
-			return preparedJob{}, err
-		}
-		return preparedJob{func(ctx context.Context, emit func(Event)) error {
-			return s.deps.ApplyAndIndex(joinContexts(ctx, locked), root, applyEvents(emit), indexEvents(emit))
-		}, release}, nil
-	case "update":
-		if s.deps.Update == nil {
-			return preparedJob{}, errUnsupported
-		}
-		return preparedJob{run: func(ctx context.Context, emit func(Event)) error {
-			return s.deps.Update(ctx, root, req.IDs, req.Replace, applyEvents(emit), indexEvents(emit))
-		}}, nil
 	case "import":
 		if s.deps.Import == nil {
 			return preparedJob{}, errUnsupported
@@ -203,6 +156,110 @@ func (s *Server) prepareJob(r *http.Request, root string, req jobRequest) (prepa
 		}}, nil
 	}
 	return preparedJob{}, fmt.Errorf("unknown job %q", req.Kind)
+}
+
+// prepareSync checks the reviewed draft against the disk, takes the vault
+// lock and writes the draft's selection: a new vault is created, an
+// existing one has its desired items saved unless they changed elsewhere.
+// The job then applies it, acquires the staged updates and indexes.
+func (s *Server) prepareSync(req jobRequest) (preparedJob, error) {
+	if s.deps.Sync == nil || s.deps.Lock == nil {
+		return preparedJob{}, errUnsupported
+	}
+	s.mu.Lock()
+	d, ok := s.drafts[req.Draft]
+	var items, updates []string
+	var isNew bool
+	var root, preset, region string
+	var platforms []string
+	var target targetInfo
+	stale := false
+	if ok {
+		items, updates, isNew, root, target = d.items(), sortedKeys(d.Updates), d.New, d.Root, d.Target
+		preset, region, platforms = d.Preset, d.Region, slices.Clone(d.Platforms)
+		// The page reviewed a revision; changes since then were not reviewed.
+		stale = d.Rev != req.Rev
+	}
+	s.mu.Unlock()
+	switch {
+	case !ok:
+		return preparedJob{}, errNoDraft
+	case stale:
+		return preparedJob{}, errStaleDraft
+	case root == "":
+		return preparedJob{}, errNoTarget
+	}
+	if s.jobs.Running(root) {
+		return preparedJob{}, ErrJobRunning
+	}
+	if isNew {
+		if err := target.stillSame(); err != nil {
+			return preparedJob{}, err
+		}
+		if err := os.MkdirAll(root, 0o755); err != nil {
+			return preparedJob{}, err
+		}
+	} else if err := s.checkIdentity(root); err != nil {
+		return preparedJob{}, err
+	}
+	locked, release, err := s.deps.Lock(context.Background(), root)
+	if err != nil {
+		return preparedJob{}, err
+	}
+	if isNew {
+		if err := s.deps.Init(locked, root, items, preset, region, platforms); err != nil {
+			release()
+			return preparedJob{}, err
+		}
+		s.adopt(d, root, items)
+	} else if _, err := s.withDraft(d.ID, req.Rev, func(d *draft) error {
+		return s.saveLocked(locked, d)
+	}); err != nil {
+		release()
+		return preparedJob{}, err
+	}
+	id := vaultDraftID(root)
+	return preparedJob{func(ctx context.Context, emit func(Event)) error {
+		err := s.deps.Sync(joinContexts(ctx, locked), root, updates, applyEvents(emit), indexEvents(emit))
+		if err == nil {
+			s.synced(id, root)
+		}
+		return err
+	}, release}, nil
+}
+
+// adopt makes a new vault's draft the draft of the vault just created at
+// root.
+func (s *Server) adopt(d *draft, root string, items []string) {
+	identity, _ := identityOf(root)
+	s.mu.Lock()
+	old := d.ID
+	delete(s.drafts, old)
+	d.ID, d.New, d.Base, d.Edited, d.Identity, d.Stage = vaultDraftID(root), false, items, false, identity, ""
+	d.Rev++
+	s.drafts[d.ID] = d
+	s.mu.Unlock()
+	s.forget(old)
+	s.save(d)
+}
+
+// synced clears what a successful Synchronize installed from the draft and
+// records the vault as recently opened.
+func (s *Server) synced(id, root string) {
+	s.mu.Lock()
+	d, ok := s.drafts[id]
+	if ok {
+		d.Updates = map[string]bool{}
+		d.Rev++
+	}
+	s.mu.Unlock()
+	if !ok {
+		return
+	}
+	s.save(d)
+	if s.store != nil {
+		_ = s.store.TouchRecent(root, d.Label)
+	}
 }
 
 // checkIdentity closes root's draft and refuses work when the directory is

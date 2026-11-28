@@ -101,7 +101,7 @@ func writeError(w http.ResponseWriter, err error) {
 		status = http.StatusConflict
 	case errors.Is(err, errBadTarget):
 		status = http.StatusBadRequest
-	case errors.Is(err, errNoDraft), errors.Is(err, errNoPreview):
+	case errors.Is(err, errNoDraft), errors.Is(err, errNoPreview), errors.Is(err, errNoJob):
 		status = http.StatusNotFound
 	case errors.Is(err, errUnsupported):
 		status = http.StatusNotImplemented
@@ -116,6 +116,7 @@ var (
 	errUnsupported = errors.New("not available in this configurator")
 	errNoPreview   = errors.New("no preview image")
 	errNoTarget    = errors.New("choose where the vault goes first")
+	errNoJob       = errors.New("no job has run on this vault")
 )
 
 // shutdown stops what the server runs before it exits.

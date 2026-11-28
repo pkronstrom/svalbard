@@ -6,10 +6,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/pkronstrom/svalbard/host-cli/internal/manifest"
+	"github.com/pkronstrom/svalbard/host-cli/internal/volumes"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -147,14 +151,14 @@ func TestApplyJobStreamsProgress(t *testing.T) {
 	vaults := vaultWith("zim-wikem")
 	deps := testDeps(vaults)
 	deps.Lock = func(ctx context.Context, root string) (context.Context, func(), error) { return ctx, func() {}, nil }
-	deps.ApplyAndIndex = func(ctx context.Context, root string, onApply apply.ProgressFunc, idx commands.IndexReport) error {
+	deps.Sync = func(ctx context.Context, root string, updates []string, onApply apply.ProgressFunc, idx commands.IndexReport) error {
 		onApply(apply.ProgressEvent{ID: "zim-wikem", Status: "done"})
 		return nil
 	}
 	c := newTestServer(t, deps)
 	var d DraftView
 	c.do("POST", "/api/drafts/open", `{"root":"/v"}`, &d)
-	if code := c.do("POST", "/api/jobs", `{"root":"/v","kind":"apply","rev":1}`, nil); code != 200 {
+	if code := c.do("POST", "/api/jobs", `{"draft":"`+d.ID+`","kind":"sync","rev":1}`, nil); code != 200 {
 		t.Fatalf("start apply: %d", code)
 	}
 	req, _ := http.NewRequest("GET", c.server.URL+"/api/events?root=/v&since=0", nil)
@@ -190,7 +194,7 @@ func TestReplacedVaultClosesItsDraft(t *testing.T) {
 	deps := testDeps(vaults)
 	deps.Lock = func(ctx context.Context, root string) (context.Context, func(), error) { return ctx, func() {}, nil }
 	replaced := make(chan struct{})
-	deps.ApplyAndIndex = func(ctx context.Context, root string, onApply apply.ProgressFunc, idx commands.IndexReport) error {
+	deps.Sync = func(ctx context.Context, root string, updates []string, onApply apply.ProgressFunc, idx commands.IndexReport) error {
 		<-replaced
 		for ctx.Err() == nil {
 			onApply(apply.ProgressEvent{ID: "a", Status: "active"})
@@ -201,7 +205,7 @@ func TestReplacedVaultClosesItsDraft(t *testing.T) {
 	c := newTestServer(t, deps)
 	var d DraftView
 	c.do("POST", "/api/drafts/open", `{"root":"`+root+`"}`, &d)
-	if code := c.do("POST", "/api/jobs", `{"root":"`+root+`","kind":"apply","rev":1}`, nil); code != 200 {
+	if code := c.do("POST", "/api/jobs", `{"draft":"`+d.ID+`","kind":"sync","rev":1}`, nil); code != 200 {
 		t.Fatalf("start: %d", code)
 	}
 	os.Rename(root, filepath.Join(parent, "unplugged"))
@@ -219,14 +223,14 @@ func TestReplacedVaultClosesItsDraft(t *testing.T) {
 func TestApplyOnAVaultLockedElsewhereIsRefusedAtOnce(t *testing.T) {
 	deps := testDeps(vaultWith("zim-wikem"))
 	deps.Lock = func(context.Context, string) (context.Context, func(), error) { return nil, nil, commands.ErrVaultBusy }
-	deps.ApplyAndIndex = func(context.Context, string, apply.ProgressFunc, commands.IndexReport) error {
+	deps.Sync = func(context.Context, string, []string, apply.ProgressFunc, commands.IndexReport) error {
 		t.Error("apply ran on a vault locked elsewhere")
 		return nil
 	}
 	c := newTestServer(t, deps)
 	var d DraftView
 	c.do("POST", "/api/drafts/open", `{"root":"/v"}`, &d)
-	if code := c.do("POST", "/api/jobs", `{"root":"/v","kind":"apply","rev":1}`, nil); code != 409 {
+	if code := c.do("POST", "/api/jobs", `{"draft":"`+d.ID+`","kind":"sync","rev":1}`, nil); code != 409 {
 		t.Fatalf("got %d, want 409", code)
 	}
 }
@@ -235,7 +239,7 @@ func TestCreateFromAStaleReviewIsRefused(t *testing.T) {
 	vaults := vaultWith()
 	deps := testDeps(vaults)
 	deps.Lock = func(ctx context.Context, root string) (context.Context, func(), error) { return ctx, func() {}, nil }
-	deps.ApplyAndIndex = func(context.Context, string, apply.ProgressFunc, commands.IndexReport) error { return nil }
+	deps.Sync = func(context.Context, string, []string, apply.ProgressFunc, commands.IndexReport) error { return nil }
 	c := newTestServer(t, deps)
 	target := filepath.Join(t.TempDir(), "new")
 	var d DraftView
@@ -244,7 +248,7 @@ func TestCreateFromAStaleReviewIsRefused(t *testing.T) {
 	reviewed := d.Rev
 	// Another tab changes the draft after this one opened its review.
 	c.change(d, true, "zim-nhs")
-	if code := c.do("POST", "/api/jobs", `{"draft":"`+d.ID+`","kind":"create","rev":`+strconv.Itoa(reviewed)+`}`, nil); code != 409 {
+	if code := c.do("POST", "/api/jobs", `{"draft":"`+d.ID+`","kind":"sync","rev":`+strconv.Itoa(reviewed)+`}`, nil); code != 409 {
 		t.Fatalf("create from a stale review: got %d, want 409", code)
 	}
 	if vaults.inits != 0 {
@@ -298,7 +302,7 @@ func TestRefusedApplyReleasesTheVaultLock(t *testing.T) {
 	deps.Lock = func(ctx context.Context, root string) (context.Context, func(), error) {
 		return ctx, func() { released <- struct{}{} }, nil
 	}
-	deps.ApplyAndIndex = func(context.Context, string, apply.ProgressFunc, commands.IndexReport) error { return nil }
+	deps.Sync = func(context.Context, string, []string, apply.ProgressFunc, commands.IndexReport) error { return nil }
 	c := newTestServer(t, deps)
 	var d DraftView
 	c.do("POST", "/api/drafts/open", `{"root":"/v"}`, &d)
@@ -306,12 +310,12 @@ func TestRefusedApplyReleasesTheVaultLock(t *testing.T) {
 	srv := c.srv
 	hold := make(chan struct{})
 	defer close(hold)
-	run, err := srv.prepareJob(httptest.NewRequest("POST", "/", nil), "/v", jobRequest{Kind: "apply", Rev: d.Rev})
+	run, err := srv.prepareJob(httptest.NewRequest("POST", "/", nil), "/v", jobRequest{Kind: "sync", Draft: d.ID, Rev: d.Rev})
 	if err != nil {
 		t.Fatal(err)
 	}
 	srv.jobs.Start("index", "/v", func(context.Context, func(Event)) error { <-hold; return nil })
-	if _, err := srv.startPrepared("apply", "/v", run); !errors.Is(err, ErrJobRunning) {
+	if _, err := srv.startPrepared("sync", "/v", nil, run); !errors.Is(err, ErrJobRunning) {
 		t.Fatalf("got %v, want ErrJobRunning", err)
 	}
 	select {
@@ -350,8 +354,9 @@ func TestAJobOnAVaultSwappedSinceItOpenedIsRefused(t *testing.T) {
 	vaults := vaultWith()
 	vaults.manifests[root] = vaults.manifests["/v"]
 	deps := testDeps(vaults)
-	deps.Update = func(context.Context, string, []string, bool, apply.ProgressFunc, commands.IndexReport) error {
-		t.Error("an update ran on the swapped disk")
+	deps.Lock = func(ctx context.Context, root string) (context.Context, func(), error) { return ctx, func() {}, nil }
+	deps.Sync = func(context.Context, string, []string, apply.ProgressFunc, commands.IndexReport) error {
+		t.Error("a sync ran on the swapped disk")
 		return nil
 	}
 	c := newTestServer(t, deps)
@@ -359,7 +364,7 @@ func TestAJobOnAVaultSwappedSinceItOpenedIsRefused(t *testing.T) {
 	c.do("POST", "/api/drafts/open", `{"root":"`+root+`"}`, &d)
 	os.Rename(root, filepath.Join(parent, "stick-a"))
 	os.Mkdir(root, 0o755) // stick B, same label
-	if code := c.do("POST", "/api/jobs", `{"root":"`+root+`","kind":"update","ids":["x"]}`, nil); code != 409 {
+	if code := c.do("POST", "/api/jobs", `{"draft":"`+d.ID+`","kind":"sync","rev":1}`, nil); code != 409 {
 		t.Fatalf("job on a swapped disk: got %d, want 409", code)
 	}
 	if code := c.do("GET", "/api/drafts/"+d.ID, "", nil); code != 404 {
@@ -401,5 +406,156 @@ func TestReplayKeepsEveryItemsLatestState(t *testing.T) {
 	}
 	if got := r.Summary(); got != "Nothing running" {
 		t.Fatalf("summary after: %q", got)
+	}
+}
+
+// syncDeps is testDeps with a lock and a Sync that records its updates.
+func syncDeps(vaults *fakeVaults, synced *[]string) Deps {
+	deps := testDeps(vaults)
+	deps.Lock = func(ctx context.Context, root string) (context.Context, func(), error) { return ctx, func() {}, nil }
+	deps.Sync = func(ctx context.Context, root string, updates []string, onApply apply.ProgressFunc, idx commands.IndexReport) error {
+		*synced = append(*synced, root)
+		*synced = append(*synced, updates...)
+		return nil
+	}
+	return deps
+}
+
+func TestSyncWritesTheStagedSelection(t *testing.T) {
+	vaults := vaultWith("zim-wikem", "kiwix-serve")
+	vaults.installed["/v"] = []string{"zim-wikem", "kiwix-serve"}
+	var synced []string
+	c := newTestServer(t, syncDeps(vaults, &synced))
+	d, _ := c.change(c.open("/v"), true, "zim-nhs")
+	c.do("POST", "/api/drafts/"+d.ID+"/updates", `{"rev":`+strconv.Itoa(d.Rev)+`,"ids":["kiwix-serve"],"on":true}`, &d)
+	if code := c.do("POST", "/api/jobs", `{"draft":"`+d.ID+`","kind":"sync","rev":`+strconv.Itoa(d.Rev)+`}`, nil); code != 200 {
+		t.Fatalf("sync: %d", code)
+	}
+	waitState(t, c.srv.jobs, "/v", "done")
+	m, _ := vaults.load("/v")
+	if !slices.Contains(m.Desired.Items, "zim-nhs") {
+		t.Fatalf("desired %v lacks the staged addition", m.Desired.Items)
+	}
+	if !slices.Equal(synced, []string{"/v", "kiwix-serve"}) {
+		t.Fatalf("sync got %v, want the vault and its staged update", synced)
+	}
+	c.do("GET", "/api/drafts/"+d.ID, "", &d)
+	if len(d.Updates) != 0 {
+		t.Fatalf("staged updates %v remain after a successful sync", d.Updates)
+	}
+}
+
+func TestSyncRefusesOutsideChange(t *testing.T) {
+	vaults := vaultWith("zim-wikem", "kiwix-serve")
+	var synced []string
+	c := newTestServer(t, syncDeps(vaults, &synced))
+	d, _ := c.change(c.open("/v"), true, "zim-nhs")
+	vaults.edit(context.Background(), "/v", func(m *manifest.Manifest) error {
+		m.Desired.Items = append(m.Desired.Items, "cli-added")
+		return nil
+	})
+	code, body := c.doRaw("POST", "/api/jobs", `{"draft":"`+d.ID+`","kind":"sync","rev":`+strconv.Itoa(d.Rev)+`}`, nil)
+	var conflict struct{ Outside []string }
+	json.Unmarshal(body, &conflict)
+	if code != 409 || !slices.Equal(conflict.Outside, []string{"cli-added"}) {
+		t.Fatalf("sync: %d %s", code, body)
+	}
+	m, _ := vaults.load("/v")
+	if slices.Contains(m.Desired.Items, "zim-nhs") || len(synced) != 0 {
+		t.Fatalf("the conflicting sync wrote %v / ran %v", m.Desired.Items, synced)
+	}
+}
+
+func TestSyncRefusesStaleRev(t *testing.T) {
+	var synced []string
+	c := newTestServer(t, syncDeps(vaultWith("zim-wikem"), &synced))
+	d := c.open("/v")
+	c.change(d, true, "zim-nhs")
+	if code := c.do("POST", "/api/jobs", `{"draft":"`+d.ID+`","kind":"sync","rev":1}`, nil); code != 409 {
+		t.Fatalf("got %d, want 409", code)
+	}
+}
+
+func TestSyncWithoutTargetIsRefused(t *testing.T) {
+	var synced []string
+	c := newTestServer(t, syncDeps(vaultWith(), &synced))
+	var d DraftView
+	c.do("POST", "/api/drafts/new", `{"preset":"default-32"}`, &d)
+	if code := c.do("POST", "/api/jobs", `{"draft":"`+d.ID+`","kind":"sync","rev":1}`, nil); code != 409 {
+		t.Fatalf("got %d, want 409", code)
+	}
+}
+
+func TestSyncCreatesANewVaultAtItsTarget(t *testing.T) {
+	vaults := vaultWith()
+	var synced []string
+	deps := syncDeps(vaults, &synced)
+	var inited []string
+	deps.Init = func(_ context.Context, root string, items []string, preset, region string, platforms []string) error {
+		inited = append(append([]string{root, preset, region}, platforms...), items...)
+		m := manifest.New("new")
+		m.Desired.Items = items
+		vaults.mu.Lock()
+		vaults.manifests[root] = m
+		vaults.mu.Unlock()
+		return nil
+	}
+	c := newTestServer(t, deps)
+	target := filepath.Join(t.TempDir(), "svalbard")
+	var d DraftView
+	c.do("POST", "/api/drafts/new", `{"preset":"default-32","region":"default","platforms":["macos-arm64"]}`, &d)
+	c.do("POST", "/api/drafts/"+d.ID+"/target", `{"rev":1,"target":"`+target+`"}`, &d)
+	if code := c.do("POST", "/api/jobs", `{"draft":"`+d.ID+`","kind":"sync","rev":2}`, nil); code != 200 {
+		t.Fatalf("sync: %d", code)
+	}
+	waitState(t, c.srv.jobs, target, "done")
+	want := []string{target, "default-32", "default", "macos-arm64", "kiwix-serve", "zim-wikem"}
+	if !slices.Equal(inited, want) || !slices.Equal(synced, []string{target}) {
+		t.Fatalf("init %v sync %v", inited, synced)
+	}
+	var again DraftView
+	if code := c.do("POST", "/api/drafts/open", `{"root":"`+target+`"}`, &again); code != 200 || again.New {
+		t.Fatalf("the created vault's draft: %d new=%v", code, again.New)
+	}
+}
+
+func TestSyncChecksANewTargetsDisk(t *testing.T) {
+	var synced []string
+	c := newTestServer(t, syncDeps(vaultWith(), &synced))
+	target := filepath.Join(t.TempDir(), "svalbard")
+	var d DraftView
+	c.do("POST", "/api/drafts/new", `{"preset":"default-32"}`, &d)
+	c.do("POST", "/api/drafts/"+d.ID+"/target", `{"rev":1,"target":"`+target+`"}`, &d)
+	old := inspectFS
+	inspectFS = func(path string) (volumes.Info, error) {
+		info, err := old(path)
+		info.FSID = "another-disk"
+		return info, err
+	}
+	t.Cleanup(func() { inspectFS = old })
+	if code := c.do("POST", "/api/jobs", `{"draft":"`+d.ID+`","kind":"sync","rev":2}`, nil); code != 409 {
+		t.Fatalf("got %d, want 409", code)
+	}
+	if _, err := os.Stat(target); err == nil {
+		t.Fatal("the target was written on the wrong disk")
+	}
+}
+
+func TestJobKeepsTheRequestThatStartedIt(t *testing.T) {
+	var synced []string
+	c := newTestServer(t, syncDeps(vaultWith("zim-wikem"), &synced))
+	d := c.open("/v")
+	body := `{"draft":"` + d.ID + `","kind":"sync","rev":1}`
+	c.do("POST", "/api/jobs", body, nil)
+	waitState(t, c.srv.jobs, "/v", "done")
+	var job JobView
+	if code := c.do("GET", "/api/jobs?root=/v", "", &job); code != 200 {
+		t.Fatalf("job: %d", code)
+	}
+	var got, want map[string]any
+	json.Unmarshal(job.Request, &got)
+	json.Unmarshal([]byte(body), &want)
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("request %s, want %s", job.Request, body)
 	}
 }
