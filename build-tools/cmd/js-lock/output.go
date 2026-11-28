@@ -17,7 +17,7 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// The archive's layout must match host-cli/internal/apply (writeLibraryArchive)
+// The archive's layout must match host/cli/internal/apply (writeLibraryArchive)
 // so the size recorded here is the size apply writes.
 const libraryIndexFile = "svalbard-js.json"
 

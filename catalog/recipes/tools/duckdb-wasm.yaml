@@ -14,7 +14,7 @@ menu:
   order: 210
 
 # The npm packages ship no page. svalbard adds index.html from
-# host-cli/internal/toolkit/apppages/duckdb-wasm, which loads the prebuilt ESM
+# host/cli/internal/toolkit/apppages/duckdb-wasm, which loads the prebuilt ESM
 # bundle (wasm exception-handling build) and maps the "apache-arrow" import to
 # Arrow's self-contained UMD bundle, so no JS build step is needed.
 bundle:

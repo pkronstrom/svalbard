@@ -18,7 +18,7 @@ jobs:
 
       - uses: actions/setup-go@v7
         with:
-          go-version-file: host-cli/go.mod
+          go-version-file: host/cli/go.mod
 
       - name: make verify
         run: make verify

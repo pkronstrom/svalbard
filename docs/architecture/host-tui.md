@@ -1,6 +1,6 @@
 ---
 globs:
-- host-tui/**
+- host/tui/**
 rook-arch: true
 scope: module
 ---
@@ -12,7 +12,7 @@ Terminal user interface for managing Svalbard vaults. Provides interactive scree
 
 ## Module Boundaries
 - **Inside**: Screen models (welcome, dashboard, browse, plan, import, index, wizard, openvault), app-level routing (`launch.go`), CLI entry point (`cmd/svalbard-tui/main.go`).
-- **Outside**: Shared TUI primitives live in `tui/` (ShellLayout, NavList, DetailPane, KeyMap, Theme). Business logic is injected via `DashboardDeps` callbacks — the TUI never touches storage or networking directly.
+- **Outside**: Shared TUI primitives live in `lib/tui/` (ShellLayout, NavList, DetailPane, KeyMap, Theme). Business logic is injected via `DashboardDeps` callbacks — the TUI never touches storage or networking directly.
 
 ## Public Interfaces
 - `RunInteractive(wizardConfig, deps)` — main entry: resolves vault from CWD, launches dashboard or welcome.
@@ -21,9 +21,9 @@ Terminal user interface for managing Svalbard vaults. Provides interactive scree
 - `WizardConfig` — catalog data (PackGroups, Presets) plus `InitVault`/`RunApply` callbacks.
 
 ## Dependencies
-- `tui/` — shared layout and widget primitives (ShellLayout, NavList, DetailPane, KeyMap, Theme).
+- `lib/tui/` — shared layout and widget primitives (ShellLayout, NavList, DetailPane, KeyMap, Theme).
 - `github.com/charmbracelet/bubbletea` — Elm-architecture TUI framework.
-- `github.com/charmbracelet/lipgloss` — terminal styling (via `tui/`).
+- `github.com/charmbracelet/lipgloss` — terminal styling (via `lib/tui/`).
 - Internal screen packages (`internal/welcome`, `internal/dashboard`, etc.) are private to this module.
 
 ## Data Flow

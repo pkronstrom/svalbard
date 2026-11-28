@@ -8,7 +8,7 @@ The model:
 - The host CLI reconciles desired state against realized state.
 - Python is used only by specialized builder scripts under `catalog/recipes/builders/`, which run inside the `svalbard-tools` container during build-from-source recipes. The host CLI itself has no Python dependency.
 
-Commands below assume `svalbard` is on your `PATH` (see [README — Install](../README.md#install)). When developing from source you can substitute `go run ./host-cli/cmd/svalbard` for `svalbard`.
+Commands below assume `svalbard` is on your `PATH` (see [README — Install](../README.md#install)). When developing from source you can substitute `go run ./host/cli/cmd/svalbard` for `svalbard`.
 
 ## Core Flow
 

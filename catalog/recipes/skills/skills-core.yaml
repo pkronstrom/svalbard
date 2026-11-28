@@ -6,7 +6,7 @@ tags:
 depth: reference-only
 size_gb: 0.0002
 strategy: build
-# The skills ship inside host-cli (host-cli/internal/toolkit/skills/skills-core);
+# The skills ship inside host/cli (host/cli/internal/toolkit/skills/skills-core);
 # apply writes those whose requires: are installed into skills/skills-core/.
 build:
   family: embedded

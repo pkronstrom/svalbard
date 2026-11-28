@@ -4,7 +4,7 @@
 // quickstart.
 //
 //	js-docs -spec catalog/recipes/js/js-core.lock.json -recipe catalog/recipes/js/js-core.yaml \
-//	        -out host-cli/internal/toolkit/libdocs/js-core
+//	        -out host/cli/internal/toolkit/libdocs/js-core
 //
 // Each file starts with the package's README from its pinned npm tarball
 // (the one js-lock verified, read from the same cache). Then, per the spec's

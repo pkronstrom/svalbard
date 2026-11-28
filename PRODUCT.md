@@ -8,7 +8,7 @@ web
 
 ## Stack
 
-Plain HTML, CSS and JavaScript with no framework or build step, embedded in the Go binaries and served from loopback. This holds for both web surfaces: the drive's atlas (`host-cli/internal/weblauncher/ui/`, served by `drive-runtime`) and the host configurator (`host-cli/internal/configurator/ui/`, served by `svalbard launch`).
+Plain HTML, CSS and JavaScript with no framework or build step, embedded in the Go binaries and served from loopback. This holds for both web surfaces: the drive's atlas (`host/cli/internal/weblauncher/ui/`, served by `drive`) and the host configurator (`host/cli/internal/configurator/ui/`, served by `svalbard launch`).
 
 ## Users
 
@@ -44,7 +44,7 @@ Every item comes from a recipe that says where to get something, how to build it
 ## Brand Commitments
 
 - Name: Svalbard. Alpha software (v0.8.0); presets and curation still change.
-- The drive's atlas has an established identity: an editorial field-atlas world with engraved plates, a survey mark and topographic maps (`host-cli/internal/weblauncher/ui/`, `docs/images/atlas-cover.webp`).
+- The drive's atlas has an established identity: an editorial field-atlas world with engraved plates, a survey mark and topographic maps (`host/cli/internal/weblauncher/ui/`, `docs/images/atlas-cover.webp`).
 
 ## Evidence on Hand
 

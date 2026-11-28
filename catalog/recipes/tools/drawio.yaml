@@ -18,7 +18,7 @@ strategy: build
 build:
   family: app-bundle
   # draw.war is a zip of the static webapp with index.html at its root.
-  # svalbard replaces js/PreConfig.js (host-cli/internal/toolkit/apppages/drawio)
+  # svalbard replaces js/PreConfig.js (host/cli/internal/toolkit/apppages/drawio)
   # to start the editor in offline, stealth mode.
   source_url: https://github.com/jgraph/drawio/releases/download/v32.7.7/draw.war
 

@@ -7,7 +7,7 @@ tags:
 depth: reference-only
 size_gb: 0.020
 # One 3.0.x release: the drive runtime writes this server's state files itself
-# (drive-runtime/internal/wiki), and their format is the release's own.
+# (drive/internal/wiki), and their format is the release's own.
 platforms:
   linux-x86_64: https://github.com/silverbulletmd/silverbullet/releases/download/3.0.1/silverbullet-server-linux-x86_64.zip
   linux-arm64: https://github.com/silverbulletmd/silverbullet/releases/download/3.0.1/silverbullet-server-linux-aarch64.zip

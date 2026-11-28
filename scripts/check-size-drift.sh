@@ -4,5 +4,5 @@
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-cd "$repo_root/host-cli"
+cd "$repo_root/host/cli"
 exec go run ./cmd/size-drift "$@"

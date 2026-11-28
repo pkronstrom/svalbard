@@ -27,8 +27,8 @@ for entry in darwin:arm64:macos-arm64 darwin:amd64:macos-x86_64 linux:arm64:linu
     name="svalbard_${version}_${platform}"
     mkdir -p "$stage/$name"
     echo "Building $name"
-    (cd "$root/host-cli" && CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" go build -trimpath \
-        -ldflags "-s -w -X github.com/pkronstrom/svalbard/host-cli/internal/cli.Version=$version" \
+    (cd "$root/host/cli" && CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" go build -trimpath \
+        -ldflags "-s -w -X github.com/pkronstrom/svalbard/host/cli/internal/cli.Version=$version" \
         -o "$stage/$name/svalbard" ./cmd/svalbard)
     cp "$root/LICENSE" "$root/README.md" "$stage/$name/"
     tar -C "$stage" -czf "$out/$name.tar.gz" "$name"
