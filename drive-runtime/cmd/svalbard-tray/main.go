@@ -1,29 +1,23 @@
 package main
 
 import (
-	"bytes"
 	"crypto/sha256"
 	"errors"
 	"flag"
 	"fmt"
-	"image"
-	"image/color"
-	"image/png"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"sync"
 	"syscall"
 	"time"
 
 	"github.com/gogpu/systray"
+	traykit "github.com/pkronstrom/svalbard/launcher/tray"
 	"golang.org/x/sys/unix"
 )
-
-func init() { runtime.LockOSThread() }
 
 func main() {
 	root := flag.String("root", "", "absolute path of the drive")
@@ -60,7 +54,7 @@ func main() {
 }
 
 func launchTray(d drive) error {
-	if err := checkDesktop(); err != nil {
+	if err := traykit.Available(); err != nil {
 		return err
 	}
 	info, err := os.Stat(d.root)
@@ -140,13 +134,13 @@ func showTray(d drive, cleanup func()) error {
 		cleanup()
 		os.Exit(0)
 	}
-	if err := checkDesktop(); err != nil {
+	if err := traykit.Available(); err != nil {
 		return err
 	}
-	if err := initialiseTray(); err != nil {
+	if err := traykit.Prepare(); err != nil {
 		return err
 	}
-	icon := trayIcon()
+	icon := traykit.Icon()
 	tray := systray.New().SetIcon(icon).SetTemplateIcon(icon).SetTooltip("Svalbard · " + filepath.Base(d.root))
 	menu := systray.NewMenu()
 	status := menu.Add("Svalbard", nil)
@@ -321,20 +315,4 @@ func updateMenu(d drive, status *systray.MenuItem, items map[serviceEntry]*systr
 		item.SetChecked(active(state))
 		item.SetDisabled(err != nil || origin == "" || current.Draining || state == "stopping")
 	}
-}
-
-func trayIcon() []byte {
-	img := image.NewRGBA(image.Rect(0, 0, 44, 44))
-	for y := 6; y < 38; y++ {
-		for x := 6; x < 38; x++ {
-			dx, dy := x-22, y-22
-			squared := dx*dx + dy*dy
-			if (squared >= 110 && squared <= 169) || (dx >= -1 && dx <= 1) || (dy >= -1 && dy <= 1) {
-				img.Set(x, y, color.Black)
-			}
-		}
-	}
-	var buf bytes.Buffer
-	_ = png.Encode(&buf, img)
-	return buf.Bytes()
 }

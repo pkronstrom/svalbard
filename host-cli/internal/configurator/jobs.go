@@ -3,7 +3,11 @@ package configurator
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
+	"path/filepath"
+	"sort"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -217,4 +221,58 @@ func identityOf(root string) (vaultID, bool) {
 		return vaultID{}, false
 	}
 	return vaultID{uint64(stat.Dev), stat.Ino}, true
+}
+
+// CancelAll cancels every running job without waiting, and returns how
+// many it cancelled.
+func (r *Runner) CancelAll() int {
+	r.mu.Lock()
+	var running []*job
+	for _, j := range r.jobs {
+		if j.view.State == "running" {
+			running = append(running, j)
+		}
+	}
+	r.mu.Unlock()
+	for _, j := range running {
+		j.cancel(context.Canceled)
+	}
+	return len(running)
+}
+
+// Summary is one line on the running work, for the tray.
+func (r *Runner) Summary() string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var lines []string
+	for root, j := range r.jobs {
+		if j.view.State != "running" {
+			continue
+		}
+		items := map[string]string{}
+		for _, ev := range j.events {
+			if ev.Kind == "progress" && ev.ID != "" {
+				items[ev.ID] = ev.Status
+			}
+		}
+		done := 0
+		for _, status := range items {
+			if status == "done" || status == "skip" {
+				done++
+			}
+		}
+		line := filepath.Base(root) + ": working"
+		switch {
+		case len(items) > 0 && done < len(items):
+			line = fmt.Sprintf("%s: %d of %d downloaded", filepath.Base(root), done, len(items))
+		case len(items) > 0 || j.view.Kind == "index":
+			line = filepath.Base(root) + ": indexing"
+		}
+		lines = append(lines, line)
+	}
+	if len(lines) == 0 {
+		return "Nothing running"
+	}
+	sort.Strings(lines)
+	return strings.Join(lines, "; ")
 }

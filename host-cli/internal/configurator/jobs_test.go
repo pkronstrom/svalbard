@@ -246,3 +246,42 @@ func TestCreateFromAStaleReviewIsRefused(t *testing.T) {
 		t.Fatal("a stale create initialized the vault")
 	}
 }
+
+func TestRunnerSummarizesRunningWork(t *testing.T) {
+	r := NewRunner()
+	if got := r.Summary(); got != "Nothing running" {
+		t.Fatalf("idle: %q", got)
+	}
+	root := filepath.Join(t.TempDir(), "kingston")
+	release := make(chan struct{})
+	emitted := make(chan struct{})
+	r.Start("apply", root, func(ctx context.Context, emit func(Event)) error {
+		emit(Event{Kind: "progress", ID: "a", Status: "done"})
+		emit(Event{Kind: "progress", ID: "b", Status: "active"})
+		close(emitted)
+		<-release
+		return nil
+	})
+	<-emitted
+	if got := r.Summary(); got != "kingston: 1 of 2 downloaded" {
+		t.Fatalf("downloading: %q", got)
+	}
+	close(release)
+	waitState(t, r, root, "done")
+	if got := r.Summary(); got != "Nothing running" {
+		t.Fatalf("after: %q", got)
+	}
+}
+
+func TestRunnerCancelAllStopsEveryJob(t *testing.T) {
+	r := NewRunner()
+	a, b := t.TempDir(), t.TempDir()
+	for _, root := range []string{a, b} {
+		r.Start("apply", root, func(ctx context.Context, _ func(Event)) error { <-ctx.Done(); return ctx.Err() })
+	}
+	if n := r.CancelAll(); n != 2 {
+		t.Fatalf("cancelled %d, want 2", n)
+	}
+	waitState(t, r, a, "cancelled")
+	waitState(t, r, b, "cancelled")
+}

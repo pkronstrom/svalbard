@@ -123,14 +123,16 @@ func Serve(ctx context.Context) error {
 		httpServer.Close()
 		return err
 	}
-	defer session.Close()
-	select {
-	case <-ctx.Done():
-	case err := <-served:
-		return err
-	}
-	srv.shutdown()
-	shutdownCtx, done := context.WithTimeout(context.Background(), 5*time.Second)
-	defer done()
-	return httpServer.Shutdown(shutdownCtx)
+	return trayOrWait(srv, inst, cancel, func() error {
+		defer session.Close()
+		select {
+		case <-ctx.Done():
+		case err := <-served:
+			return err
+		}
+		srv.shutdown()
+		shutdownCtx, done := context.WithTimeout(context.Background(), 5*time.Second)
+		defer done()
+		return httpServer.Shutdown(shutdownCtx)
+	})
 }
