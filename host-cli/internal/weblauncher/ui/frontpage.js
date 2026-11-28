@@ -348,24 +348,37 @@ function updateServiceMark(mark, state) {
   mark.setAttribute("aria-label", label);
 }
 
+// Focus view keeps the content in the window and hides everything else but
+// one toolbar; the corner icon puts the content alone into fullscreen.
+const fullscreenIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>';
 function focusControl() {
-  const el=button("Focus view","quiet-button",async()=>{
-    if(document.fullscreenElement) await document.exitFullscreen();
-    else if(document.body.classList.contains("reader-focus"))document.body.classList.remove("reader-focus");
-    else if(document.fullscreenEnabled) {
-      try {await byId("viewport").requestFullscreen();} catch {document.body.classList.add("reader-focus");}
-    } else document.body.classList.add("reader-focus");
+  const focus=button("Focus view","quiet-button",()=>{
+    document.body.classList.toggle("reader-focus");
     syncFocusLabels();
   });
-  el.dataset.focusView="";
-  el.textContent=document.fullscreenElement || document.body.classList.contains("reader-focus") ? "Exit focus view":"Focus view";
-  return el;
+  focus.dataset.focusView="";
+  const controls=document.createDocumentFragment();
+  controls.append(focus);
+  if(document.fullscreenEnabled){
+    const full=button("","quiet-button icon-button",async()=>{
+      if(document.fullscreenElement) return document.exitFullscreen();
+      const reader=byId("reader");
+      await (reader.hidden ? byId("source-view") : reader).requestFullscreen().catch(()=>{});
+    });
+    full.innerHTML=fullscreenIcon;
+    full.dataset.fullscreen="";
+    controls.append(full);
+  }
+  syncFocusLabels(controls);
+  return controls;
 }
-function syncFocusLabels() {
-  for(const el of document.querySelectorAll("[data-focus-view]"))el.textContent=document.fullscreenElement || document.body.classList.contains("reader-focus") ? "Exit focus view":"Focus view";
+function syncFocusLabels(root=document) {
+  const focused=document.body.classList.contains("reader-focus"), full=Boolean(document.fullscreenElement);
+  for(const el of root.querySelectorAll("[data-focus-view]")){el.textContent=focused?"Exit focus view":"Focus view";el.setAttribute("aria-pressed",String(focused));}
+  for(const el of root.querySelectorAll("[data-fullscreen]")){el.title=full?"Exit full screen":"Full screen";el.setAttribute("aria-label",el.title);}
 }
-document.addEventListener("fullscreenchange",syncFocusLabels);
-document.addEventListener("keydown",event=>{if(event.key==="Escape" && document.body.classList.contains("reader-focus")){document.body.classList.remove("reader-focus");syncFocusLabels();}});
+document.addEventListener("fullscreenchange",()=>syncFocusLabels());
+document.addEventListener("keydown",event=>{if(event.key==="Escape" && !document.fullscreenElement && document.body.classList.contains("reader-focus")){document.body.classList.remove("reader-focus");syncFocusLabels();}});
 function serviceDisclosure(container, id, state, stop) {
   const panel = node("div", "service-panel");
   panel.id = id;
@@ -556,7 +569,11 @@ function archiveToolbar(item, frame, fromSearch) {
   field.placeholder = "Search " + displayTitle(item) + "…"; field.setAttribute("aria-label", "Search this archive");
   const submit = node("button", "button secondary", "Search");
   submit.type = "submit";
-  tools.append(home, field, submit);
+  // A back step beside the page, for readers far from the browser's own; it
+  // also steps back inside an archive's original layout.
+  const back = button("←", "quiet-button icon-button archive-back", () => history.back());
+  back.title = "Back"; back.setAttribute("aria-label", "Back");
+  tools.append(back, home, field, submit);
   const results = node("div", "archive-results");
   results.id = "archive-results";
   (fromSearch ? byId("article-tools") : byId("reader-tools")).append(tools);
@@ -738,6 +755,8 @@ function renderRoute() {
   articleOpen = Boolean((inventory.hasSearch || selection?.icon === "browse") && params.has("source") && params.has("path") && (route==="read" || (selection?.source===params.get("source") || (selection?.source?.endsWith(".zim") && params.get("source").startsWith(selection.source+"/")))));
   const inSearch = inventory.hasSearch && (route === "search" || articleOpen);
   if (!selection && !inSearch && route !== "overview" && route !== "services") route = "cover";
+  // Focus view belongs to a resource; the catalogue and search keep the shell.
+  if (!selection && !articleOpen && document.body.classList.contains("reader-focus")) { document.body.classList.remove("reader-focus"); syncFocusLabels(); }
   updateRail(route === "cover" || (indexCollapsed ?? false));
   byId("cover").hidden = route !== "cover";
   byId("crumbs").hidden = route === "cover";

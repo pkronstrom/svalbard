@@ -375,7 +375,7 @@ select { font: var(--label) var(--mono); }
 #item-controls { margin-left: auto; }
 :is(#reader-tools, #article-tools) { flex: 1 1 30rem; }
 :is(#reader-tools, #article-tools) .archive-tools { flex: 1; flex-wrap: nowrap; }
-:is(#reader-tools, #article-tools) .archive-tools input { flex: 0 1 18rem; }
+:is(#reader-tools, #article-tools) .archive-tools input[type="search"] { flex: 0 1 18rem; }
 #reader-tools:empty, #article-tools:empty { display: none; }
 .reader-actions { margin-left: auto; }
 /* An article opened from a link or result carries its title in the running bar. */
@@ -547,12 +547,24 @@ select { font: var(--label) var(--mono); }
 .unlock-form :is(label, p) { width: 100%; }
 .unlock-form input { max-width: 100%; }
 
-/* Focus view hides the shell; fullscreen keeps the viewport on paper. */
+/* Focus view gives the window to the content: the shell, the heading and the
+   frame step aside, one slim toolbar stays, and the reader fills the rest. */
 body.reader-focus { display: block; }
 body.reader-focus :is(.spine, .sidebar, #crumbs) { display: none; }
-.viewport:fullscreen { display: flex; height: 100%; padding: 6px; overflow: auto; background: var(--canvas); }
-.viewport:fullscreen .reader { flex: 1; }
-.viewport:fullscreen iframe { height: 100%; min-height: 60dvh; }
+.reader-focus .viewport { height: 100dvh; padding: 0; gap: 0; overflow: auto; }
+.reader-focus .viewport :is(.item-heading, .item-preview, #item-status, #item-output, #reader-title, #back-to-search) { display: none; }
+.reader-focus .viewport .detail-page { width: auto; max-width: none; margin: 0; padding: 0; }
+.reader-focus .viewport .resource-toolbar { margin: 0; padding: 5px 10px; border-bottom: 1px solid var(--line); }
+.reader-focus .viewport #source-view { margin: 0 auto; padding: 12px var(--page-inset) 32px; }
+.reader-focus .viewport .reader:not([hidden]) { display: flex; flex: 1; flex-direction: column; min-height: 0; gap: 0; padding: 0; border: 0; }
+.reader-focus .viewport .reader > .archive-tools { padding: 5px 10px; }
+.reader-focus .viewport .reader iframe { flex: 1; height: auto; min-height: 0; }
+/* Full screen shows the content alone; Esc returns. */
+.reader:fullscreen { display: flex; flex-direction: column; gap: 0; padding: 0; border: 0; background: var(--canvas); }
+.reader:fullscreen iframe { flex: 1; height: auto; min-height: 0; }
+#source-view:fullscreen { overflow: auto; padding: 24px var(--page-inset); background: var(--canvas); }
+.icon-button { display: inline-grid; place-items: center; min-width: 34px; padding-inline: 6px; }
+.icon-button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; }
 
 /* ── Services ───────────────────────────────────────────────────────── */
 #services-list, #drawer-services { margin: 18px 0 0; padding: 0; list-style: none; }
@@ -615,7 +627,7 @@ body.reader-focus :is(.spine, .sidebar, #crumbs) { display: none; }
   .register-format { grid-column: 2; grid-row: 2; text-align: right; }
   .resource-toolbar { justify-content: flex-start; }
   :is(#reader-tools, #article-tools) .archive-tools { flex-wrap: wrap; }
-  :is(#reader-tools, #article-tools) .archive-tools input { flex: 1 1 10rem; }
+  :is(#reader-tools, #article-tools) .archive-tools input[type="search"] { flex: 1 1 10rem; }
   .reader-actions { margin-left: 0; }
   #item-controls { margin-left: 0; }
 }
@@ -689,7 +701,7 @@ body.reader-focus :is(.spine, .sidebar, #crumbs) { display: none; }
   .ebook-text { margin-top: .8rem; font-size: calc(1.12rem * var(--ebook-scale)); }
   /* Reader toolbar: the archive search gets its own line, Enter submits it. */
   .resource-toolbar .button, .archive-style { min-height: 36px; padding-inline: 8px; }
-  :is(#reader-tools, #article-tools) .archive-tools input { order: -1; flex: 1 0 100%; }
+  :is(#reader-tools, #article-tools) .archive-tools input[type="search"] { order: -1; flex: 1 0 100%; }
   .archive-tools button[type="submit"] { display: none; }
   .archive-style { border: 0; padding-inline: 0 6px; }
   #service-drawer { width: calc(100vw - var(--rail-width)); }
