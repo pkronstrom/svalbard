@@ -1281,3 +1281,26 @@ func TestLivePagesFollowTheDriveSetting(t *testing.T) {
 		cap.Close()
 	}
 }
+
+// Markdown that looks like code to a line-by-line reader but is not code to
+// SilverBullet must not hide an expression.
+func TestLuaExpressionsFollowMarkdownAcrossLines(t *testing.T) {
+	for content, want := range map[string]int{
+		// A backtick in a backtick fence's info string makes it a paragraph.
+		"```x`\n${evil()}\n": 1,
+		// A code span closes on a later line, so the expression after it runs.
+		"`a\nb` ${evil()} `c`": 1,
+		// The same span, with the expression inside it: shown, not run, but
+		// counted, since a reader of one line can't be sure.
+		"`a ${x}\nb`": 1,
+		// A blank line ends the paragraph and the span left open, so the next
+		// paragraph pairs its own backticks.
+		"`a\n\nb` ${evil()} `c`": 0,
+		// Still left alone: a closed span and a real fence.
+		"`${HOME}` and\n```sh\n${HOME}\n```\n": 0,
+	} {
+		if got := len(luaExpressions(content)); got != want {
+			t.Errorf("luaExpressions(%q) found %d, want %d", content, got, want)
+		}
+	}
+}

@@ -440,10 +440,16 @@ func (c *WikiCapability) addsNoCode(before, after string) error {
 // Lua when the page is shown, and returns where each starts: every one
 // outside a fenced code block and outside a code span, and not escaped with a
 // backslash. Lua there reaches the browser's JavaScript.
+//
+// A code span may close on a later line of its paragraph. Until it does, an
+// expression after its opening backticks is counted: if the span closes, the
+// wiki shows it as text and the backslash added is harmless; if it never
+// closes, the wiki runs it.
 func luaExpressions(text string) []int {
 	var found []int
 	offset := 0      // of the current line in text
 	var fence string // the marker that opened the current fenced block
+	open := 0        // backticks of a code span left open by an earlier line
 	for _, line := range strings.Split(text, "\n") {
 		start := offset
 		offset += len(line) + 1
@@ -456,6 +462,11 @@ func luaExpressions(text string) []int {
 				run := trimmed[:len(trimmed)-len(strings.TrimLeft(trimmed, marker[:1]))]
 				switch {
 				case fence == "":
+					// A backtick fence's info string can't hold a backtick;
+					// with one the line is text.
+					if marker == "```" && strings.Contains(trimmed[len(run):], "`") {
+						continue
+					}
 					fence = run
 				case strings.HasPrefix(run, fence) && strings.TrimSpace(trimmed[len(run):]) == "":
 					fence = ""
@@ -464,38 +475,71 @@ func luaExpressions(text string) []int {
 			}
 		}
 		if fence != "" || trimmed == "" {
+			open = 0
 			continue
 		}
-		for i := 0; i < len(line); i++ {
+		i := 0
+		if open > 0 {
+			// Up to the run that closes the open span, count every expression.
+			end := len(line)
+			if at := closingRun(line, open); at >= 0 {
+				end, open = at+open, 0
+			}
+			found = append(found, expressionsIn(line[:end], start)...)
+			i = end
+		}
+		for ; i < len(line); i++ {
 			switch {
 			case line[i] == '`':
 				// A code span ends at the next run of as many backticks.
 				run := len(line[i:]) - len(strings.TrimLeft(line[i:], "`"))
-				rest := line[i+run:]
-				end := -1
-				for at := 0; at < len(rest); {
-					next := strings.IndexByte(rest[at:], '`')
-					if next < 0 {
-						break
-					}
-					closing := len(rest[at+next:]) - len(strings.TrimLeft(rest[at+next:], "`"))
-					if closing == run {
-						end = at + next + closing
-						break
-					}
-					at += next + closing
-				}
+				end := closingRun(line[i+run:], run)
 				if end < 0 {
+					if open == 0 {
+						open = run
+					}
 					i += run - 1
 					continue
 				}
-				i += run + end - 1
+				i += run + end + run - 1
 			case line[i] == '\\':
 				// A backslash takes the next character as text, "$" included.
 				i++
 			case line[i] == '$' && i+1 < len(line) && line[i+1] == '{':
 				found = append(found, start+i)
 			}
+		}
+	}
+	return found
+}
+
+// closingRun returns where in s the first run of exactly n backticks starts,
+// or -1.
+func closingRun(s string, n int) int {
+	for at := 0; at < len(s); {
+		next := strings.IndexByte(s[at:], '`')
+		if next < 0 {
+			return -1
+		}
+		run := len(s[at+next:]) - len(strings.TrimLeft(s[at+next:], "`"))
+		if run == n {
+			return at + next
+		}
+		at += next + run
+	}
+	return -1
+}
+
+// expressionsIn returns where each unescaped "${" in s starts, offset by
+// start, with no regard to code spans.
+func expressionsIn(s string, start int) []int {
+	var found []int
+	for i := 0; i < len(s); i++ {
+		switch {
+		case s[i] == '\\':
+			i++
+		case s[i] == '$' && i+1 < len(s) && s[i+1] == '{':
+			found = append(found, start+i)
 		}
 	}
 	return found

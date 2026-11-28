@@ -200,6 +200,10 @@ func (c *SearchCapability) readFullPage(ctx context.Context, source string, cand
 	return search.Page{}, "", lastErr
 }
 
+// maxPageBytes is the most of a page fetchPage reads. An article is far
+// smaller; the cap keeps a mislabelled entry out of the server's memory.
+const maxPageBytes = 8 << 20
+
 // fetchPage reads one page from kiwix-serve. path is relative to the archive
 // root; an empty path is the archive's main page. It returns the path the
 // page was finally served from, which differs after a redirect.
@@ -226,7 +230,10 @@ func (c *SearchCapability) fetchPage(ctx context.Context, book, path string) (se
 	if resp.StatusCode != http.StatusOK {
 		return search.Page{}, "", fmt.Errorf("kiwix returned status %d for %s/%s", resp.StatusCode, book, path)
 	}
-	raw, err := io.ReadAll(resp.Body)
+	if kind := resp.Header.Get("Content-Type"); !strings.HasPrefix(kind, "text/") && !strings.Contains(kind, "html") {
+		return search.Page{}, "", fmt.Errorf("%s/%s is %s, not a page to read", book, path, kind)
+	}
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxPageBytes))
 	if err != nil {
 		return search.Page{}, "", fmt.Errorf("reading page body: %w", err)
 	}

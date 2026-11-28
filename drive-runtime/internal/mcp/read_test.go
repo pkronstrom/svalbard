@@ -541,3 +541,37 @@ func TestArticleOpeningMarksOnlyCutBodies(t *testing.T) {
 		t.Errorf("long body ends %q", got[len(got)-70:])
 	}
 }
+
+// A ZIM also holds videos and PDFs; read refuses them instead of loading
+// hundreds of MB into the server.
+func TestReadRefusesAnEntryThatIsNotAPage(t *testing.T) {
+	f := newReadFixture(t, true)
+	f.page("Manual.pdf", "Manual", "%PDF-1.4\n"+strings.Repeat("\x00binary", 1000), "A manual.")
+	if _, _, err := f.cap.fetchPage(context.Background(), "wiki", "Manual.pdf"); err == nil || !strings.Contains(err.Error(), "not a page") {
+		t.Fatalf("fetchPage = %v, want a refusal saying it is not a page", err)
+	}
+	// read falls back to what the index holds.
+	got, err := f.read(map[string]any{"source": "wiki", "path": "Manual.pdf"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(got.Body, "binary") || !strings.Contains(got.Note, "indexed extract") {
+		t.Errorf("read = %+v, want the indexed extract", got)
+	}
+}
+
+func TestFetchPageReadsAtMostTheCap(t *testing.T) {
+	f := newReadFixture(t, true)
+	huge := "<html><body><p>start</p>" + strings.Repeat("<p>filler text</p>", (maxPageBytes/18)+1000) + "<p>TAILMARKER</p></body></html>"
+	f.page("Huge", "Huge", huge, "start")
+	page, _, err := f.cap.fetchPage(context.Background(), "wiki", "Huge")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(page.Body, "TAILMARKER") {
+		t.Error("the page was read past the cap")
+	}
+	if !strings.Contains(page.Body, "start") {
+		t.Error("the page's start is missing")
+	}
+}
