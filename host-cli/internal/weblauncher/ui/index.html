@@ -113,10 +113,10 @@
 
       <section id="services-panel" class="page" aria-labelledby="services-title" hidden>
         <header class="folio-heading welcome"><h1 id="services-title" tabindex="-1">Services</h1></header>
+        <div class="service-actions services-bulk"><button class="button quiet-button" data-bulk="stop-all">Stop all</button>
+        <button class="button quiet-button" data-bulk="prepare">Prepare for removal</button><button class="button quiet-button" data-bulk="resume" hidden>Resume launches</button></div>
         <p id="services-status" role="status">Checking services…</p>
         <ul id="services-list"></ul>
-        <div class="service-actions"><button class="button quiet-button" data-bulk="stop-all">Stop all</button>
-        <button class="button quiet-button" data-bulk="prepare">Prepare for removal</button><button class="button quiet-button" data-bulk="resume" hidden>Resume launches</button></div>
         <button class="text-button" type="button" id="drive-users-check">Check other processes using the drive</button>
         <p id="drive-users" role="status" hidden></p><p id="service-feedback" role="status" hidden></p>
       </section>
