@@ -513,6 +513,10 @@ func TestSyncCreatesANewVaultAtItsTarget(t *testing.T) {
 	if !slices.Equal(inited, want) || !slices.Equal(synced, []string{target}) {
 		t.Fatalf("init %v sync %v", inited, synced)
 	}
+	recents, _ := c.store.Recents()
+	if len(recents) != 1 || recents[0].Root != target || recents[0].Label != "new" {
+		t.Fatalf("recents %+v, want the created vault under its name", recents)
+	}
 	var again DraftView
 	if code := c.do("POST", "/api/drafts/open", `{"root":"`+target+`"}`, &again); code != 200 || again.New {
 		t.Fatalf("the created vault's draft: %d new=%v", code, again.New)

@@ -259,6 +259,14 @@ func (s *Server) synced(id, root string) {
 	if !ok {
 		return
 	}
+	if d.Label == "" && s.deps.Load != nil {
+		// A vault created here is named in its manifest.
+		if m, err := s.deps.Load(root); err == nil {
+			s.mu.Lock()
+			d.Label = m.Vault.Name
+			s.mu.Unlock()
+		}
+	}
 	s.save(d)
 	if s.store != nil {
 		_ = s.store.TouchRecent(root, d.Label)
