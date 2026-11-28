@@ -1,7 +1,6 @@
 name: Verify
 
-# Runs make verify (the catalog sync check and every module's tests) on each
-# push and pull request.
+# Runs make verify (every module's tests) on each push and pull request.
 on:
   push:
     branches: [main]

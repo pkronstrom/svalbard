@@ -3,7 +3,7 @@
 // Markdown file that host-cli embeds and apply writes beside the library's
 // quickstart.
 //
-//	js-docs -spec recipes/js/js-core.lock.json -recipe recipes/js/js-core.yaml \
+//	js-docs -spec catalog/recipes/js/js-core.lock.json -recipe catalog/recipes/js/js-core.yaml \
 //	        -out host-cli/internal/toolkit/libdocs/js-core
 //
 // Each file starts with the package's README from its pinned npm tarball

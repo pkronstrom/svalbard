@@ -9,10 +9,13 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	catalogdata "github.com/pkronstrom/svalbard/catalog"
 )
 
-//go:embed embedded/recipes embedded/presets
-var embeddedData embed.FS
+// embeddedData is the built-in catalog, from the catalog module at the repo
+// root: recipes/ and presets/.
+var embeddedData fs.FS = catalogdata.FS
 
 //go:embed testdata/recipes/*.yaml testdata/presets/*.yaml
 var testData embed.FS
@@ -45,7 +48,7 @@ func NewTestCatalog(t *testing.T) *Catalog {
 // requiring a *testing.T. This is the binary-friendly entry point and should
 // be preferred by LoadCatalog.
 func NewEmbeddedCatalog() (*Catalog, error) {
-	return loadCatalogFromSubFS(embeddedData, "embedded/recipes", "embedded/presets")
+	return loadCatalogFromSubFS(embeddedData, "recipes", "presets")
 }
 
 // NewDefaultCatalog loads recipes and presets from the repository root.
@@ -70,8 +73,8 @@ func NewDefaultCatalog() (*Catalog, error) {
 		return nil, err
 	}
 
-	recipesFS := os.DirFS(filepath.Join(repoRoot, "recipes"))
-	presetsFS := os.DirFS(filepath.Join(repoRoot, "presets"))
+	recipesFS := os.DirFS(filepath.Join(repoRoot, "catalog", "recipes"))
+	presetsFS := os.DirFS(filepath.Join(repoRoot, "catalog", "presets"))
 
 	return LoadFromFS(recipesFS, presetsFS)
 }
@@ -100,14 +103,14 @@ func LoadCatalog() (*Catalog, error) {
 // Builders ship inside the binary so they can be mounted into the tools
 // container without needing the source repo on disk.
 func BuilderScript(name string) ([]byte, error) {
-	return embeddedData.ReadFile("embedded/recipes/builders/" + name)
+	return fs.ReadFile(embeddedData, "recipes/builders/"+name)
 }
 
 // BuilderFiles returns a builder from recipes/builders as a file system the
 // pipeline copies into a build's workdir: the folder's contents when the
 // builder is a folder, or a one-file FS holding it when it is a single file.
 func BuilderFiles(name string) (fs.FS, error) {
-	builders, err := fs.Sub(embeddedData, "embedded/recipes/builders")
+	builders, err := fs.Sub(embeddedData, "recipes/builders")
 	if err != nil {
 		return nil, err
 	}

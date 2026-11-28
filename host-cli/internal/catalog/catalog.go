@@ -231,7 +231,7 @@ func LoadFromFS(recipesFS fs.FS, presetsFS fs.FS) (*Catalog, error) {
 		if err != nil {
 			return err
 		}
-		if d.IsDir() || !strings.HasSuffix(path, ".yaml") {
+		if d.IsDir() || !strings.HasSuffix(path, ".yaml") || isLocalFile(path) {
 			return nil
 		}
 		data, readErr := fs.ReadFile(recipesFS, path)
@@ -274,7 +274,7 @@ func LoadFromFS(recipesFS fs.FS, presetsFS fs.FS) (*Catalog, error) {
 		if err != nil {
 			return err
 		}
-		if d.IsDir() || !strings.HasSuffix(path, ".yaml") {
+		if d.IsDir() || !strings.HasSuffix(path, ".yaml") || isLocalFile(path) {
 			return nil
 		}
 		data, readErr := fs.ReadFile(presetsFS, path)
@@ -500,4 +500,10 @@ func (c *Catalog) AllRecipes() []Item {
 		return items[i].ID < items[j].ID
 	})
 	return items
+}
+
+// isLocalFile reports a personal *.local.* file, gitignored and never part
+// of the built-in catalog even when it sits among the recipes.
+func isLocalFile(path string) bool {
+	return strings.Contains(filepath.Base(path), ".local.")
 }

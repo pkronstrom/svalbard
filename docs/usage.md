@@ -6,7 +6,7 @@ The model:
 
 - A vault is a plain directory with `manifest.yaml`, downloaded artifacts, generated toolkit files, and the on-drive runtime.
 - The host CLI reconciles desired state against realized state.
-- Python is used only by specialized builder scripts under `recipes/builders/`, which run inside the `svalbard-tools` container during build-from-source recipes. The host CLI itself has no Python dependency.
+- Python is used only by specialized builder scripts under `catalog/recipes/builders/`, which run inside the `svalbard-tools` container during build-from-source recipes. The host CLI itself has no Python dependency.
 
 Commands below assume `svalbard` is on your `PATH` (see [README — Install](../README.md#install)). When developing from source you can substitute `go run ./host-cli/cmd/svalbard` for `svalbard`.
 
@@ -85,7 +85,7 @@ sudo mkfs.exfat -c 4K -L SVALBARD /dev/sdX1
 
 ## Catalog And Presets
 
-The CLI loads the built-in catalog from embedded copies of `recipes/` and `presets/`.
+The CLI loads the built-in catalog embedded from `catalog/recipes/` and `catalog/presets/`.
 
 A recipe can supply an optional summary and image for the drive dashboard. Set either field or both.
 
@@ -407,7 +407,7 @@ menu:
 
 ### Personal recipes
 
-The same folder takes any other recipe that does not belong in the public catalog, such as a personal mirror or a source that may not be redistributed: one recipe YAML per file, in the format of `recipes/`, with a `type` and something to download (`url`, `url_pattern`, `platforms`, `bundle`, `build` or `packages`). Development builds also read the repo's gitignored `local/recipes/`. `svalbard add <id>` and custom presets use them like built-ins, and the vault keeps a copy as it does for a collection. A file is skipped with a warning if its id matches a built-in or an earlier personal recipe, starts with `local:` (reserved for imports), or it has no `type` or nothing to download. A personal recipe may name `companions:` (other recipes that go with it), but one that sets `serves` or `opens`, or names a companion the catalog does not have, is skipped with a warning.
+The same folder takes any other recipe that does not belong in the public catalog, such as a personal mirror or a source that may not be redistributed: one recipe YAML per file, in the format of `catalog/recipes/`, with a `type` and something to download (`url`, `url_pattern`, `platforms`, `bundle`, `build` or `packages`). Development builds also read the repo's gitignored `local/recipes/`. `svalbard add <id>` and custom presets use them like built-ins, and the vault keeps a copy as it does for a collection. A file is skipped with a warning if its id matches a built-in or an earlier personal recipe, starts with `local:` (reserved for imports), or it has no `type` or nothing to download. A personal recipe may name `companions:` (other recipes that go with it), but one that sets `serves` or `opens`, or names a companion the catalog does not have, is skipped with a warning.
 
 ## The wiki
 
@@ -448,7 +448,7 @@ Set the Tavily key in the host environment before starting the drive launcher. I
 
 ## Builder Scripts
 
-Some recipes build their artifacts from source rather than downloading prebuilt outputs (e.g. ZIM scraping, geodata processing). These steps are implemented as Python scripts under `recipes/builders/` and run inside the `svalbard-tools` container — the host CLI invokes them through Docker on demand.
+Some recipes build their artifacts from source rather than downloading prebuilt outputs (e.g. ZIM scraping, geodata processing). These steps are implemented as Python scripts under `catalog/recipes/builders/` and run inside the `svalbard-tools` container — the host CLI invokes them through Docker on demand.
 
 You only need Docker and the `svalbard-tools` image when working with build recipes; standard download-based provisioning has no Python or Docker dependency.
 

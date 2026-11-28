@@ -49,7 +49,7 @@ Every item comes from a recipe that says where to get something, how to build it
 ## Evidence on Hand
 
 - Screenshots of the atlas: `docs/images/atlas-cover.webp`, `docs/images/atlas-search.webp`, `docs/images/atlas-reader.webp`, `docs/images/atlas-map.webp`.
-- Recipe descriptions, preview summaries, licenses, tags and optional preview images in `recipes/`.
+- Recipe descriptions, preview summaries, licenses, tags and optional preview images in `catalog/recipes/`.
 - No user testimonials, usage numbers or benchmarks exist; do not invent them.
 
 ## Product Principles

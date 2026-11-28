@@ -1,6 +1,6 @@
 # Svalbard: agent instructions
 
-Svalbard builds portable offline vaults. Recipes describe acquisition, the host CLI and TUI (`host-cli`, `host-tui`) manage desired and realized state, and the Go drive runtime (`drive-runtime`) provides offline access from the stick. `make verify` runs the catalog sync check and every module's tests; `make build` builds the runtimes and the CLI.
+Svalbard builds portable offline vaults. Recipes (`catalog/recipes/`, with presets in `catalog/presets/`) describe acquisition, the host CLI and TUI (`host-cli`, `host-tui`) manage desired and realized state, and the Go drive runtime (`drive-runtime`) provides offline access from the stick. `make verify` runs every module's tests (host-cli embeds `catalog/` and checks it holds only tracked files); `make build` builds the runtimes and the CLI.
 
 ## Tasks
 

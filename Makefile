@@ -1,4 +1,4 @@
-.PHONY: build build-dev build-drive-runtime test verify catalog-check clean
+.PHONY: build build-dev build-drive-runtime test verify clean
 
 build: build-drive-runtime
 	cd host-cli && go build -o ../bin/svalbard ./cmd/svalbard/
@@ -11,10 +11,8 @@ build-drive-runtime:
 
 test: verify
 
-catalog-check:
-	scripts/sync-catalog.sh --check
-
-verify: catalog-check
+verify:
+	cd catalog && go vet ./...
 	cd tui && go test ./...
 	cd bintree && go test ./...
 	cd launcher && go test ./...
