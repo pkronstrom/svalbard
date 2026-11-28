@@ -66,7 +66,7 @@ func NewRootCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			cat, err := loadCatalog(cmd.ErrOrStderr())
+			cat, err := commands.LoadCatalog(cmd.ErrOrStderr())
 			if err != nil {
 				return err
 			}
@@ -136,7 +136,7 @@ func NewRootCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			cat, err := loadCatalog(cmd.ErrOrStderr())
+			cat, err := commands.LoadCatalog(cmd.ErrOrStderr())
 			if err != nil {
 				return err
 			}
@@ -192,7 +192,7 @@ func NewRootCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			cat, err := loadVaultCatalog(cmd.ErrOrStderr(), vaultRoot)
+			cat, err := commands.LoadVaultCatalog(cmd.ErrOrStderr(), vaultRoot)
 			if err != nil {
 				return err
 			}
@@ -225,7 +225,7 @@ func NewRootCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			cat, err := loadVaultCatalog(cmd.ErrOrStderr(), vaultRoot)
+			cat, err := commands.LoadVaultCatalog(cmd.ErrOrStderr(), vaultRoot)
 			if err != nil {
 				return err
 			}
@@ -256,7 +256,7 @@ func NewRootCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			cat, err := loadVaultCatalog(cmd.ErrOrStderr(), vaultRoot)
+			cat, err := commands.LoadVaultCatalog(cmd.ErrOrStderr(), vaultRoot)
 			if err != nil {
 				return err
 			}
@@ -462,7 +462,7 @@ func initWithoutWizard(cmd *cobra.Command, args []string, presetName string, add
 		}
 	}
 
-	cat, err := loadCatalog(cmd.ErrOrStderr())
+	cat, err := commands.LoadCatalog(cmd.ErrOrStderr())
 	if err != nil {
 		return err
 	}
@@ -519,7 +519,7 @@ func newUpdateCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			cat, err := loadVaultCatalog(cmd.ErrOrStderr(), vaultRoot)
+			cat, err := commands.LoadVaultCatalog(cmd.ErrOrStderr(), vaultRoot)
 			if err != nil {
 				return err
 			}
@@ -604,7 +604,7 @@ func newCatalogCommand() *cobra.Command {
 			"Every word given must appear in one of those fields.",
 		Example: "  svalbard catalog\n  svalbard catalog wikipedia en\n  svalbard catalog --json map",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			cat, err := loadCatalog(cmd.ErrOrStderr())
+			cat, err := commands.LoadCatalog(cmd.ErrOrStderr())
 			if err != nil {
 				return err
 			}
@@ -702,7 +702,7 @@ func newPresetCommand() *cobra.Command {
 		Use:   "list",
 		Short: "List available presets and packs",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			cat, err := loadCatalog(cmd.ErrOrStderr())
+			cat, err := commands.LoadCatalog(cmd.ErrOrStderr())
 			if err != nil {
 				return err
 			}
@@ -720,7 +720,7 @@ func newPresetCommand() *cobra.Command {
 		Short: "List the items a preset or pack contains",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			cat, err := loadCatalog(cmd.ErrOrStderr())
+			cat, err := commands.LoadCatalog(cmd.ErrOrStderr())
 			if err != nil {
 				return err
 			}
@@ -744,7 +744,7 @@ func newPresetCommand() *cobra.Command {
 			"the user preset dir (~/.config/svalbard/presets/<target>.yaml); a path is used as is.",
 		Args: cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			cat, err := loadCatalog(cmd.ErrOrStderr())
+			cat, err := commands.LoadCatalog(cmd.ErrOrStderr())
 			if err != nil {
 				return err
 			}
@@ -766,41 +766,11 @@ func newPresetCommand() *cobra.Command {
 	return cmd
 }
 
-// loadCatalog loads the catalog and prints one warning to w for each user
-// recipe and user preset it skipped.
-func loadCatalog(w io.Writer) (*catalog.Catalog, error) {
-	cat, err := catalog.LoadCatalog()
-	if err != nil {
-		return nil, fmt.Errorf("loading catalog: %w", err)
-	}
-	for _, skipped := range cat.SkippedUserRecipes() {
-		fmt.Fprintf(w, "warning: %s\n", skipped)
-	}
-	for _, skipped := range cat.SkippedUserPresets() {
-		fmt.Fprintf(w, "warning: %s\n", skipped)
-	}
-	return cat, nil
-}
-
-// loadVaultCatalog is loadCatalog for a command that works on a vault. A
-// user recipe the vault holds but this computer does not define is loaded
-// from the copy the vault keeps of it, and w is told so.
-func loadVaultCatalog(w io.Writer, vaultRoot string) (*catalog.Catalog, error) {
-	cat, err := loadCatalog(w)
-	if err != nil {
-		return nil, err
-	}
-	for _, id := range cat.LoadVaultRecipes(catalog.VaultRecipeDir(vaultRoot)) {
-		fmt.Fprintf(w, "note: %s is not defined on this computer; using the vault's copy of its recipe\n", id)
-	}
-	return cat, nil
-}
-
 // buildWizardConfig loads the catalog and detected volumes to prepare
 // a WizardConfig for the interactive init wizard. Skipped user presets are
 // reported to warn before the TUI takes over the terminal.
 func buildWizardConfig(prefillPath string, warn io.Writer) (hosttui.WizardConfig, error) {
-	cat, err := loadCatalog(warn)
+	cat, err := commands.LoadCatalog(warn)
 	if err != nil {
 		return hosttui.WizardConfig{}, err
 	}
@@ -1021,7 +991,7 @@ func buildDashboardDeps(vaultFlag string, wizConfig *hosttui.WizardConfig) *host
 		for _, e := range m.Realized.Entries {
 			status.DiskUsedGB += float64(e.SizeBytes) / (1 << 30)
 		}
-		if cat, err := loadVaultCatalog(io.Discard, root); err == nil {
+		if cat, err := commands.LoadVaultCatalog(io.Discard, root); err == nil {
 			report := commands.BuildStatus(cat, m)
 			status.UpdateCount = len(report.Updates)
 			status.WithdrawnCount = len(report.Withdrawn)
@@ -1042,7 +1012,7 @@ func buildDashboardDeps(vaultFlag string, wizConfig *hosttui.WizardConfig) *host
 		if err != nil {
 			return hosttui.PlanSummary{}, err
 		}
-		cat, err := loadVaultCatalog(io.Discard, root)
+		cat, err := commands.LoadVaultCatalog(io.Discard, root)
 		if err != nil {
 			return hosttui.PlanSummary{}, err
 		}
@@ -1062,7 +1032,7 @@ func buildDashboardDeps(vaultFlag string, wizConfig *hosttui.WizardConfig) *host
 		if err != nil {
 			return err
 		}
-		cat, err := loadVaultCatalog(io.Discard, root)
+		cat, err := commands.LoadVaultCatalog(io.Discard, root)
 		if err != nil {
 			return err
 		}
@@ -1098,7 +1068,7 @@ func buildDashboardDeps(vaultFlag string, wizConfig *hosttui.WizardConfig) *host
 		if err != nil {
 			return hosttui.PlanSummary{}, err
 		}
-		cat, err := loadVaultCatalog(io.Discard, root)
+		cat, err := commands.LoadVaultCatalog(io.Discard, root)
 		if err != nil {
 			return hosttui.PlanSummary{}, err
 		}
@@ -1147,7 +1117,7 @@ func buildDashboardDeps(vaultFlag string, wizConfig *hosttui.WizardConfig) *host
 		if err != nil {
 			return err
 		}
-		cat, err := loadVaultCatalog(io.Discard, root)
+		cat, err := commands.LoadVaultCatalog(io.Discard, root)
 		if err != nil {
 			return err
 		}
