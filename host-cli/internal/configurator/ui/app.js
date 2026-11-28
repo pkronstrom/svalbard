@@ -129,7 +129,7 @@ export async function refreshVault() {
 export async function change(path, body) {
   try {
     app.draft = await api("POST", "/api/drafts/" + app.draft.id + path, { rev: app.draft.rev, ...body });
-    render();
+    await render();
   } catch (error) {
     if (error.status === 409 && /another tab/.test(error.message)) {
       await loadDraft(app.draft.id);

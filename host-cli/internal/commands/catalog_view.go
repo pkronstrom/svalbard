@@ -9,11 +9,11 @@ import (
 
 // ItemView is one recipe as a person choosing a vault's contents reads it.
 type ItemView struct {
-	ID, Type, Strategy, Description, Summary, License string
-	Tags, Requires, InPresets, Relations              []string
-	SizeGB                                            float64
-	PerPlatform                                       bool
-	PreviewURL, PreviewAlt                            string
+	ID, Label, Type, Strategy, Description, Summary, License string
+	Tags, Requires, InPresets, Relations                     []string
+	SizeGB                                                   float64
+	PerPlatform                                              bool
+	PreviewURL, PreviewAlt                                   string
 }
 
 // PackView is a pack and the recipes it brings.
@@ -131,6 +131,9 @@ func itemView(cat *catalog.Catalog, item catalog.Item, platforms, presets []stri
 	}
 	if item.License != nil {
 		v.License = item.License.ID
+	}
+	if item.Menu != nil {
+		v.Label = item.Menu.Label
 	}
 	if item.Preview != nil {
 		v.Summary = item.Preview.Summary

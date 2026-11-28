@@ -63,3 +63,13 @@ func TestPresetViewPairsFinnishEdition(t *testing.T) {
 		t.Errorf("default-32 label %q, want Expedition", got["default-32"].Label)
 	}
 }
+
+func TestItemViewCarriesTheMenuLabel(t *testing.T) {
+	view := BuildCatalogView(catalog.NewTestCatalog(t), nil)
+	if got := view.Items["ifixit"].Label; got != "iFixit" {
+		t.Fatalf("label %q, want iFixit", got)
+	}
+	if got := view.Items["wikipedia-en-nopic"].Label; got != "" {
+		t.Fatalf("a recipe without a menu label got %q", got)
+	}
+}
