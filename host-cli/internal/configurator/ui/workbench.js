@@ -1,6 +1,6 @@
 // The workbench: the catalogue grouped by collection, ticked in place, with
 // a rail that shows what the draft changes and how full the drive gets. An
-// item's details, and the header's panels, open in place of the rail.
+// item's details open in place of the rail; the drive's settings open in a dialog.
 import { app, $, el, icon, gb, api, banner, fail, changeDraft, saveDraft, startJob, render, loadVault } from "/app.js";
 
 const plates = { zim: "books", pdf: "books", epub: "books", books: "books", gguf: "brain", model: "brain", pmtiles: "compass", gpkg: "compass", map: "compass", dataset: "crystals", sqlite: "crystals", app: "telescope" };
@@ -98,22 +98,28 @@ function renderList(sel) {
     }
     if (packs.length) groups.push({ group, packs });
   }
+  const filtering = Boolean(app.view.filter || app.view.type || app.view.tag);
   if (!groups.length) return [el("p", { class: "none" }, "Nothing matches. Clear the filter to see the whole catalogue.")];
   return groups.map(({ group, packs }) => {
     const all = group.Packs.flatMap((p) => p.Items || []);
     const chosen = all.filter((id) => sel.items.has(id));
     const size = chosen.reduce((sum, id) => sum + ((cat.Items[id] || {}).SizeGB || 0), 0);
-    return el("section", { class: "group", id: "g-" + group.Name },
-      el("h3", {}, group.Name, el("span", { class: "num" }, chosen.length + " of " + new Set(all).size + " · " + gb(size))),
-      packs.map(({ pack, items }) => [
+    // A filter shows every match, so it opens every group that has one.
+    const open = filtering || app.view.open.has(group.Name);
+    const toggle = () => { open ? app.view.open.delete(group.Name) : app.view.open.add(group.Name); refreshList(); };
+    return el("section", { class: "group" + (open ? " open" : ""), id: "g-" + group.Name },
+      el("h3", {}, el("button", { type: "button", "aria-expanded": String(open), disabled: filtering, onclick: toggle },
+        icon("chevron"), group.Name, el("span", { class: "num" }, chosen.length + " of " + new Set(all).size + " · " + gb(size)))),
+      open && packs.map(({ pack, items }) => el("div", { class: "pack" },
         pack.Name !== "individual-items" ? el("div", { class: "pack-head" },
           checkbox(packState(pack.Items, sel), "Select the whole " + pack.Name + " pack",
             () => changeDraft(pack.Items, packState(pack.Items, sel) !== true)),
-          el("span", {}, pack.Name), el("span", { class: "desc" }, "· " + pack.Description)) : null,
+          el("span", { class: "pack-name" }, pack.Name), el("span", { class: "desc" }, pack.Description),
+          el("span", { class: "num" }, (pack.Items || []).filter((id) => sel.items.has(id)).length + "/" + (pack.Items || []).length)) : null,
         app.view.mode === "cards"
           ? el("div", { class: "cards" }, items.map((it) => itemCard(it, sel)))
           : items.map((it) => itemRow(it, sel)),
-      ]));
+      )));
   });
 }
 
@@ -124,7 +130,7 @@ function renderIndex(sel) {
     el("ol", {}, (cat.Groups || []).map((group) => {
       const all = [...new Set(group.Packs.flatMap((p) => p.Items || []))];
       return el("li", {}, el("a", { href: "#workbench", class: app.view.group === group.Name ? "current" : null,
-        onclick: (e) => { e.preventDefault(); app.view.group = group.Name; document.getElementById("g-" + group.Name)?.scrollIntoView({ behavior: "smooth" }); } },
+        onclick: (e) => { e.preventDefault(); app.view.group = group.Name; app.view.open.add(group.Name); refreshList(); document.getElementById("g-" + group.Name)?.scrollIntoView({ behavior: "smooth" }); } },
         group.Name, el("span", { class: "num" }, all.filter((id) => sel.items.has(id)).length + "/" + all.length)));
     })));
 }
@@ -173,7 +179,7 @@ function renderRail(sel) {
       el("dt", {}, "To download"), el("dd", {}, "+" + (plan.download || []).length + " · " + gb(plan.download_gb || 0)),
       el("dt", {}, "To remove"), el("dd", {}, "−" + (plan.remove || []).length + " · " + gb(plan.remove_gb || 0)),
       d.new ? null : [el("dt", {}, "Updates"), el("dd", {}, updates.length + " · " + gb(updates.reduce((s, u) => s + (u.size_gb || 0), 0)))],
-      d.new ? null : [el("dt", {}, "Search index"), el("dd", {}, app.vault?.summary?.IndexStrategy || "keyword")]),
+    ),
     autoNames.length ? el("p", { class: "note" }, autoNames.join(", ") + ((d.auto || []).length > 4 ? " and others" : "") +
       " come along because selected items need them.") : null,
     (d.missing || []).length ? el("p", { class: "note" }, "Not in this catalogue: " + d.missing.join(", ") + ".") : null,
@@ -181,6 +187,7 @@ function renderRail(sel) {
       el("span", { class: "rail-label" }, "Updates available"),
       updates.slice(0, 5).map((u) => el("span", {}, u.id, " ", el("span", { class: "num" }, gb(u.size_gb || 0)))),
       el("button", { class: "ghost", onclick: () => startJob("update", { ids: updates.map((u) => u.id) }) }, "Update all")) : null,
+    d.new ? null : renderDrive(d),
     el("div", { class: "rail-actions" },
       d.new ? null : el("button", { class: "ghost", disabled: !d.unsaved, onclick: saveDraft }, d.unsaved ? "Save selection" : "Saved"),
       el("button", { class: "btn", disabled: over || sel.items.size === 0, onclick: () => { location.hash = "#review"; } },
@@ -216,19 +223,57 @@ function renderDetail(id, sel) {
       : el("button", { class: state ? "ghost" : "btn", onclick: () => changeDraft([id], !state) }, state ? "Remove from drive" : "Add to drive"))];
 }
 
-function renderPanel(name) {
+const platformNames = { "macos-arm64": "Mac, Apple silicon", "macos-x86_64": "Mac, Intel", "linux-x86_64": "Linux, x86-64", "linux-arm64": "Linux, ARM" };
+const strategyNames = { keyword: "Keyword", semantic: "Keyword and meaning", full: "Full", none: "None" };
+
+// renderDrive is the rail's block of settings for the whole drive, each
+// beside its current value.
+function renderDrive(d) {
+  const index = app.vault?.index || {};
+  const strategy = app.vault?.summary?.IndexStrategy || "keyword";
+  const change = (panel, label) => el("button", { type: "button", class: "link", "aria-label": label, onclick: () => openPanel(panel) }, "Change");
+  return el("div", { class: "drive" },
+    el("span", { class: "rail-label" }, "This drive"),
+    el("div", { class: "drive-row" }, el("span", {}, "Runs on"),
+      el("span", { class: "value" }, (d.platforms || []).map((p) => platformNames[p] || p).join("; ") || "—"),
+      change("platforms", "Change the computers this drive runs on")),
+    el("div", { class: "drive-row" }, el("span", {}, "Search"),
+      el("span", { class: "value" }, (strategyNames[strategy] || strategy) + (index.Keyword ? " · " + index.Articles + " articles" : " · not built")),
+      change("index", "Change the search index")),
+    el("div", { class: "drive-actions" },
+      el("button", { type: "button", class: "ghost", onclick: () => openPanel("import") }, icon("plus"), "Add a file"),
+      app.vault?.summary ? el("button", { type: "button", class: "ghost", onclick: openAtlas }, "Open atlas") : null));
+}
+
+async function openAtlas() {
+  try {
+    await api("POST", "/api/vault/atlas", { root: app.draft.root });
+    banner("The drive's atlas is opening in a new browser tab.");
+  } catch (error) { fail(error); }
+}
+
+// openPanel shows one of the drive's settings in a dialog over the page.
+function openPanel(name) {
+  const dialog = el("dialog", { class: "panel", "aria-label": { import: "Add a file", platforms: "Computers this drive runs on", index: "Search index" }[name] });
+  dialog.addEventListener("close", () => dialog.remove());
+  dialog.addEventListener("click", (e) => { if (e.target === dialog) dialog.close(); });
+  dialog.append(...renderPanel(name, () => dialog.close()));
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
+function renderPanel(name, done) {
   const d = app.draft;
-  const close = el("button", { type: "button", class: "back", onclick: () => { app.view.detail = ""; render(); } }, icon("back"), "Selection");
+  const close = el("button", { type: "button", class: "close", "aria-label": "Close", onclick: done }, icon("close"));
   if (name === "import") {
     const path = el("input", { class: "input", placeholder: "/Users/you/Documents/manual.pdf" });
-    return [el("div", { class: "detail" }, close, el("h2", {}, "Import a file"),
+    return [el("div", { class: "detail" }, close, el("h2", {}, "Add a file"),
       el("p", { class: "muted" }, "Copy a PDF, EPUB, ZIM or other file from this computer onto the drive. It is indexed with everything else."),
       el("label", { class: "field" }, "Full path of the file", path),
-      el("button", { class: "btn", onclick: () => path.value.startsWith("/") ? startJob("import", { source: path.value }) : banner("Enter the full path, starting with /.", "error") }, "Import"))];
+      el("button", { class: "btn", onclick: () => path.value.startsWith("/") ? (done(), startJob("import", { source: path.value })) : banner("Enter the full path, starting with /.", "error") }, "Copy onto the drive"))];
   }
   if (name === "platforms") {
     const chosen = new Set(d.platforms || []);
-    const names = { "macos-arm64": "Mac, Apple silicon", "macos-x86_64": "Mac, Intel", "linux-x86_64": "Linux, x86-64", "linux-arm64": "Linux, ARM" };
     // The programs a platform change downloads again, as the server picks them.
     const programs = d.items.map((id) => app.catalog.Items[id]).filter((it) => it && it.PerPlatform);
     const affected = el("p", { class: "note" });
@@ -240,11 +285,11 @@ function renderPanel(name) {
         : programs.length ? "This downloads again: " + programs.map((it) => it.ID).join(", ") + " (about " + gb(programs.reduce((sum, it) => sum + it.SizeGB, 0) * chosen.size / Math.max(1, (d.platforms || []).length)) + "), then refreshes the search index."
         : "No installed program depends on the computer it runs on; only the setting changes.";
     };
-    apply.addEventListener("click", () => startJob("platforms", { platforms: [...chosen] }));
+    apply.addEventListener("click", () => { done(); startJob("platforms", { platforms: [...chosen] }); });
     refresh();
     return [el("div", { class: "detail" }, close, el("h2", {}, "Computers this drive runs on"),
       el("p", { class: "muted" }, "Changing this downloads the programs for the computers you add, and removes those for the ones you drop."),
-      el("div", { class: "platforms" }, Object.entries(names).map(([id, label]) => el("label", {},
+      el("div", { class: "platforms" }, Object.entries(platformNames).map(([id, label]) => el("label", {},
         el("input", { type: "checkbox", checked: chosen.has(id), onchange: (e) => { e.target.checked ? chosen.add(id) : chosen.delete(id); refresh(); } }), label))),
       affected, apply)];
   }
@@ -261,16 +306,16 @@ function renderPanel(name) {
     el("label", { class: "field" }, "After each apply, build", select),
     el("div", { class: "row-actions" },
       el("button", { class: "ghost", onclick: async () => {
-        try { await api("POST", "/api/vault/index-strategy", { root: d.root, strategy: select.value }); await loadVault(); banner("Search index setting saved."); render(); }
+        try { await api("POST", "/api/vault/index-strategy", { root: d.root, strategy: select.value }); await loadVault(); done(); banner("Search index setting saved."); render(); }
         catch (error) { fail(error); }
       } }, "Save"),
-      el("button", { class: "btn", onclick: () => startJob("index") }, "Rebuild now")))];
+      el("button", { class: "btn", onclick: () => { done(); startJob("index"); } }, "Rebuild now")))];
 }
 
 export function renderWorkbench(main) {
   const sel = selection();
   const detail = app.view.detail;
-  const rail = detail.startsWith("panel:") ? renderPanel(detail.slice(6)) : detail ? renderDetail(detail, sel) : renderRail(sel);
+  const rail = detail ? renderDetail(detail, sel) : renderRail(sel);
   main.replaceChildren(el("div", { class: "bench" },
     renderIndex(sel),
     el("section", { class: "list", "aria-label": "Catalogue" }, renderTools(), el("div", { id: "items" }, renderList(sel))),
@@ -278,7 +323,7 @@ export function renderWorkbench(main) {
 }
 
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && app.view.detail && location.hash === "#workbench") {
+  if (event.key === "Escape" && app.view.detail && location.hash === "#workbench" && !document.querySelector("dialog[open]")) {
     app.view.detail = "";
     render();
   }

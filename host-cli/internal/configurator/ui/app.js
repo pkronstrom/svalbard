@@ -11,7 +11,7 @@ export const app = {
   draft: null,        // DraftView of the open vault
   vault: null,        // summary, updates and index state of an existing vault
   job: null,          // latest job of the open vault
-  view: { filter: "", type: "", tag: "", mode: "tree", group: "", detail: "" },
+  view: { filter: "", type: "", tag: "", mode: "tree", group: "", detail: "", open: new Set() },
 };
 
 export const $ = (selector, root = document) => root.querySelector(selector);
@@ -279,24 +279,8 @@ function renderReview(main) {
 
 export function setHeader(d, label) {
   $("#where").textContent = label || (d ? d.root + (d.preset ? " · from " + d.preset : "") : "");
-  $("#actions").hidden = !d || d.new;
-  $("#open-atlas").hidden = !(app.vault && app.vault.summary && d && !d.new);
 }
 
-// Header panels open in the rail of the workbench.
-document.addEventListener("click", (event) => {
-  const button = event.target.closest("[data-panel]");
-  if (!button) return;
-  app.view.detail = "panel:" + button.dataset.panel;
-  if (location.hash !== "#workbench") location.hash = "#workbench";
-  else render();
-});
-$("#open-atlas").addEventListener("click", async () => {
-  try {
-    await api("POST", "/api/vault/atlas", { root: app.draft.root });
-    banner("The drive's atlas is opening in a new browser tab.");
-  } catch (error) { fail(error); }
-});
 $("#jobs-badge").addEventListener("click", () => { location.hash = "#downloads"; });
 
 export async function render() {
