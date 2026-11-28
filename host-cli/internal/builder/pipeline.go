@@ -170,11 +170,15 @@ func readMagic(path string) ([]byte, error) {
 }
 
 // stepExec finds a tool and runs it with args.
-// Resolution order: drive bin/<platform>/ → PATH → Docker.
+// Resolution order: drive bin/<platform>/ → PATH → Docker. Tools that
+// hostToolAllowed rejects always run in Docker.
 // dockerImage overrides the default svalbard-tools container when non-empty.
 // workdir is the build temp directory, mounted into Docker as /work.
 func stepExec(ctx context.Context, root, workdir, tool string, args []string, dockerImage string) error {
-	toolPath := findTool(root, tool)
+	toolPath := ""
+	if hostToolAllowed(tool) {
+		toolPath = findTool(root, tool)
+	}
 	slog.Info("exec", "tool", tool, "args", args)
 
 	if toolPath != "" {
@@ -268,7 +272,7 @@ func stepVerify(path string, notEmpty bool, minSize int64) error {
 }
 
 func toolsImage(tool, requested string) (string, error) {
-	if requested != "" && requested != BaseToolsImage && requested != BrowserToolsImage {
+	if requested != "" && requested != BaseToolsImage && requested != BrowserToolsImage && requested != NodeToolsImage {
 		return "", fmt.Errorf("tool %s requests unsupported image %s", tool, requested)
 	}
 	if requested != "" {
@@ -277,8 +281,22 @@ func toolsImage(tool, requested string) (string, error) {
 	switch tool {
 	case "zimit", "warc2zim", "browsertrix-crawler":
 		return BrowserToolsImage, nil
+	case "npm", "npx", "node":
+		return NodeToolsImage, nil
 	default:
 		return BaseToolsImage, nil
+	}
+}
+
+// hostToolAllowed reports whether a tool may run from the drive or the host
+// PATH. Node and browser tools always run in their pinned container, so a
+// host install never changes what gets built.
+func hostToolAllowed(tool string) bool {
+	switch tool {
+	case "npm", "npx", "node", "zimit", "warc2zim", "browsertrix-crawler":
+		return false
+	default:
+		return true
 	}
 }
 

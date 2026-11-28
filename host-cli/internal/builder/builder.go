@@ -21,9 +21,10 @@ import (
 )
 
 const (
-	ToolsImageVersion  = "0.6.0"
+	ToolsImageVersion  = "0.7.0"
 	BaseToolsImage     = "ghcr.io/pkronstrom/svalbard-tools:" + ToolsImageVersion
 	BrowserToolsImage  = "ghcr.io/pkronstrom/svalbard-tools:" + ToolsImageVersion + "-browser"
+	NodeToolsImage     = "ghcr.io/pkronstrom/svalbard-tools:" + ToolsImageVersion + "-node"
 	DefaultDockerImage = BaseToolsImage
 )
 

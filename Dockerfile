@@ -85,6 +85,13 @@ RUN apk add --no-cache --virtual .build-deps gcc g++ musl-dev python3-dev \
     yt-dlp \
     && apk del .build-deps
 
+# npm builds (bundling web apps) get Node in one layer over the base image, so
+# ordinary builders do not pull it.
+FROM tools-base AS tools-node
+RUN apk add --no-cache nodejs npm
+LABEL org.opencontainers.image.source="https://github.com/pkronstrom/svalbard"
+LABEL org.opencontainers.image.description="Svalbard Node build appliance"
+
 # Browser-heavy website crawling is published as a separate target so ordinary
 # builders do not pull Chromium/Browsertrix layers.
 FROM ghcr.io/openzim/zimit:${ZIMIT_VERSION} AS tools-browser
