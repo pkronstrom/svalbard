@@ -585,6 +585,27 @@ func TestRevealOpensOnlyOpenVaults(t *testing.T) {
 	}
 }
 
+func TestPickFileAsksTheSystemDialog(t *testing.T) {
+	deps := testDeps(vaultWith())
+	deps.PickFile = nil
+	c := newTestServer(t, deps)
+	if code := c.do("POST", "/api/pick-file", `{}`, nil); code != 501 {
+		t.Fatalf("without a system dialog: %d, want 501 so the page asks for a path", code)
+	}
+
+	chosen := "/Users/you/manual.pdf"
+	deps.PickFile = func(ctx context.Context, prompt string) (string, error) { return chosen, nil }
+	c = newTestServer(t, deps)
+	var out struct{ Path string }
+	if code := c.do("POST", "/api/pick-file", `{}`, &out); code != 200 || out.Path != chosen {
+		t.Fatalf("pick: %d %q", code, out.Path)
+	}
+	chosen = "" // cancelled
+	if code := c.do("POST", "/api/pick-file", `{}`, &out); code != 200 || out.Path != "" {
+		t.Fatalf("cancelled pick: %d %q", code, out.Path)
+	}
+}
+
 func TestVaultReportsItsDisk(t *testing.T) {
 	c := newTestServer(t, testDeps(vaultWith()))
 	var out struct {

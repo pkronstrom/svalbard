@@ -27,6 +27,7 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/vault/atlas", s.atlas)
 	mux.HandleFunc("POST /api/vault/label", s.setLabel)
 	mux.HandleFunc("POST /api/vault/reveal", s.reveal)
+	mux.HandleFunc("POST /api/pick-file", s.pickFile)
 	mux.HandleFunc("GET /api/vaults/ready", s.ready)
 	mux.HandleFunc("POST /api/vaults/eject", s.eject)
 	mux.HandleFunc("POST /api/drafts/open", s.openVault)
@@ -683,4 +684,27 @@ func (s *Server) reveal(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, map[string]string{"shown": root})
+}
+
+// pickFile shows the system's open-file dialog on this computer and answers
+// with the chosen path, or "" when cancelled. The request waits while the
+// dialog is open; leaving the page closes the dialog with it.
+func (s *Server) pickFile(w http.ResponseWriter, r *http.Request) {
+	var req struct{ Prompt string }
+	if !readJSON(w, r, &req) {
+		return
+	}
+	if s.deps.PickFile == nil {
+		writeError(w, errUnsupported)
+		return
+	}
+	if req.Prompt == "" {
+		req.Prompt = "Choose a file to copy onto the vault"
+	}
+	path, err := s.deps.PickFile(r.Context(), req.Prompt)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, 200, map[string]string{"path": path})
 }

@@ -280,3 +280,4 @@ fieldset.regional legend { width: 100%; margin-bottom: 6px; }
 .legend .free::before { background: var(--tint); }
 .platform-choice { margin: 26px 0 0; padding: 0; border: 0; }
 .platform-choice .meta { margin-bottom: 8px; }
+.file-choice { margin: 4px 0 18px; }

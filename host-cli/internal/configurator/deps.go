@@ -36,7 +36,8 @@ type Deps struct {
 	SetPlatforms     func(ctx context.Context, root string, platforms []string, onApply apply.ProgressFunc, idx commands.IndexReport) error
 	SetIndexStrategy func(ctx context.Context, root, strategy string) error
 	SetLabel         func(ctx context.Context, root, label string) error
-	Reveal           func(path string) error // shows a folder in Finder or the desktop's file manager
+	Reveal           func(path string) error                                  // shows a folder in Finder or the desktop's file manager
+	PickFile         func(ctx context.Context, prompt string) (string, error) // the system's open-file dialog; "" when cancelled, nil when there is none
 	Index            func(ctx context.Context, root string, idx commands.IndexReport) error
 	IndexState       func(root string) (commands.IndexState, error)
 	Preview          func(ctx context.Context, id string) (string, error)
@@ -148,6 +149,7 @@ func NewDeps() (Deps, error) {
 		SetIndexStrategy: commands.SetIndexStrategy,
 		SetLabel:         commands.SetVaultLabel,
 		Reveal:           OpenBrowser, // open and xdg-open show a folder as readily as a page
+		PickFile:         systemFilePicker(),
 		Index: func(ctx context.Context, root string, idx commands.IndexReport) error {
 			return commands.IndexAfter(ctx, root, "Indexing", idx)
 		},

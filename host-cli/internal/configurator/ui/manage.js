@@ -45,10 +45,25 @@ function addFileDialog() {
     const refused = await startJob("import", { source }, (err) => { error.textContent = err.message; error.hidden = false; });
     if (!refused) dialog.close();
   };
+  // choose opens this computer's own file dialog; the server shows it, as
+  // the browser never tells a page where a file lives.
+  const choose = el("button", { class: "ghost", type: "button", onclick: async () => {
+    choose.disabled = true;
+    error.hidden = true;
+    try {
+      const picked = await api("POST", "/api/pick-file", { prompt: "Choose a file to copy onto the vault" });
+      if (picked.path) { path.value = picked.path; dialog.querySelector("button[type=submit]").focus(); }
+    } catch (err) {
+      if (err.status === 501) choose.remove();
+      error.textContent = err.status === 501 ? "This computer has no file dialog for the page to open. Type the file's full path instead." : err.message;
+      error.hidden = false;
+    } finally { choose.disabled = false; }
+  } }, icon("folder"), "Choose a file…");
   dialog.append(el("form", { onsubmit: submit },
     el("h2", { id: "add-file-title" }, "Add a file"),
     el("p", { class: "muted" }, "Copies a PDF, EPUB, ZIM or other file from this computer onto the vault now, then indexes it with everything else. The original is not changed."),
-    el("label", { class: "field" }, el("span", {}, "Full path of the file"), path), error,
+    el("div", { class: "file-choice" }, choose),
+    el("label", { class: "field" }, el("span", {}, "Or type its full path"), path), error,
     el("div", { class: "dialog-actions" },
       el("button", { class: "ghost", type: "button", onclick: () => dialog.close() }, "Cancel"),
       el("button", { class: "btn", type: "submit" }, "Copy onto the vault"))));
