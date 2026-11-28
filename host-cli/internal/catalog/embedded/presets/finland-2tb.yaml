@@ -1,4 +1,5 @@
 name: finland-2tb
+label: Repository
 description: Maximum Finnish-first archive with full encyclopedias and broad language coverage
 target_size_gb: 2048
 region: finland

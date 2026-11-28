@@ -79,7 +79,9 @@ func TestUpdateAndIndexHoldsOneLockSpan(t *testing.T) {
 	manifest.Save(filepath.Join(root, "manifest.yaml"), m)
 	os.MkdirAll(filepath.Join(root, "zim"), 0o755)
 	old := updateVault
-	updateVault = func(context.Context, string, *catalog.Catalog, []string, bool, ...apply.ProgressFunc) error { return nil }
+	updateVault = func(context.Context, string, *catalog.Catalog, []string, bool, ...apply.ProgressFunc) error {
+		return nil
+	}
 	t.Cleanup(func() { updateVault = old })
 	probed := false
 	withConfiguredIndexSeams(t, func(ctx context.Context, root string, _ bool, _ io.Writer, _ func(IndexProgress)) error {

@@ -46,3 +46,20 @@ func TestItemViewDetails(t *testing.T) {
 		t.Fatalf("requires %v, want kiwix-serve for a ZIM", item.Requires)
 	}
 }
+
+func TestPresetViewPairsFinnishEdition(t *testing.T) {
+	view := BuildCatalogView(catalog.NewTestCatalog(t), nil)
+	got := map[string]PresetView{}
+	for _, p := range view.Presets {
+		got[p.Name] = p
+	}
+	if got["default-32"].Finnish != "finland-32" {
+		t.Errorf("default-32 pairs with %q, want finland-32", got["default-32"].Finnish)
+	}
+	if got["finland-32"].Finnish != "" || got["default-128"].Finnish != "" {
+		t.Errorf("unexpected pairs: finland-32 %q, default-128 %q", got["finland-32"].Finnish, got["default-128"].Finnish)
+	}
+	if got["default-32"].Label != "Expedition" {
+		t.Errorf("default-32 label %q, want Expedition", got["default-32"].Label)
+	}
+}

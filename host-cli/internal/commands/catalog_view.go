@@ -28,12 +28,14 @@ type GroupView struct {
 	Packs []PackView
 }
 
-// PresetView is a preset a new vault can start from.
+// PresetView is a preset a new vault can start from. Label is its edition
+// name; Finnish names the Finland preset that extends it, if any.
 type PresetView struct {
-	Name, Description, Region string
-	ContentGB, TargetGB       float64
-	Items                     []string
-	Custom                    bool
+	Name, Label, Description, Region string
+	ContentGB, TargetGB              float64
+	Items                            []string
+	Custom                           bool
+	Finnish                          string
 }
 
 // CatalogView is the catalog arranged for choosing a vault's contents.
@@ -58,12 +60,20 @@ func BuildCatalogView(cat *catalog.Catalog, platforms []string) CatalogView {
 				continue
 			}
 			view.Presets = append(view.Presets, PresetView{
-				Name: p.Name, Description: p.Description, Region: p.Region,
+				Name: p.Name, Label: p.Label, Description: p.Description, Region: p.Region,
 				ContentGB: resolved.ContentSizeGB(platforms), TargetGB: p.TargetSizeGB,
 				Items: resolved.Sources, Custom: p.IsUser(),
 			})
 			for _, id := range resolved.Sources {
 				inPresets[id] = append(inPresets[id], p.Name)
+			}
+		}
+	}
+
+	for i, p := range view.Presets {
+		for _, other := range view.Presets {
+			if other.Region == "finland" && p.Region != "finland" && slices.Contains(presetExtends(cat, other.Name), p.Name) {
+				view.Presets[i].Finnish = other.Name
 			}
 		}
 	}
@@ -131,4 +141,9 @@ func itemView(cat *catalog.Catalog, item catalog.Item, platforms, presets []stri
 	v.Requires, _ = RequiredDependencies(cat, []string{item.ID})
 	v.Relations = RelationLines(cat, item.ID)
 	return v
+}
+
+func presetExtends(cat *catalog.Catalog, name string) []string {
+	p, _ := cat.PresetByName(name)
+	return p.Extends
 }

@@ -1,4 +1,5 @@
 name: finland-1tb
+label: Archivist
 description: Full Finnish-first archive with pictured encyclopedias, Survivor Library, and local AI
 target_size_gb: 1024
 region: finland

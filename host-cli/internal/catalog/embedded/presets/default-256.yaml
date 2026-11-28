@@ -1,4 +1,5 @@
 name: default-256
+label: Polymath
 description: Region-neutral expanded archive with sciences, video guides, and a local AI starter for a 256GB drive
 target_size_gb: 256
 region: default

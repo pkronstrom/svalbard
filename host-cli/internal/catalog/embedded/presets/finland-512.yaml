@@ -1,4 +1,5 @@
 name: finland-512
+label: Custodian
 description: Expanded Finnish-first archive with Khan Academy, local AI, and Finnish maps for a 512GB drive
 target_size_gb: 512
 region: finland

@@ -1,4 +1,5 @@
 name: default-32
+label: Expedition
 description: Region-neutral survival, medical, and repair essentials for a 32GB USB stick
 target_size_gb: 32
 region: default

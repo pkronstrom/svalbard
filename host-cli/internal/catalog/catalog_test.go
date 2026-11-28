@@ -976,3 +976,22 @@ func TestEmbeddedChecksumPinsAreWellFormed(t *testing.T) {
 		t.Fatal("expected some recipes to carry checksum pins")
 	}
 }
+
+func TestBuiltinPresetsHaveLabels(t *testing.T) {
+	cat, err := NewEmbeddedCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, region := range []string{"default", "finland"} {
+		for _, p := range cat.PresetsForRegion(region) {
+			if p.Label == "" {
+				t.Errorf("%s has no label", p.Name)
+			}
+		}
+	}
+	for name, want := range map[string]string{"default-128": "Scholar", "default-2tb": "Repository", "finland-128": "Scholar", "default-2": "Essentials"} {
+		if p, _ := cat.PresetByName(name); p.Label != want {
+			t.Errorf("%s label = %q, want %q", name, p.Label, want)
+		}
+	}
+}

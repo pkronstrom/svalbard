@@ -188,6 +188,7 @@ type PreviewImage struct {
 // Preset represents a named collection of source references.
 type Preset struct {
 	Name         string   `yaml:"name"`
+	Label        string   `yaml:"label,omitempty"` // the edition name people see, such as "Scholar"
 	Kind         string   `yaml:"kind,omitempty"`
 	Region       string   `yaml:"region"`
 	DisplayGroup string   `yaml:"display_group,omitempty"`

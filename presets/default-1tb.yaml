@@ -1,4 +1,5 @@
 name: default-1tb
+label: Archivist
 description: Region-neutral full reference archive with pictured Wikipedia, Survivor Library, and 64GB-class local AI
 target_size_gb: 1024
 region: default

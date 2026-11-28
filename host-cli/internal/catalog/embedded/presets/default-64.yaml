@@ -1,4 +1,5 @@
 name: default-64
+label: Pioneer
 description: Region-neutral reference, trades, and practical guides for a 64GB USB stick
 target_size_gb: 64
 region: default

@@ -1,4 +1,5 @@
 name: default-128
+label: Scholar
 description: Region-neutral full-text Wikipedia, education, and practical archive for a 128GB drive
 target_size_gb: 128
 region: default

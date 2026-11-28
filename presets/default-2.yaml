@@ -1,4 +1,5 @@
 name: default-2
+label: Essentials
 description: Universal bugout kit — core survival, medical, and reference for a 2GB USB stick
 target_size_gb: 2
 region: default
