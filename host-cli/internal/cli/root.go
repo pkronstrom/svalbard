@@ -264,7 +264,7 @@ func NewRootCommand() *cobra.Command {
 			if m, err := manifest.Load(filepath.Join(vaultRoot, "manifest.yaml")); err == nil {
 				commands.WriteSkipped(cmd.ErrOrStderr(), cat, m)
 			}
-			return applyAndIndex(ctx, vaultRoot, cat, cmd.OutOrStdout(), videos)
+			return commands.ApplyAndIndex(ctx, vaultRoot, cat, applyLines(cmd.OutOrStdout()), commands.IndexReport{Out: cmd.OutOrStdout(), Videos: videos})
 		},
 	}
 	addVideoOptions(applyCmd)
@@ -491,7 +491,7 @@ func initWithoutWizard(cmd *cobra.Command, args []string, presetName string, add
 	}
 	ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	return applyAndIndex(ctx, path, cat, out)
+	return commands.ApplyAndIndex(ctx, path, cat, applyLines(out), commands.IndexReport{Out: out})
 }
 
 // newUpdateCommand reacquires installed items from their current recipes.
@@ -584,7 +584,7 @@ func newUpdateCommand() *cobra.Command {
 			if err := commands.UpdateVault(ctx, vaultRoot, cat, ids, replace, applyLines(out)); err != nil {
 				return err
 			}
-			return indexAfter(ctx, vaultRoot, "Update", out)
+			return commands.IndexAfter(ctx, vaultRoot, "Update", commands.IndexReport{Out: out})
 		},
 	}
 	cmd.Flags().Bool("all", false, "update every item that has an update available")
