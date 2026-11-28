@@ -64,7 +64,6 @@
 .choices .meta:last-child { justify-self: end; }
 .figures { display: grid; justify-items: end; gap: 2px; text-align: right; }
 .editions .title { font-size: 1.35rem; }
-.finnish { margin-top: 18px; font-size: 1.05rem; }
 .entry .desc { display: block; margin-top: 2px; font: 1rem/1.35 var(--serif); color: var(--muted); }
 .with-aside { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
 .with-aside .aside { padding-inline: 10px; font-size: .9rem; color: var(--muted); }
@@ -212,7 +211,9 @@ dialog.picker { width: min(680px, calc(100vw - 32px)); }
 
 /* ── Edition contents ─────────────────────────────────────────────── */
 .lede { max-width: 72ch; margin-bottom: 16px; font-size: 1.08rem; }
-.finnish { margin: 0 0 18px; }
+.regional { margin: 0 0 18px; }
+fieldset.regional { display: flex; flex-wrap: wrap; gap: 8px 24px; padding: 0; border: 0; }
+fieldset.regional legend { width: 100%; margin-bottom: 6px; }
 .edition-row { display: grid; grid-template-columns: minmax(0, 1fr) 8rem; align-items: center; }
 .editions .entry { grid-template-columns: minmax(0, 1fr) auto; }
 .edition-name { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 10px; align-items: start; }

@@ -995,3 +995,37 @@ func TestBuiltinPresetsHaveLabels(t *testing.T) {
 		}
 	}
 }
+
+func TestRegionFilesDescribeRegions(t *testing.T) {
+	cat := NewTestCatalog(t)
+	info, ok := cat.RegionInfo("finland")
+	if !ok || info.Label != "Finnish material" || info.Description == "" {
+		t.Fatalf("finland: %+v %v", info, ok)
+	}
+	if _, ok := cat.RegionInfo("default"); ok {
+		t.Fatal("the default region has no region file, yet one was found")
+	}
+	for _, p := range cat.PresetsForRegion("finland") {
+		if p.Kind == "region" {
+			t.Fatalf("a region file was listed as an edition: %s", p.Name)
+		}
+	}
+	if !slices.Equal(cat.Regions(), []string{"default", "finland"}) {
+		t.Fatalf("regions %v", cat.Regions())
+	}
+}
+
+func TestBuiltinRegionsAreDescribed(t *testing.T) {
+	cat, err := NewEmbeddedCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, region := range cat.Regions() {
+		if region == "default" {
+			continue
+		}
+		if info, ok := cat.RegionInfo(region); !ok || info.Label == "" {
+			t.Errorf("region %s has no region file with a label", region)
+		}
+	}
+}

@@ -29,21 +29,28 @@ type GroupView struct {
 }
 
 // PresetView is a preset a new vault can start from. Label is its edition
-// name; Finnish names the Finland preset that extends it, if any.
+// name; Regional names, by region, the preset of that region that extends
+// it, such as finland-128 for default-128.
 type PresetView struct {
 	Name, Label, Description, Region string
 	ContentGB, TargetGB              float64
 	Items                            []string
 	Custom                           bool
-	Finnish                          string
+	Regional                         map[string]string
+}
+
+// RegionView describes a region's editions, from its region file.
+type RegionView struct {
+	Name, Label, Description string
 }
 
 // CatalogView is the catalog arranged for choosing a vault's contents.
 type CatalogView struct {
-	Items   map[string]ItemView
-	Groups  []GroupView
-	Presets []PresetView
-	Regions []string
+	Items      map[string]ItemView
+	Groups     []GroupView
+	Presets    []PresetView
+	Regions    []string
+	RegionInfo []RegionView // the regions other than default, described
 }
 
 // BuildCatalogView arranges cat for a vault that targets platforms. Groups
@@ -70,12 +77,27 @@ func BuildCatalogView(cat *catalog.Catalog, platforms []string) CatalogView {
 		}
 	}
 
+	// A preset of another region that extends this one adds that region's
+	// material to it.
 	for i, p := range view.Presets {
 		for _, other := range view.Presets {
-			if other.Region == "finland" && p.Region != "finland" && slices.Contains(presetExtends(cat, other.Name), p.Name) {
-				view.Presets[i].Finnish = other.Name
+			if other.Region != p.Region && other.Region != "default" && slices.Contains(presetExtends(cat, other.Name), p.Name) {
+				if view.Presets[i].Regional == nil {
+					view.Presets[i].Regional = map[string]string{}
+				}
+				view.Presets[i].Regional[other.Region] = other.Name
 			}
 		}
+	}
+	for _, region := range view.Regions {
+		if region == "default" {
+			continue
+		}
+		info := RegionView{Name: region, Label: region}
+		if file, ok := cat.RegionInfo(region); ok {
+			info.Label, info.Description = file.Label, file.Description
+		}
+		view.RegionInfo = append(view.RegionInfo, info)
 	}
 
 	groups := make(map[string]*GroupView)

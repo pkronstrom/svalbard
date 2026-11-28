@@ -204,7 +204,8 @@ export function presetOf(name) {
 export function editionLine(d) {
   const p = presetOf(d.preset);
   if (!p) return d.preset ? d.preset : d.new ? "No edition chosen yet" : "Custom selection";
-  return (p.Label || p.Name) + " edition · " + gb(p.TargetGB) + (p.Region === "finland" ? " · Finnish" : "");
+  const region = ((app.catalog && app.catalog.RegionInfo) || []).find((r) => r.Name === p.Region);
+  return (p.Label || p.Name) + " edition · " + gb(p.TargetGB) + (region ? " · with " + region.Label : "");
 }
 
 // ── Jobs ─────────────────────────────────────────────────────────────

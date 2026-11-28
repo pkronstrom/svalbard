@@ -105,6 +105,16 @@ During apply, the host downloads the image and caches an offline JPEG within 480
 
 A custom preset that fails validation is skipped with a warning naming the file and the reason; see "Custom presets" in the README.
 
+Each built-in preset has a `label`, the edition name the provisioner page shows (`default-128` is Scholar). A region adds its material on top of the default editions: its presets extend the default preset of the same size (`finland-128` extends `default-128`), and a region file of `kind: region`, named after the region, says what it adds. The page offers that material as an addition to every edition with a counterpart in the region, so a new region needs only its presets and this file:
+
+```yaml
+name: sweden
+kind: region
+label: Swedish material
+description: Swedish encyclopedias, guides and maps on top of the edition
+sources: []
+```
+
 ## Vault Layout
 
 After `apply`, a vault typically contains:

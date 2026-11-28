@@ -92,21 +92,32 @@ export async function renderEdition() {
   const d = app.draft;
   const editions = (app.catalog.Presets || []).filter((p) => p.Region === "default" && !p.Custom).sort((a, b) => a.TargetGB - b.TargetGB);
   const current = presetOf(d.preset);
-  const finnish = !!current && current.Region === "finland";
-  const base = finnish ? editions.find((p) => p.Finnish === d.preset) : current;
+  // Regional material comes from the catalogue: a region's file describes
+  // it, and an edition's Regional names its variant for each region.
+  const regions = (app.catalog.RegionInfo || []).filter((r) => editions.some((p) => p.Regional && p.Regional[r.Name]));
+  const region = current && current.Region !== "default" ? current.Region : "";
+  const base = region ? editions.find((p) => p.Regional && p.Regional[region] === d.preset) : current;
   const freeGB = d.target.path ? d.target.free_bytes / 2 ** 30 : 0;
-  const effective = (p, fi) => (fi && p.Finnish ? presetOf(p.Finnish) : p) || p;
-  const pick = (p, fi) => { app.ui.editionOpen = p.Name; return change("/edition", { preset: effective(p, fi).Name }); };
+  const effective = (p, r) => (r && p.Regional && p.Regional[r] ? presetOf(p.Regional[r]) : null) || p;
+  const pick = (p, r) => { app.ui.editionOpen = p.Name; return change("/edition", { preset: effective(p, r).Name }); };
   const open = app.ui.editionOpen ?? (base && base.Name);
-  const fiBox = el("input", { type: "checkbox", checked: finnish, disabled: !base, onchange: (e) => base && pick(base, e.target.checked) });
+  const regionChoice = !regions.length ? null : regions.length === 1
+    ? el("label", { class: "check regional" },
+      el("input", { type: "checkbox", checked: region === regions[0].Name, disabled: !base, onchange: (e) => base && pick(base, e.target.checked ? regions[0].Name : "") }),
+      el("span", {}, "Add " + regions[0].Label, regions[0].Description ? el("span", { class: "meta" }, " · " + regions[0].Description) : null))
+    : el("fieldset", { class: "regional", disabled: !base }, el("legend", { class: "label" }, "Regional material"),
+      [{ Name: "", Label: "None", Description: "" }, ...regions].map((r) => el("label", { class: "check" },
+        el("input", { type: "radio", name: "region", checked: region === r.Name, onchange: () => base && pick(base, r.Name) }),
+        el("span", {}, r.Label, r.Description ? el("span", { class: "meta" }, " · " + r.Description) : null))));
   return shell({
     page: "edition", folio: ["Assembly / 02", "New vault"], title: "Choose an edition",
     subtitle: "Each edition is a ready-made selection for a drive size, and only a starting point.",
     body: [
       el("p", { class: "lede" }, "Pick the one closest to your drive. In the next step you can add or remove any recipe, and you can change the vault's contents again at any time after it is made. Nothing is written until you review it."),
-      el("label", { class: "check finnish" }, fiBox, el("span", {}, "Add Finnish material", el("span", { class: "meta" }, " · Finnish encyclopedias, guides and maps on top of the edition"))),
+      regionChoice,
       el("ul", { class: "register choices editions" }, editions.map((p) => {
-        const e = effective(p, finnish);
+        const e = effective(p, region);
+        const noVariant = region && !(p.Regional && p.Regional[region]);
         const chosen = base && base.Name === p.Name;
         const fits = !freeGB || e.ContentGB <= freeGB;
         const expanded = open === p.Name;
@@ -118,9 +129,10 @@ export async function renderEdition() {
               el("span", { class: "edition-name" }, icon("chevron"),
                 el("span", {}, el("span", { class: "title" }, p.Label || p.Name), el("span", { class: "desc" }, p.Description))),
               el("span", { class: "meta figures" }, el("span", {}, "Designed for " + gb(p.TargetGB)), el("span", {}, "Installs about " + gb(e.ContentGB)),
-                fits ? null : el("span", { class: "warn" }, "Does not fit · " + gb(freeGB) + " free"))),
+                fits ? null : el("span", { class: "warn" }, "Does not fit · " + gb(freeGB) + " free"),
+                noVariant ? el("span", { class: "warn" }, "No " + (regions.find((r) => r.Name === region) || {}).Label + " for this size") : null)),
             chosen ? el("span", { class: "chosen-mark" }, icon("check"), "Chosen")
-              : el("button", { class: "ghost choose", type: "button", "aria-label": "Choose " + (p.Label || p.Name), onclick: () => pick(p, finnish) }, "Choose")),
+              : el("button", { class: "ghost choose", type: "button", "aria-label": "Choose " + (p.Label || p.Name), onclick: () => pick(p, region) }, "Choose")),
           expanded ? editionContents(e) : null);
       })),
     ],
