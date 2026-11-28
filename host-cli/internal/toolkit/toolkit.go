@@ -320,8 +320,8 @@ type builtinCapability struct {
 const chatModelsOrder = 100000
 
 var builtinCapabilities = []builtinCapability{
-	{ID: "drive-frontpage", Group: "tools", Subheader: "Drive", Label: "Open Browser Dashboard",
-		Description: "Browse and launch installed content from the browser.", Order: 490, ActionID: "web",
+	{ID: "drive-frontpage", Group: "tools", Subheader: "Drive", Label: "Open the dashboard",
+		Description: "Serve the drive's dashboard in the background and open it in your browser.", Order: 490, ActionID: "web",
 		Aliases: []string{"web"}, Condition: func(s driveState) bool { return s.HasWebLauncher }},
 	// Search
 	{ID: "search-all", Group: "search", Label: "Search all content",

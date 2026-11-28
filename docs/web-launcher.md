@@ -4,7 +4,7 @@
 
 **Linux:** Copy **Svalbard-Linux** beside `run` and open it. For a desktop entry, put **Svalbard.desktop** in the same folder and open that instead. If the copy lost its executable permission, run `chmod +x Svalbard-Linux Svalbard.desktop` in the vault folder. Omit the desktop filename if you copied only the shell launcher.
 
-The Linux wrapper calls the drive’s `./run launch`. The Mac app starts the same runtime command directly, because macOS lets an unsigned app start a program on a removable drive but not read the `run` script there. That command starts or reuses the loopback dashboard, waits for readiness, and opens the default browser. The atlas displays this drive’s resources. Reader and inference services start on demand. Closing a tab leaves the dashboard available to reopen.
+The Linux wrapper and the drive menu’s **Open the dashboard** entry call the drive’s `./run launch`. The Mac app starts the same runtime command directly, because macOS lets an unsigned app start a program on a removable drive but not read the `run` script there. That command starts or reuses the loopback dashboard, waits for readiness, and opens the default browser. The atlas displays this drive’s resources. Reader and inference services start on demand. Closing a tab leaves the dashboard available to reopen.
 
 ## Prepare an existing drive
 

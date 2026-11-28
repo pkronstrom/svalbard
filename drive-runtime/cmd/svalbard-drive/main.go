@@ -173,8 +173,13 @@ func run() error {
 	}
 
 	if len(os.Args) > 1 {
-		if os.Args[1] == "web" || os.Args[1] == actions.NativeWebSubcommand {
+		if os.Args[1] == "web" {
 			return runFrontpage(cfg, driveRoot, os.Args[2:])
+		}
+		// From the menu, the dashboard serves in the background and opens in
+		// the browser, as the desktop app does, and the menu stays usable.
+		if os.Args[1] == actions.NativeWebSubcommand {
+			return runDesktop(os.Args[2:])
 		}
 		invocation, known, err := actions.DecodeNativeInvocation(os.Args[1:])
 		if err != nil {
