@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -65,11 +66,6 @@ func NewRootCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			mPath := filepath.Join(vaultRoot, "manifest.yaml")
-			m, err := manifest.Load(mPath)
-			if err != nil {
-				return err
-			}
 			cat, err := loadCatalog(cmd.ErrOrStderr())
 			if err != nil {
 				return err
@@ -78,38 +74,45 @@ func NewRootCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			// An item this vault already holds can be selected again even after
-			// the catalog dropped it; that is how a removal is taken back.
-			unknown := slices.DeleteFunc(commands.UnknownItems(cat, ids), func(id string) bool {
-				return slices.ContainsFunc(m.Realized.Entries, func(e manifest.RealizedEntry) bool { return e.ID == id })
-			})
-			if len(unknown) > 0 {
-				return fmt.Errorf("not in the catalog: %s; run \"svalbard catalog\" to list ids", strings.Join(unknown, ", "))
-			}
 			defaults, err := catalog.LoadDepDefaultsAuto()
 			if err != nil {
 				return fmt.Errorf("loading dep defaults: %w", err)
 			}
-			deps, missing := commands.RequiredDependencies(cat, defaults, ids)
-			if len(missing) > 0 {
-				return fmt.Errorf("missing catalog recipes: %s", strings.Join(missing, ", "))
-			}
-			before := len(m.Desired.Items)
-			if err := commands.AddItems(&m, ids); err != nil {
-				return err
-			}
-			requested := len(m.Desired.Items)
-			if err := commands.AddItems(&m, deps); err != nil {
-				return err
-			}
-			added := m.Desired.Items[before:]
-			if len(added) == 0 {
+			var before, requested int
+			m, err := commands.EditDesired(cmd.Context(), vaultRoot, func(m *manifest.Manifest) error {
+				// An item this vault already holds can be selected again even after
+				// the catalog dropped it; that is how a removal is taken back.
+				unknown := slices.DeleteFunc(commands.UnknownItems(cat, ids), func(id string) bool {
+					return slices.ContainsFunc(m.Realized.Entries, func(e manifest.RealizedEntry) bool { return e.ID == id })
+				})
+				if len(unknown) > 0 {
+					return fmt.Errorf("not in the catalog: %s; run \"svalbard catalog\" to list ids", strings.Join(unknown, ", "))
+				}
+				deps, missing := commands.RequiredDependencies(cat, defaults, ids)
+				if len(missing) > 0 {
+					return fmt.Errorf("missing catalog recipes: %s", strings.Join(missing, ", "))
+				}
+				before = len(m.Desired.Items)
+				if err := commands.AddItems(m, ids); err != nil {
+					return err
+				}
+				requested = len(m.Desired.Items)
+				if err := commands.AddItems(m, deps); err != nil {
+					return err
+				}
+				if len(m.Desired.Items) == before {
+					return commands.ErrNoChange
+				}
+				return nil
+			})
+			if errors.Is(err, commands.ErrNoChange) {
 				fmt.Fprintln(cmd.OutOrStdout(), "Already selected; nothing added")
 				return nil
 			}
-			if err := manifest.Save(mPath, m); err != nil {
+			if err != nil {
 				return err
 			}
+			added := m.Desired.Items[before:]
 			out := cmd.OutOrStdout()
 			fmt.Fprintf(out, "Added %d item(s) to desired state (%s)\n", len(added), sizeOf(cat, added, m.Desired.Options.HostPlatforms))
 			if required := m.Desired.Items[requested:]; len(required) > 0 {
@@ -133,11 +136,6 @@ func NewRootCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			mPath := filepath.Join(vaultRoot, "manifest.yaml")
-			m, err := manifest.Load(mPath)
-			if err != nil {
-				return err
-			}
 			cat, err := loadCatalog(cmd.ErrOrStderr())
 			if err != nil {
 				return err
@@ -146,16 +144,21 @@ func NewRootCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			withdrawn := commands.BuildStatus(cat, m).Withdrawn
-			before := len(m.Desired.Items)
-			if err := commands.RemoveItems(&m, ids); err != nil {
-				return err
-			}
-			removed := before - len(m.Desired.Items)
-			if removed == 0 {
-				return fmt.Errorf("none of %s is selected in this vault; run \"svalbard status\"", strings.Join(args, ", "))
-			}
-			if err := manifest.Save(mPath, m); err != nil {
+			var withdrawn []string
+			var removed int
+			m, err := commands.EditDesired(cmd.Context(), vaultRoot, func(m *manifest.Manifest) error {
+				withdrawn = commands.BuildStatus(cat, *m).Withdrawn
+				before := len(m.Desired.Items)
+				if err := commands.RemoveItems(m, ids); err != nil {
+					return err
+				}
+				removed = before - len(m.Desired.Items)
+				if removed == 0 {
+					return fmt.Errorf("none of %s is selected in this vault; run \"svalbard status\"", strings.Join(args, ", "))
+				}
+				return nil
+			})
+			if err != nil {
 				return err
 			}
 			out := cmd.OutOrStdout()
@@ -1128,13 +1131,11 @@ func buildDashboardDeps(vaultFlag string, wizConfig *hosttui.WizardConfig) *host
 		if err != nil {
 			return err
 		}
-		mPath := filepath.Join(root, "manifest.yaml")
-		m, err := manifest.Load(mPath)
-		if err != nil {
-			return err
-		}
-		m.Desired.Items = ids
-		return manifest.Save(mPath, m)
+		_, err = commands.EditDesired(context.Background(), root, func(m *manifest.Manifest) error {
+			m.Desired.Items = ids
+			return nil
+		})
+		return err
 	}
 
 	deps.InitVault = func(path string, items []string, presetName, region string, platforms []string) error {
