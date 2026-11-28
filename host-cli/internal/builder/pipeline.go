@@ -80,6 +80,14 @@ func buildPipeline(root string, recipe catalog.Item, _ *catalog.Catalog, opts Op
 	if err != nil {
 		return nil, err
 	}
+	// The output is in place, so the build files (an npm builder's
+	// node_modules alone can be hundreds of MB) leave the stick. A failed
+	// build returns above and keeps them for a look or a resumed retry.
+	if err := removeBuildFiles(workdir); err != nil {
+		slog.Warn("pipeline: could not remove build files", "id", recipe.ID, "err", err)
+		emit(opts, BuildEvent{RecipeID: recipe.ID, State: EventLog, Message: err.Error()})
+	}
+	_ = os.Remove(filepath.Dir(workdir))
 	return []manifest.RealizedEntry{entry}, nil
 }
 
@@ -120,7 +128,7 @@ func stageBuilder(workdir, name string) error {
 		return err
 	}
 	dir := builderDir(workdir)
-	if err := os.RemoveAll(dir); err != nil {
+	if err := removeBuildFiles(dir); err != nil {
 		return fmt.Errorf("builder %q: %w", name, err)
 	}
 	if err := os.CopyFS(dir, files); err != nil {
@@ -235,16 +243,15 @@ func stepExec(ctx context.Context, root, workdir, tool string, args []string, do
 	}
 	translated := containerArgs(root, workdir, args)
 	slog.Info("exec via docker", "tool", tool, "image", image)
-	dockerArgs := []string{
-		"run", "--rm",
-		"-v", root + ":/vault",
-	}
+	dockerArgs := []string{"run", "--rm"}
+	dockerArgs = append(dockerArgs, ContainerUserArgs(image)...)
+	dockerArgs = append(dockerArgs, "-v", root+":/vault")
 	if workdir != "" {
 		dockerArgs = append(dockerArgs, "-v", workdir+":/work")
 	}
 	dockerArgs = append(dockerArgs, image, tool)
 	dockerArgs = append(dockerArgs, translated...)
-	cmd := exec.CommandContext(ctx, "docker", dockerArgs...)
+	cmd := exec.CommandContext(ctx, dockerClient, dockerArgs...)
 	var buf bytes.Buffer
 	cmd.Stderr = &buf
 	cmd.Stdout = &buf

@@ -139,7 +139,8 @@ func buildWithVideos(ctx context.Context, vaultRoot, sourceURL, name, quality st
 	if onStatus != nil {
 		onStatus("mirroring site and downloading videos")
 	}
-	cmd := exec.CommandContext(ctx, "docker", "run", "--rm",
+	dockerArgs := append([]string{"run", "--rm"}, builder.ContainerUserArgs(builder.DefaultDockerImage)...)
+	dockerArgs = append(dockerArgs,
 		"-v", vaultRoot+":/vault",
 		"-v", workdir+":/work",
 		builder.DefaultDockerImage,
@@ -150,6 +151,7 @@ func buildWithVideos(ctx context.Context, vaultRoot, sourceURL, name, quality st
 		"--title", name,
 		"--quality", quality,
 	)
+	cmd := exec.CommandContext(ctx, "docker", dockerArgs...)
 	// Stream builder progress; it reports per-video and per-phase lines.
 	if onStatus != nil {
 		cmd.Stdout = statusWriter{onStatus}

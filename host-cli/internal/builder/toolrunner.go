@@ -36,7 +36,9 @@ func executeToolCommand(ctx context.Context, root, workdir, image, tool string, 
 		return "", err
 	}
 	name := "svalbard-tool-" + hex.EncodeToString(suffix)
-	dockerArgs := []string{"run", "--rm", "--name", name, "-v", root + ":/vault", "-v", workdir + ":/work", image, tool}
+	dockerArgs := []string{"run", "--rm", "--name", name}
+	dockerArgs = append(dockerArgs, ContainerUserArgs(image)...)
+	dockerArgs = append(dockerArgs, "-v", root+":/vault", "-v", workdir+":/work", image, tool)
 	dockerArgs = append(dockerArgs, translated...)
 	cmd := exec.CommandContext(ctx, dockerClient, dockerArgs...)
 	// Cancelling kills the docker client, not the container, which would go
