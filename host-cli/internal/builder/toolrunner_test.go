@@ -55,12 +55,12 @@ func TestExecuteToolCommandTranslatesNamedPaths(t *testing.T) {
 	previous := dockerClient
 	dockerClient = fake
 	t.Cleanup(func() { dockerClient = previous })
-	args := []string{"-i", "L=" + filepath.Join(work, "a.tif"), filepath.Join(root, "maps", "out.pmtiles"), "-wo", "INIT_DEST=0", "--opt=" + work}
+	args := []string{"-i", "L=" + filepath.Join(work, "a.tif"), "-L", "water:" + filepath.Join(work, "w.json"), "/vsizip/" + filepath.Join(work, "s.zip"), filepath.Join(root, "maps", "out.pmtiles"), "-wo", "INIT_DEST=0", "--opt=" + work}
 	if _, err := executeToolCommand(context.Background(), root, work, "image", "gdal", args); err != nil {
 		t.Fatal(err)
 	}
 	data, _ := os.ReadFile(record)
-	if !strings.HasSuffix(strings.TrimSpace(string(data)), "image gdal -i L=/work/a.tif /vault/maps/out.pmtiles -wo INIT_DEST=0 --opt="+work) {
+	if !strings.HasSuffix(strings.TrimSpace(string(data)), "image gdal -i L=/work/a.tif -L water:/work/w.json /vsizip//work/s.zip /vault/maps/out.pmtiles -wo INIT_DEST=0 --opt="+work) {
 		t.Fatalf("docker args = %s", data)
 	}
 }

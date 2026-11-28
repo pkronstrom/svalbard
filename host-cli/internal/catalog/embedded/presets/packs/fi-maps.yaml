@@ -11,6 +11,7 @@ target_size_gb: 4
 sources:
 - natural-earth
 - osm-finland
+- mml-topo-finland
 - mml-topo-uusimaa
 - pohjavesialueet
 - luonnonsuojelualueet

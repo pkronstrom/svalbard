@@ -32,9 +32,18 @@ func executeToolCommand(ctx context.Context, root, workdir, image, tool string, 
 	translated := make([]string, len(args))
 	for index, arg := range args {
 		translated[index] = translate(arg)
-		// A named input such as gdal raster calc's A=/path/file.tif.
-		if name, value, ok := strings.Cut(arg, "="); ok && translated[index] == arg && isIdentifier(name) {
-			translated[index] = name + "=" + translate(value)
+		// A named input such as gdal raster calc's A=/path/file.tif or
+		// tippecanoe's -L layer:/path/file.json.
+		// GDAL's archive paths, such as /vsizip//path/file.zip.
+		for _, prefix := range []string{"/vsizip/", "/vsitar/", "/vsigzip/"} {
+			if value, ok := strings.CutPrefix(arg, prefix); ok && translated[index] == arg {
+				translated[index] = prefix + translate(value)
+			}
+		}
+		for _, separator := range []string{"=", ":"} {
+			if name, value, ok := strings.Cut(arg, separator); ok && translated[index] == arg && isIdentifier(name) {
+				translated[index] = name + separator + translate(value)
+			}
 		}
 	}
 	suffix := make([]byte, 6)

@@ -1,0 +1,27 @@
+id: mml-topo-finland
+type: pmtiles
+display_group: maps
+tags: [basemap, topo, vector]
+depth: comprehensive
+size_gb: 1.0
+description: "Topographic map of all Finland at 1:100 000 detail: roads, contours, water, mires, rock, farmland, built-up and protected areas, railways and place names (MML)"
+strategy: build
+
+# The National Land Survey's 1:100 000 topographic map series as vectors:
+# 65 sheets of about 12 MB, fetched, tiled and deleted one at a time.
+build:
+  family: mml-topo
+  series: 100k
+  source: https://www.nic.funet.fi/index/geodata/mml/yleiskartta_100k/2025/
+  sheets: "K2R,K3L,K3R,K4L,K4R,L2R,L3L,L3R,L4L,L4R,L5L,M3L,M3R,M4L,M4R,M5L,M5R,N3L,N3R,N4L,N4R,N5L,N5R,N6L,P3L,P3R,P4L,P4R,P5L,P5R,P6L,Q3L,Q3R,Q4L,Q4R,Q5L,Q5R,R3R,R4L,R4R,R5L,R5R,S4L,S4R,S5L,S5R,T4L,T4R,T5L,T5R,U4L,U4R,U5L,U5R,V3R,V4L,V4R,V5L,V5R,W3R,W4L,W4R,W5L,X4R,X5L"
+  max_zoom: 13
+  estimated_download_gb: 0.8
+
+viewer:
+  name: MML Topo Finland
+  category: basemap
+
+license:
+  id: CC-BY-4.0
+  attribution: "National Land Survey of Finland (Maanmittauslaitos), Topographic Map Series 1:100 000, 2025"
+  url: https://www.maanmittauslaitos.fi/en/opendata-licence-cc40
