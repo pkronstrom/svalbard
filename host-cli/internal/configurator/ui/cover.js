@@ -68,7 +68,10 @@ function vaultRows() {
     if (known) known.opened = r.opened;
     else byRoot.set(r.root, { root: r.root, name: r.name || r.label, connected: r.available, items: r.items, usedGB: r.used_gb, opened: r.opened });
   }
-  const rows = [...byRoot.values()].sort((a, b) => (b.connected - a.connected) || (b.opened || "").localeCompare(a.opened || ""));
+  // Connected vaults first, the latest opened and then the largest leading.
+  const rows = [...byRoot.values()].sort((a, b) => (b.connected - a.connected)
+    || (b.opened || "").localeCompare(a.opened || "") || (b.items || 0) - (a.items || 0));
+  vaultRows.connected = rows.filter((v) => v.connected).length;
   return rows.map((v) => el("li", {}, el("button", { class: "entry", type: "button", disabled: !v.connected, onclick: () => openVault(v.root) },
     el("span", {}, el("span", { class: "title" }, v.name || tilde(v.root)), el("span", { class: "sub" }, tilde(v.root))),
     el("span", { class: "meta" }, v.connected
@@ -102,11 +105,12 @@ function emptyStorage() {
     icon("arrow"))));
 }
 
-function section(id, title, note, rows) {
+// section lists rows under a heading, showing at least few of them.
+function section(id, title, note, rows, few = 3) {
   if (!rows.length) return null;
   return el("section", { class: "cover-list", "aria-labelledby": id },
     el("h2", { id, class: "label" }, title, note ? el("span", { class: "list-note" }, note) : null),
-    el("ul", { class: "register" }, capped(id, rows)));
+    el("ul", { class: "register" }, capped(id, rows, few)));
 }
 
 export async function renderCover() {
@@ -135,7 +139,8 @@ export async function renderCover() {
             el("span", { class: "label" }, "II. Maintain"),
             el("a", { class: "action", href: "#/open" }, "Open existing vault", icon("arrow")),
             el("p", {}, "Update, extend or repair a drive or archive folder.")),
-          section("vaults-head", "Your vaults", "on disk", vaultRows()),
+          // Every connected vault is listed; only unconnected ones wait behind Show all.
+          section("vaults-head", "Your vaults", "on disk", vaultRows(), Math.max(3, vaultRows.connected || 0)),
           section("plans-head", "Unfinished plans", "not written to any disk", planRows()),
           section("empty-head", "Empty storage", "start a vault here", emptyStorage())),
         el("figure", { class: "cover-plate" },
