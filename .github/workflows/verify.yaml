@@ -1,0 +1,25 @@
+name: Verify
+
+# Runs make verify (the catalog sync check and every module's tests) on each
+# push and pull request.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: host-cli/go.mod
+
+      - name: make verify
+        run: make verify

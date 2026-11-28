@@ -39,6 +39,9 @@ jobs:
           go-version-file: src/host-cli/go.mod
           cache: false
 
+      - name: Verify the release's source
+        run: make -C src verify
+
       - name: Build archives
         run: release-tools/scripts/build-release.sh "${TAG#v}" dist src
 
