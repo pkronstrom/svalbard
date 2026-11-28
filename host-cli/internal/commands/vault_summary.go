@@ -75,6 +75,7 @@ type IndexState struct {
 	SemanticNote      string // why semantic search is unavailable, e.g. "model not installed"
 	Model             string // model ID last used to embed, empty if never
 	Dims              int    // effective dims of stored embeddings, 0 if unknown
+	NothingToIndex    bool   // no index, and nothing on the vault to build one from
 }
 
 // ReadIndexState reads the vault's search database and embedding models.
@@ -83,7 +84,7 @@ func ReadIndexState(root string) (IndexState, error) {
 	dbPath := filepath.Join(root, "data", "search.db")
 	if _, err := os.Stat(dbPath); err == nil {
 		s.Keyword = true
-		if db, err := searchdb.Open(dbPath); err == nil {
+		if db, err := searchdb.OpenReadOnly(dbPath); err == nil {
 			defer db.Close()
 			s.Sources, s.Articles, _ = db.Stats()
 			if ts, err := db.GetMeta("indexed_at"); err == nil {
@@ -99,6 +100,7 @@ func ReadIndexState(root string) (IndexState, error) {
 			}
 		}
 	}
+	s.NothingToIndex = !s.Keyword && !HasSearchSources(root)
 	if entries, err := os.ReadDir(filepath.Join(root, "models", "embed")); err == nil {
 		for _, e := range entries {
 			if !e.IsDir() && strings.HasSuffix(e.Name(), ".gguf") {

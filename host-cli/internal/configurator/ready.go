@@ -37,9 +37,11 @@ func readyReport(plan commands.PlanDetail, staged []string, strategy string, ind
 		{Name: "The updates you chose are installed", OK: len(staged) == 0, Detail: pending(staged)},
 	}
 	if strategy != "none" {
-		c := Check{Name: "Keyword search is ready", OK: index.Keyword}
+		c := Check{Name: "Keyword search is ready", OK: index.Keyword || index.NothingToIndex}
 		if index.Keyword {
 			c.Detail = fmt.Sprintf("%d sources, %d articles indexed", index.Sources, index.Articles)
+		} else if index.NothingToIndex {
+			c.Detail = "nothing on the vault to search yet"
 		} else {
 			c.Detail = "the search index is not built yet"
 		}
@@ -123,6 +125,10 @@ func ejectVault(root string) EjectResult {
 func (s *Server) eject(w http.ResponseWriter, r *http.Request) {
 	var req struct{ Root string }
 	if !readJSON(w, r, &req) {
+		return
+	}
+	if !s.openRoot(filepath.Clean(req.Root)) {
+		writeError(w, errNoDraft)
 		return
 	}
 	if s.jobs.Running(filepath.Clean(req.Root)) {

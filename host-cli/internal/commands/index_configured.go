@@ -63,22 +63,12 @@ func RunConfiguredIndexWithVideos(ctx context.Context, root, strategy string, w 
 	// Existing indexes and recorded archives or documents still require a
 	// readable source directory, so a missing mount/directory cannot silently
 	// prune their data.
-	if _, statErr := os.Stat(filepath.Join(root, "zim")); os.IsNotExist(statErr) {
-		m, manifestErr := manifest.Load(filepath.Join(root, "manifest.yaml"))
-		hasSources := false
-		for _, entry := range m.Realized.Entries {
-			// The trailing slash lets an entry that is a folder (skills/skills-core)
-			// count like one that is a file below it.
-			hasSources = hasSources || entry.Type == "zim" || IsDocumentSource(filepath.ToSlash(entry.RelativePath)+"/")
+	if _, dbErr := os.Stat(filepath.Join(root, "data", "search.db")); os.IsNotExist(dbErr) && !HasSearchSources(root) {
+		if videos.Enabled() {
+			return indexVideoTranscriptsUnlocked(ctx, root, videos, w)
 		}
-		documents, _ := ScanDocuments(root)
-		if _, dbErr := os.Stat(filepath.Join(root, "data", "search.db")); manifestErr == nil && m.Version == 2 && !hasSources && len(documents) == 0 && os.IsNotExist(dbErr) {
-			if videos.Enabled() {
-				return indexVideoTranscriptsUnlocked(ctx, root, videos, w)
-			}
-			fmt.Fprintln(w, "No ZIM archives or documents to index.")
-			return ctx.Err()
-		}
+		fmt.Fprintln(w, "No ZIM archives or documents to index.")
+		return ctx.Err()
 	}
 	if err := runConfiguredKeyword(ctx, root, false, w, keywordProgress); err != nil {
 		return err
@@ -108,4 +98,27 @@ func RunConfiguredIndexWithVideos(ctx context.Context, root, strategy string, w 
 		return fmt.Errorf("semantic indexing after keyword indexing: %w", err)
 	}
 	return nil
+}
+
+// HasSearchSources reports whether the vault holds anything a search index
+// is built from: ZIM archives or documents (books, skills or library
+// quickstarts). It answers yes whenever it cannot tell, so a missing mount
+// or an older manifest is never taken for an empty vault.
+func HasSearchSources(root string) bool {
+	if _, err := os.Stat(filepath.Join(root, "zim")); !os.IsNotExist(err) {
+		return true
+	}
+	m, err := manifest.Load(filepath.Join(root, "manifest.yaml"))
+	if err != nil || m.Version != 2 {
+		return true
+	}
+	for _, entry := range m.Realized.Entries {
+		// The trailing slash lets an entry that is a folder (skills/skills-core)
+		// count like one that is a file below it.
+		if entry.Type == "zim" || IsDocumentSource(filepath.ToSlash(entry.RelativePath)+"/") {
+			return true
+		}
+	}
+	documents, _ := ScanDocuments(root)
+	return len(documents) > 0
 }

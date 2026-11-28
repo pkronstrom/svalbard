@@ -522,6 +522,26 @@ func TestSyncWritesTheStagedSelection(t *testing.T) {
 	}
 }
 
+func TestUnselectingAnItemDropsItsStagedUpdate(t *testing.T) {
+	vaults := vaultWith("zim-wikem", "zim-nhs", "kiwix-serve")
+	vaults.installed["/v"] = []string{"zim-wikem", "zim-nhs", "kiwix-serve"}
+	var synced []string
+	c := newTestServer(t, syncDeps(vaults, &synced))
+	d := c.open("/v")
+	c.do("POST", "/api/drafts/"+d.ID+"/updates", `{"rev":`+strconv.Itoa(d.Rev)+`,"ids":["zim-nhs"],"on":true}`, &d)
+	d, _ = c.change(d, false, "zim-nhs")
+	if len(d.Updates) != 0 {
+		t.Fatalf("an unselected item keeps its staged update: %v", d.Updates)
+	}
+	if code := c.do("POST", "/api/jobs", `{"draft":"`+d.ID+`","kind":"sync","rev":`+strconv.Itoa(d.Rev)+`}`, nil); code != 200 {
+		t.Fatalf("sync: %d", code)
+	}
+	waitState(t, c.srv.jobs, "/v", "done")
+	if !slices.Equal(synced, []string{"/v"}) {
+		t.Fatalf("sync got %v, want no update of the removed item", synced)
+	}
+}
+
 func TestSyncRefusesOutsideChange(t *testing.T) {
 	vaults := vaultWith("zim-wikem", "kiwix-serve")
 	var synced []string
@@ -641,6 +661,52 @@ func TestJobKeepsTheRequestThatStartedIt(t *testing.T) {
 	}
 }
 
+func TestPlatformChangeReachesADraftWithStagedChanges(t *testing.T) {
+	vaults := vaultWith("zim-wikem")
+	deps := testDeps(vaults)
+	deps.SetPlatforms = func(ctx context.Context, root string, platforms []string, _ apply.ProgressFunc, _ commands.IndexReport) error {
+		_, err := vaults.edit(ctx, root, func(m *manifest.Manifest) error {
+			m.Desired.Options.HostPlatforms = platforms
+			return nil
+		})
+		return err
+	}
+	c := newTestServer(t, deps)
+	d, _ := c.change(c.open("/v"), true, "zim-nhs") // a staged change
+	if code := c.do("POST", "/api/jobs", `{"root":"/v","kind":"platforms","platforms":["linux-arm64"]}`, nil); code != 200 {
+		t.Fatalf("platforms: %d", code)
+	}
+	waitState(t, c.srv.jobs, "/v", "done")
+	c.do("GET", "/api/drafts/"+d.ID, "", &d)
+	if !slices.Equal(d.Platforms, []string{"linux-arm64"}) || !slices.Contains(d.Items, "zim-nhs") {
+		t.Fatalf("draft after the platform change: platforms %v items %v", d.Platforms, d.Items)
+	}
+}
+
+func TestImportIndexesTheNewFile(t *testing.T) {
+	deps := testDeps(vaultWith("zim-wikem"))
+	var steps []string
+	deps.Import = func(context.Context, string, string) (string, error) {
+		steps = append(steps, "import")
+		return "local:manual.pdf", nil
+	}
+	deps.Index = func(_ context.Context, root string, _ commands.IndexReport) error {
+		steps = append(steps, "index "+root)
+		return nil
+	}
+	c := newTestServer(t, deps)
+	c.open("/v")
+	file := filepath.Join(t.TempDir(), "manual.pdf")
+	os.WriteFile(file, []byte("%PDF"), 0o644)
+	if code := c.do("POST", "/api/jobs", `{"root":"/v","kind":"import","source":"`+file+`"}`, nil); code != 200 {
+		t.Fatalf("import: %d", code)
+	}
+	waitState(t, c.srv.jobs, "/v", "done")
+	if !slices.Equal(steps, []string{"import", "index /v"}) {
+		t.Fatalf("steps %v, want the import then the vault's indexing", steps)
+	}
+}
+
 func TestImportOfAMissingFileIsRefused(t *testing.T) {
 	deps := testDeps(vaultWith())
 	deps.Import = func(context.Context, string, string) (string, error) {
@@ -648,6 +714,7 @@ func TestImportOfAMissingFileIsRefused(t *testing.T) {
 		return "", nil
 	}
 	c := newTestServer(t, deps)
+	c.open("/v")
 	if code := c.do("POST", "/api/jobs", `{"root":"/v","kind":"import","source":"/nonexistent/file.pdf"}`, nil); code != 400 {
 		t.Fatalf("got %d, want 400", code)
 	}
@@ -702,5 +769,16 @@ func TestCreateRefusesStaleRevAndMissingTarget(t *testing.T) {
 	c.do("POST", "/api/drafts/"+d.ID+"/target", `{"rev":1,"target":"`+filepath.Join(t.TempDir(), "svalbard")+`"}`, &d)
 	if code := c.do("POST", "/api/drafts/"+d.ID+"/create", `{"rev":1}`, nil); code != 409 {
 		t.Fatalf("stale rev: %d, want 409", code)
+	}
+}
+
+func TestEditsMadeWhileAVaultIsCreatedStayStaged(t *testing.T) {
+	c := newTestServer(t, testDeps(vaultWith()))
+	d := &draft{ID: "n-1", New: true, Rev: 3, Explicit: map[string]bool{"zim-wikem": true, "zim-nhs": true}, Updates: map[string]bool{}}
+	c.srv.drafts[d.ID] = d
+	// Create wrote the selection it reviewed; another tab added zim-nhs since.
+	c.srv.adopt(d, "/v", []string{"zim-wikem"})
+	if !d.Edited || !slices.Equal(d.Base, []string{"zim-wikem"}) {
+		t.Fatalf("draft after create: edited %v base %v, want the later addition still staged", d.Edited, d.Base)
 	}
 }

@@ -571,6 +571,17 @@ func TestRenameSetsTheVaultLabel(t *testing.T) {
 	}
 }
 
+func TestOpeningARenamedVaultUsesItsLabel(t *testing.T) {
+	vaults := vaultWith("zim-wikem")
+	m := vaults.manifests["/v"]
+	m.Vault.Label = "Field kit"
+	vaults.manifests["/v"] = m
+	c := newTestServer(t, testDeps(vaults))
+	if d := c.open("/v"); d.Label != "Field kit" {
+		t.Fatalf("draft label %q, want the vault's label", d.Label)
+	}
+}
+
 func TestRevealOpensOnlyOpenVaults(t *testing.T) {
 	deps := testDeps(vaultWith("zim-wikem"))
 	var shown []string
@@ -582,6 +593,41 @@ func TestRevealOpensOnlyOpenVaults(t *testing.T) {
 	c.open("/v")
 	if code := c.do("POST", "/api/vault/reveal", `{"root":"/v"}`, nil); code != 200 || !slices.Equal(shown, []string{"/v"}) {
 		t.Fatalf("reveal: %d %v", code, shown)
+	}
+}
+
+func TestVaultActionsNeedTheVaultOpen(t *testing.T) {
+	deps := testDeps(vaultWith("zim-wikem"))
+	var acted []string
+	deps.SetIndexStrategy = func(_ context.Context, root, _ string) error { acted = append(acted, "strategy "+root); return nil }
+	deps.OpenAtlas = func(root string) error { acted = append(acted, "atlas "+root); return nil }
+	deps.Index = func(_ context.Context, root string, _ commands.IndexReport) error {
+		acted = append(acted, "index "+root)
+		return nil
+	}
+	c := newTestServer(t, deps)
+	file := filepath.Join(t.TempDir(), "a.pdf")
+	os.WriteFile(file, []byte("%PDF"), 0o644)
+	for _, root := range []string{"/v", ""} {
+		for _, call := range [][2]string{
+			{"/api/jobs", `{"root":"` + root + `","kind":"index"}`},
+			{"/api/jobs", `{"root":"` + root + `","kind":"platforms","platforms":["macos-arm64"]}`},
+			{"/api/jobs", `{"root":"` + root + `","kind":"import","source":"` + file + `"}`},
+			{"/api/vault/index-strategy", `{"root":"` + root + `","strategy":"none"}`},
+			{"/api/vault/atlas", `{"root":"` + root + `"}`},
+			{"/api/vaults/eject", `{"root":"` + root + `"}`},
+		} {
+			if code := c.do("POST", call[0], call[1], nil); code != 404 {
+				t.Errorf("%s %s on a vault the page did not open: %d, want 404", call[0], call[1], code)
+			}
+		}
+	}
+	if len(acted) != 0 {
+		t.Fatalf("acted on unopened vaults: %v", acted)
+	}
+	c.open("/v")
+	if code := c.do("POST", "/api/vault/index-strategy", `{"root":"/v","strategy":"none"}`, nil); code != 200 || !slices.Equal(acted, []string{"strategy /v"}) {
+		t.Fatalf("strategy on the open vault: %d %v", code, acted)
 	}
 }
 

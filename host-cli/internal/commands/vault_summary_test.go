@@ -1,6 +1,8 @@
 package commands
 
 import (
+	"bytes"
+	"database/sql"
 	"os"
 	"path/filepath"
 	"slices"
@@ -8,6 +10,7 @@ import (
 
 	"github.com/pkronstrom/svalbard/host-cli/internal/catalog"
 	"github.com/pkronstrom/svalbard/host-cli/internal/manifest"
+	"github.com/pkronstrom/svalbard/host-cli/internal/searchdb"
 )
 
 func summaryVault(t *testing.T) string {
@@ -94,5 +97,72 @@ func TestReadIndexStateWithModel(t *testing.T) {
 	}
 	if !s.Semantic || s.SemanticNote != "" {
 		t.Fatalf("%+v", s)
+	}
+}
+
+func TestReadingIndexStateLeavesTheDatabaseAlone(t *testing.T) {
+	root := t.TempDir()
+	dbPath := filepath.Join(root, "data", "search.db")
+	os.MkdirAll(filepath.Dir(dbPath), 0o755)
+	db, err := sql.Open("sqlite3", dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// An older index: no WAL, and none of the columns later versions add.
+	if _, err := db.Exec(`
+		CREATE TABLE sources (id INTEGER PRIMARY KEY, filename TEXT NOT NULL);
+		CREATE TABLE articles (id INTEGER PRIMARY KEY, source_id INTEGER, path TEXT, title TEXT, body TEXT);
+		CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+		INSERT INTO sources VALUES (1, 'zim/a.zim');
+		INSERT INTO articles VALUES (1, 1, 'A/x', 'X', 'x'), (2, 1, 'A/y', 'Y', 'y');
+		INSERT INTO meta VALUES ('indexed_at', '2026-11-01T00:00:00Z');
+	`); err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	before, _ := os.ReadFile(dbPath)
+
+	s, err := ReadIndexState(root)
+	if err != nil || !s.Keyword || s.Sources != 1 || s.Articles != 2 || s.LastBuilt != "2026-11-01T00:00:00Z" {
+		t.Fatalf("state %+v %v", s, err)
+	}
+	after, _ := os.ReadFile(dbPath)
+	if !bytes.Equal(before, after) {
+		t.Fatal("reading the index state changed search.db")
+	}
+	if entries, _ := os.ReadDir(filepath.Dir(dbPath)); len(entries) != 1 {
+		t.Fatalf("reading the index state left %v beside search.db", entries)
+	}
+}
+
+func TestReadingIndexStateOfAWALIndex(t *testing.T) {
+	root := t.TempDir()
+	dbPath := filepath.Join(root, "data", "search.db")
+	os.MkdirAll(filepath.Dir(dbPath), 0o755)
+	db, err := searchdb.Open(dbPath) // as the indexer leaves it, in WAL mode
+	if err != nil {
+		t.Fatal(err)
+	}
+	db.SetMeta("indexed_at", "2026-11-02T00:00:00Z")
+	db.Close()
+	s, err := ReadIndexState(root)
+	if err != nil || !s.Keyword || s.LastBuilt != "2026-11-02T00:00:00Z" {
+		t.Fatalf("state %+v %v", s, err)
+	}
+}
+
+func TestIndexStateSaysWhenThereIsNothingToIndex(t *testing.T) {
+	root := t.TempDir()
+	m := manifest.New("tools")
+	m.Realized.Entries = []manifest.RealizedEntry{{ID: "ripgrep", Type: "binary", RelativePath: "bin/macos-arm64/rg"}}
+	if err := manifest.Save(filepath.Join(root, "manifest.yaml"), m); err != nil {
+		t.Fatal(err)
+	}
+	if s, _ := ReadIndexState(root); !s.NothingToIndex {
+		t.Fatalf("a vault of tools only: %+v", s)
+	}
+	os.Mkdir(filepath.Join(root, "zim"), 0o755)
+	if s, _ := ReadIndexState(root); s.NothingToIndex {
+		t.Fatalf("a vault with a zim folder: %+v", s)
 	}
 }

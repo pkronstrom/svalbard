@@ -81,3 +81,10 @@ func withEjectSeams(t *testing.T, os string, ran *[][]string) {
 	flushDisks = func() {}
 	t.Cleanup(func() { goos, runEject, flushDisks = oldOS, oldRun, oldSync })
 }
+
+func TestReadyWhenTheVaultHasNothingToSearch(t *testing.T) {
+	r := readyReport(commands.PlanDetail{}, nil, "keyword", commands.IndexState{NothingToIndex: true})
+	if !r.Ready {
+		t.Fatalf("a vault of tools only has no index to build: %+v", r)
+	}
+}

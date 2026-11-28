@@ -235,7 +235,7 @@ func (s *Server) openVault(w http.ResponseWriter, r *http.Request) {
 			Explicit:  splitSaved(m.Desired.Items, s.deps.Resolve),
 			Updates:   map[string]bool{},
 			Platforms: m.Desired.Options.HostPlatforms, Region: m.Desired.Options.Region,
-			Label: m.Vault.Name,
+			Label: cmp.Or(m.Vault.Label, m.Vault.Name),
 		}
 		if len(m.Desired.Presets) > 0 {
 			d.Preset = m.Desired.Presets[0]
@@ -486,6 +486,10 @@ func (s *Server) indexStrategy(w http.ResponseWriter, r *http.Request) {
 		writeError(w, errUnsupported)
 		return
 	}
+	if !s.openRoot(filepath.Clean(req.Root)) {
+		writeError(w, errNoDraft)
+		return
+	}
 	if err := s.deps.SetIndexStrategy(r.Context(), filepath.Clean(req.Root), req.Strategy); err != nil {
 		writeError(w, err)
 		return
@@ -500,6 +504,10 @@ func (s *Server) atlas(w http.ResponseWriter, r *http.Request) {
 	}
 	if s.deps.OpenAtlas == nil {
 		writeError(w, errUnsupported)
+		return
+	}
+	if !s.openRoot(filepath.Clean(req.Root)) {
+		writeError(w, errNoDraft)
 		return
 	}
 	if err := s.deps.OpenAtlas(filepath.Clean(req.Root)); err != nil {

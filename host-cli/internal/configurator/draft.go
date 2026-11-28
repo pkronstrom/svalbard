@@ -78,10 +78,19 @@ func (d *draft) resolve(resolveDeps func(map[string]bool) (map[string]bool, []st
 			}
 		}
 	}
+	// An item no longer chosen is removed, not updated.
+	for id := range d.Updates {
+		if !d.Explicit[id] && !d.Auto[id] {
+			delete(d.Updates, id)
+		}
+	}
 }
 
 // splitSaved separates saved items into explicit ones and the ones the rest
-// of the selection requires, which are shown as automatic.
+// of the selection requires, which are shown as automatic. Items are
+// dropped from the explicit set one at a time, each only while what is
+// still explicit requires it, so items that require each other keep one
+// of them chosen and every saved item stays selected.
 func splitSaved(items []string, resolveDeps func(map[string]bool) (map[string]bool, []string)) map[string]bool {
 	explicit := map[string]bool{}
 	for _, id := range items {
@@ -91,14 +100,9 @@ func splitSaved(items []string, resolveDeps func(map[string]bool) (map[string]bo
 		return explicit
 	}
 	for _, id := range items {
-		rest := make(map[string]bool, len(items))
-		for _, other := range items {
-			if other != id {
-				rest[other] = true
-			}
-		}
-		if auto, _ := resolveDeps(rest); auto[id] {
-			delete(explicit, id)
+		delete(explicit, id)
+		if auto, _ := resolveDeps(explicit); !auto[id] {
+			explicit[id] = true
 		}
 	}
 	return explicit

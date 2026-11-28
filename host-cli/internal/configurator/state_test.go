@@ -83,3 +83,33 @@ func TestLocalItemsAreNeverMissing(t *testing.T) {
 		t.Fatalf("missing %v", d.Missing)
 	}
 }
+
+func TestSavedItemsThatNeedEachOtherStayChosen(t *testing.T) {
+	needs := map[string][]string{"a": {"b"}, "b": {"a"}, "c": {"d"}}
+	resolve := func(explicit map[string]bool) (map[string]bool, []string) {
+		auto := map[string]bool{}
+		var walk func(string)
+		walk = func(id string) {
+			for _, dep := range needs[id] {
+				if !explicit[dep] && !auto[dep] {
+					auto[dep] = true
+					walk(dep)
+				}
+			}
+		}
+		for id := range explicit {
+			walk(id)
+		}
+		return auto, nil
+	}
+	explicit := splitSaved([]string{"a", "b", "c", "d"}, resolve)
+	auto, _ := resolve(explicit)
+	for _, id := range []string{"a", "b", "c", "d"} {
+		if !explicit[id] && !auto[id] {
+			t.Fatalf("saved %s is neither chosen nor needed: explicit %v auto %v", id, explicit, auto)
+		}
+	}
+	if explicit["d"] || !explicit["c"] {
+		t.Fatalf("explicit %v, want c chosen and d needed by it", explicit)
+	}
+}

@@ -130,11 +130,15 @@ func (s *Server) prepareJob(r *http.Request, root string, req jobRequest) (prepa
 		}
 		return preparedJob{run: func(ctx context.Context, emit func(Event)) error {
 			id, err := s.deps.Import(ctx, root, req.Source)
-			if err == nil {
-				emit(Event{Kind: "log", Message: "Imported " + id})
-				s.joinImport(vaultDraftID(root), id)
+			if err != nil {
+				return err
 			}
-			return err
+			emit(Event{Kind: "log", Message: "Imported " + id})
+			s.joinImport(vaultDraftID(root), id)
+			if s.deps.Index == nil {
+				return nil
+			}
+			return s.deps.Index(ctx, root, indexEvents(emit)) // so the new file is found
 		}}, nil
 	case "index":
 		if s.deps.Index == nil {
@@ -295,7 +299,9 @@ func (s *Server) adopt(d *draft, root string, items []string) {
 	s.mu.Lock()
 	old := d.ID
 	delete(s.drafts, old)
-	d.ID, d.New, d.Base, d.Edited, d.Vault, d.Stage = vaultDraftID(root), false, items, false, key, ""
+	// items is what was written. Edits another tab made since the review
+	// are not on the vault, so they stay staged.
+	d.ID, d.New, d.Base, d.Edited, d.Vault, d.Stage = vaultDraftID(root), false, items, !sameSet(d.items(), items), key, ""
 	d.Rev++
 	s.drafts[d.ID] = d
 	s.mu.Unlock()
@@ -354,6 +360,9 @@ func (s *Server) checkIdentity(root string) error {
 		want = d.Vault
 	}
 	s.mu.Unlock()
+	if !ok || d.New {
+		return errNoDraft // the page acts only on vaults it opened
+	}
 	if want == "" || s.deps.Load == nil {
 		return nil
 	}
@@ -425,6 +434,13 @@ func (s *Server) refreshDraft(id string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if d.Edited {
+		// The computers a vault carries are written at once, never staged,
+		// so a draft with staged changes still follows them.
+		if !slices.Equal(m.Desired.Options.HostPlatforms, d.Platforms) {
+			d.Platforms = m.Desired.Options.HostPlatforms
+			d.resolve(s.deps.Resolve)
+			d.Rev++
+		}
 		return
 	}
 	if sameSet(m.Desired.Items, d.Base) && slices.Equal(m.Desired.Options.HostPlatforms, d.Platforms) {
