@@ -102,10 +102,13 @@ func VaultRecipeDir(vaultRoot string) string {
 // starts at the recipe file's directory.
 func (c *Catalog) LoadUserRecipes(dirs ...string) []SkippedRecipe {
 	var skipped []SkippedRecipe
+	var added []string
 	for _, dir := range dirs {
-		_, bad := c.loadRecipeDir(dir, false)
+		ids, bad := c.loadRecipeDir(dir, false)
+		added = append(added, ids...)
 		skipped = append(skipped, bad...)
 	}
+	skipped = append(skipped, c.dropUnknownCompanions(added)...)
 	c.skippedRecipes = append(c.skippedRecipes, skipped...)
 	return skipped
 }
@@ -210,6 +213,9 @@ func prepareUserRecipe(item *Item, baseDir string, resolve bool) string {
 	}
 	if !userRecipeIDRe.MatchString(item.ID) {
 		return fmt.Sprintf("id %q may only hold letters, digits, '.', '_' and '-'", item.ID)
+	}
+	if len(item.Serves) > 0 || len(item.Opens) > 0 {
+		return "a user recipe may declare companions, not serves or opens"
 	}
 	if item.Type == LibraryType {
 		return prepareUserLibraries(item)

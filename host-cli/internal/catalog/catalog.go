@@ -74,6 +74,15 @@ type Item struct {
 	// DraftFor lists the model recipe IDs a drafter (gguf-mtp) speeds up.
 	DraftFor []string `yaml:"draft_for,omitempty"`
 
+	// Serves lists the recipe types this recipe is the engine for; selecting
+	// a recipe of such a type selects the engine automatically.
+	Serves []string `yaml:"serves,omitempty"`
+	// Opens lists the recipe types this tool can open; it is only suggested.
+	Opens []OpenSpec `yaml:"opens,omitempty"`
+	// Companions lists recipe IDs that go with this one; the link counts
+	// both ways and is only suggested.
+	Companions []string `yaml:"companions,omitempty"`
+
 	// Embedding model params (gguf-embed only).
 	Embedding *EmbeddingSpec `yaml:"embedding,omitempty"`
 
@@ -191,6 +200,8 @@ type Catalog struct {
 	skipped []SkippedPreset // user presets left out by LoadUserPresets
 
 	skippedRecipes []SkippedRecipe // user recipes left out by LoadUserRecipes
+
+	engines map[string]string // recipe type → the recipe that serves it
 }
 
 // LoadFromFS walks both FS trees, parsing .yaml files into recipes and presets maps.
@@ -225,6 +236,9 @@ func LoadFromFS(recipesFS fs.FS, presetsFS fs.FS) (*Catalog, error) {
 		return nil, fmt.Errorf("walking recipes: %w", err)
 	}
 	if err := c.validateDraftTargets(); err != nil {
+		return nil, err
+	}
+	if err := c.validateRelations(); err != nil {
 		return nil, err
 	}
 	if err := c.validateSettings(); err != nil {
