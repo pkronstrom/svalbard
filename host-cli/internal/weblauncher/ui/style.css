@@ -317,6 +317,7 @@ select { font: var(--label) var(--mono); }
 .register-labels span:last-child, .register-size { text-align: right; }
 .overview-list { min-width: 0; container: catalog / inline-size; }
 .register-group { margin: 0; }
+.overview-subheading { margin: 0; padding: 22px 3px 6px; border-bottom: 1px solid var(--rule); color: var(--muted); font: var(--label) var(--mono); letter-spacing: .12em; text-transform: uppercase; }
 .overview-heading { display: flex; gap: .5em; margin: 0; padding: 14px 3px 2px; color: var(--muted); font: italic 1.08rem var(--serif); letter-spacing: .03em; }
 .overview-numeral { min-width: 1.7em; }
 .overview-rows { margin: 0; padding: 0; list-style: none; }

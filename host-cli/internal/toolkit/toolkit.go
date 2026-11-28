@@ -312,6 +312,10 @@ type builtinCapability struct {
 	Condition   func(driveState) bool
 }
 
+// chatModelsOrder places the Chat Models heading after the AI Clients in
+// Local AI; the default Chat entry leads it.
+const chatModelsOrder = 100000
+
 var builtinCapabilities = []builtinCapability{
 	{ID: "drive-frontpage", Group: "tools", Subheader: "Drive", Label: "Open Browser Dashboard",
 		Description: "Browse and launch installed content from the browser.", Order: 490, ActionID: "web",
@@ -322,9 +326,9 @@ var builtinCapabilities = []builtinCapability{
 		Aliases:   []string{"search"},
 		Condition: func(s driveState) bool { return s.HasLibrary }},
 	// Local AI. The label is fixed here, not taken from the recipe: the Open
-	// WebUI License forbids renaming it.
+	// WebUI License forbids renaming it. The browser client comes first.
 	{ID: "open-webui", Group: "local-ai", Subheader: "AI Clients", Label: "Open WebUI",
-		Description: "Chat with the local model and the vault's tools in the browser.", Order: 260, ActionID: "open-webui",
+		Description: "Chat with the local model and the vault's tools in the browser.", Order: 150, ActionID: "open-webui",
 		Aliases:   []string{"open-webui"},
 		Condition: func(s driveState) bool { return s.HasOpenWebUI }},
 	// The wiki is named for what it is to the user, not for the server
@@ -479,6 +483,11 @@ func writeActionsConfig(root string, entries []manifest.RealizedEntry, presetNam
 		if e.Type == "binary" && group == "local-ai" {
 			actionID = "agent"
 		}
+		// Chat models follow the AI clients and the default Chat entry, in
+		// name order, whatever their names.
+		if actionID == "chat" && order < chatModelsOrder {
+			order += chatModelsOrder
+		}
 		// Nothing to run means no row: a command-line tool or a server that
 		// another entry starts.
 		if actionID == "" {
@@ -530,13 +539,15 @@ func writeActionsConfig(root string, entries []manifest.RealizedEntry, presetNam
 	}
 
 	// Add default "Chat" item (no model arg, auto-selects) when chat models exist.
+	// It leads the chat models, after the AI clients, so neither heading is
+	// split in two.
 	if hasChatModels {
 		grouped["local-ai"] = append([]menuItem{{
 			ID:          "chat-default",
 			Label:       "Chat",
 			Description: "Start chat with the default local model.",
 			Subheader:   "Chat Models",
-			Order:       50,
+			Order:       chatModelsOrder,
 			Action:      builtinAction("chat", nil),
 		}}, grouped["local-ai"]...)
 	}

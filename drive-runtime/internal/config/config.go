@@ -149,5 +149,14 @@ func (cfg RuntimeConfig) FindItemByAlias(alias string) (MenuItem, bool) {
 			}
 		}
 	}
+	// An item without a matching alias is still reachable by its menu id, so
+	// every entry has a command that opens it directly.
+	for _, group := range cfg.Groups {
+		for _, item := range group.Items {
+			if strings.ToLower(item.ID) == normalized {
+				return item, true
+			}
+		}
+	}
 	return MenuItem{}, false
 }

@@ -54,6 +54,8 @@ type entry struct {
 	Summary      string        `json:"summary,omitempty"`
 	Tags         []string      `json:"tags,omitempty"`
 	Image        *previewImage `json:"image,omitempty"`
+	Actions      []entryAction `json:"actions,omitempty"`
+	View         string        `json:"view,omitempty"`
 }
 
 type model struct {
@@ -91,6 +93,16 @@ func buildInventory(root string, cfg config.RuntimeConfig) (inventory, map[strin
 	var usesModels bool
 	modelLabels := make(map[string]string)
 
+	// A model can be chatted with in the browser when the drive has Open WebUI.
+	var openWebUI string
+	for _, g := range cfg.Groups {
+		for _, item := range g.Items {
+			if action, err := item.Action.DecodeBuiltin(); err == nil && item.Action.Type == "builtin" && action.Name == "open-webui" {
+				openWebUI = keyFor(specFor(action))
+			}
+		}
+	}
+
 	groups := slices.Clone(cfg.Groups)
 	slices.SortStableFunc(groups, func(a, b config.MenuGroup) int { return cmp.Compare(a.Order, b.Order) })
 	for _, g := range groups {
@@ -101,11 +113,13 @@ func buildInventory(root string, cfg config.RuntimeConfig) (inventory, map[strin
 			view := terminalEntry(item)
 			addRecipePreview(&view, item.ID, metadata.Recipes)
 			if item.Action.Type != "" && item.Action.Type != "builtin" {
+				describeAction(&view, "", nil)
 				section.Items = append(section.Items, view)
 				continue
 			}
 			action, err := item.Action.DecodeBuiltin()
 			if err != nil {
+				describeAction(&view, "", nil)
 				section.Items = append(section.Items, view)
 				continue
 			}
@@ -152,6 +166,12 @@ func buildInventory(root string, cfg config.RuntimeConfig) (inventory, map[strin
 			}
 			if view.Kind != "terminal" {
 				view.Command = ""
+			} else if view.Command != "" {
+				view.Terminal = true
+			}
+			describeAction(&view, action.Name, action.Args)
+			if action.Name == "chat" && action.Args["model"] != "" && openWebUI != "" {
+				view.Actions = append(view.Actions, entryAction{Kind: "open", Label: "Chat in browser", Service: openWebUI, Model: filepath.Base(action.Args["model"])})
 			}
 			section.Items = append(section.Items, view)
 		}
@@ -171,10 +191,47 @@ func buildInventory(root string, cfg config.RuntimeConfig) (inventory, map[strin
 	}
 	inv.Groups = append(inv.Groups, sourceGroups(root)...)
 	if datasets := datasetGroup(root, metadata); len(datasets.Items) > 0 {
+		mergeDatasetEntries(&inv, datasets.Items)
 		inv.Groups = append(inv.Groups, datasets)
 	}
 	addRecipeSizes(root, inv.Groups)
 	return inv, services
+}
+
+// mergeDatasetEntries folds a menu entry that opens a dataset's recipe, such as
+// a registry opened in SQLiteViz, into the dataset, so the catalogue lists the
+// data once: under the menu entry's name, with its app as an action.
+func mergeDatasetEntries(inv *inventory, datasets []entry) {
+	for i := range datasets {
+		d := &datasets[i]
+		for g := range inv.Groups {
+			items := inv.Groups[g].Items
+			at := slices.IndexFunc(items, func(e entry) bool { return e.ID != "" && e.ID == d.RecipeID && e.Kind == "launch" })
+			if at < 0 {
+				continue
+			}
+			menu := items[at]
+			d.Label, d.Subheader = menu.Label, cmp.Or(menu.Subheader, d.Subheader)
+			if menu.Service != "" {
+				d.Actions = append([]entryAction{{Kind: "open", Label: "Open in " + serviceOwner(inv, menu), Service: menu.Service}}, d.Actions...)
+			}
+			inv.Groups[g].Items = slices.Delete(items, at, at+1)
+			break
+		}
+	}
+}
+
+// serviceOwner names the entry that owns a menu entry's service, such as
+// SQLiteViz for a database opened in it.
+func serviceOwner(inv *inventory, menu entry) string {
+	for _, g := range inv.Groups {
+		for _, e := range g.Items {
+			if e.Service == menu.Service && e.ID != menu.ID {
+				return e.Label
+			}
+		}
+	}
+	return "app"
 }
 
 // addRecipeSizes gives a resource without its own file the size its recipe
@@ -244,6 +301,10 @@ func terminalEntry(item config.MenuItem) entry {
 			alias = "'" + strings.ReplaceAll(alias, "'", "'\"'\"'") + "'"
 		}
 		view.Command += " " + alias
+	} else if item.ID != "" && !strings.ContainsFunc(item.ID, func(r rune) bool {
+		return !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune("-_.", r))
+	}) {
+		view.Command += " " + item.ID
 	}
 	return view
 }

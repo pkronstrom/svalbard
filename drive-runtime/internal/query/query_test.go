@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/pkronstrom/svalbard/drive-runtime/internal/query"
@@ -122,6 +123,36 @@ func TestDescribeReturnsFTSStatus(t *testing.T) {
 	}
 	if !info.Tables[0].IsFTS {
 		t.Error("expected IsFTS=true for FTS5 table")
+	}
+}
+
+func TestListingLeavesOutFTSShadowTables(t *testing.T) {
+	dir := t.TempDir()
+	os.MkdirAll(filepath.Join(dir, "data"), 0o755)
+	db, err := sql.Open("sqlite3", filepath.Join(dir, "data", "fts.sqlite"))
+	if err != nil {
+		t.Fatalf("open db: %v", err)
+	}
+	defer db.Close()
+	for _, statement := range []string{
+		"CREATE TABLE medicines (name TEXT)",
+		"CREATE VIRTUAL TABLE medicines_fts USING fts5(name)",
+	} {
+		if _, err := db.Exec(statement); err != nil {
+			t.Fatalf("%s: %v", statement, err)
+		}
+	}
+
+	info, err := query.Describe(dir, "fts.sqlite", "")
+	if err != nil {
+		t.Fatalf("Describe() error = %v", err)
+	}
+	var names []string
+	for _, table := range info.Tables {
+		names = append(names, table.Name)
+	}
+	if strings.Join(names, ",") != "medicines,medicines_fts" {
+		t.Fatalf("tables = %v, want the data table and its index only", names)
 	}
 }
 
