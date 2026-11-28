@@ -195,3 +195,24 @@ func TestBackFromIndexReloadsDashboardCounts(t *testing.T) {
 		t.Fatalf("dashboard after an update and index run should show fresh counts:\n%s", out)
 	}
 }
+
+// svalbard init runs the same wizard as the dashboard, with the same deps, so
+// the automatic keyword index runs after apply.
+func TestInitWizardWiresIndexFromDeps(t *testing.T) {
+	indexed := ""
+	deps := &DashboardDeps{RunConfiguredIndex: func(_ context.Context, path string, _ func(IndexEvent)) error {
+		indexed = path
+		return nil
+	}}
+	app := newInitWizardModel(WizardConfig{}, deps)
+	if app.screen != screenWizard || app.deps != deps {
+		t.Fatalf("init wizard model = screen %v, deps %p; want the wizard with the given deps", app.screen, app.deps)
+	}
+	cfg := app.defaultWizardConfig()
+	if cfg.RunIndex == nil {
+		t.Fatal("init wizard has no index runner")
+	}
+	if err := cfg.RunIndex(context.Background(), "new-vault", func(string, string, string) {}); err != nil || indexed != "new-vault" {
+		t.Fatalf("RunIndex = %v, indexed %q; want the configured index on the new vault", err, indexed)
+	}
+}

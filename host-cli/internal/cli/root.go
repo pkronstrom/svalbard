@@ -403,17 +403,7 @@ func newInitCommand() *cobra.Command {
 				return fmt.Errorf("preparing wizard: %w", err)
 			}
 			deps := buildDashboardDeps("", &config)
-			config.InitVault = deps.InitVault
-			if deps.RunApply != nil && deps.RebuildForVault != nil {
-				rebuildForVault := deps.RebuildForVault
-				config.RunApply = func(ctx context.Context, vaultPath string, onProgress func(hosttui.WizardApplyEvent)) error {
-					newDeps := rebuildForVault(vaultPath)
-					return newDeps.RunApply(ctx, func(ev hosttui.ApplyEvent) {
-						onProgress(hosttui.WizardApplyEvent{ID: ev.ID, Status: ev.Status, Step: ev.Step, Downloaded: ev.Downloaded, Total: ev.Total, Error: ev.Error})
-					})
-				}
-			}
-			return hosttui.RunInitWizard(config)
+			return hosttui.RunInitWizard(config, deps)
 		},
 	}
 

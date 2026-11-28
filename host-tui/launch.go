@@ -37,9 +37,16 @@ func RunInteractive(vaultFlag string, wizardConfig *WizardConfig, deps *Dashboar
 	return runApp(newAppModel(&vaultPath, wizardConfig, deps))
 }
 
-// RunInitWizard launches the init wizard TUI with the given config.
-func RunInitWizard(config WizardConfig) error {
-	return runApp(&appModel{screen: screenWizard, wizard: wizard.New(config), wizardConfig: &config})
+// RunInitWizard launches the init wizard TUI with the given config. deps wire
+// init, apply and the automatic index as they are wired from the dashboard.
+func RunInitWizard(config WizardConfig, deps *DashboardDeps) error {
+	return runApp(newInitWizardModel(config, deps))
+}
+
+func newInitWizardModel(config WizardConfig, deps *DashboardDeps) *appModel {
+	m := &appModel{screen: screenWizard, wizardConfig: &config, deps: deps}
+	m.wizard = wizard.New(m.defaultWizardConfig())
+	return m
 }
 
 func runApp(m *appModel) error {
