@@ -48,6 +48,7 @@ type Model struct {
 	saveFunc   func(ids []string) error
 	resolve    func(map[string]bool) (map[string]bool, []string)
 	companions *tui.CompanionTicker
+	notice     string // what the last toggle pre-ticked
 
 	// Save prompt
 	showSavePrompt bool
@@ -75,7 +76,7 @@ func New(cfg Config) Model {
 		ShowAction:  cfg.SaveDesired != nil,
 		ActionLabel: "Save & review plan →",
 	})
-	tp.ReserveLines = 11 // detail(3) + summary(1) + shell chrome(7)
+	tp.ReserveLines = 13 // detail(4) + notice(1) + summary(1) + shell chrome(7)
 
 	m := Model{
 		picker:     tp,
@@ -132,7 +133,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		before := m.picker.UserSelection()
 		result := m.picker.UpdateWithResult(msg)
 		if result == tui.UpdateToggled {
-			m.companions.Apply(&m.picker, before)
+			m.notice = ""
+			if added := m.companions.Apply(&m.picker, before); len(added) > 0 {
+				m.notice = "  Also ticked: " + strings.Join(added, ", ") + " (goes with what you picked; untick to leave out)"
+			}
 			m.recalcDeps()
 		}
 		if result != tui.UpdateNone {
@@ -227,6 +231,10 @@ func (m Model) View() string {
 	body.WriteString(m.picker.RenderTree())
 	body.WriteString("\n")
 	body.WriteString(m.picker.RenderSizeSummary())
+	if m.notice != "" {
+		body.WriteString("\n")
+		body.WriteString(m.picker.Theme.Muted.Render(m.notice))
+	}
 
 	// Detail for focused item below the tree.
 	detail := m.picker.RenderDetail()

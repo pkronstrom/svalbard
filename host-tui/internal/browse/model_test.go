@@ -392,3 +392,24 @@ func TestBrowsePackTogglePreticksCompanion(t *testing.T) {
 		t.Errorf("selection = %v, want osm-planet and its companion wiki-en", got)
 	}
 }
+
+func TestBrowseViewNamesPretickedCompanion(t *testing.T) {
+	m := sizedBrowse(Config{
+		PackGroups:  samplePackGroups(),
+		FreeGB:      500,
+		SaveDesired: func([]string) error { return nil },
+		Companions: func(id string) []string {
+			if id == "osm-planet" {
+				return []string{"wiki-en"}
+			}
+			return nil
+		},
+	})
+	result, _ := m.Update(tea.KeyMsg{Type: tea.KeyDown})
+	m = result.(Model)
+	result, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{' '}})
+	m = result.(Model)
+	if view := stripAnsi(m.View()); !strings.Contains(view, "Also ticked: wiki-en") {
+		t.Errorf("view lacks the pre-tick notice:\n%s", view)
+	}
+}

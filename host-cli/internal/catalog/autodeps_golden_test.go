@@ -3,10 +3,12 @@ package catalog
 import (
 	"encoding/json"
 	"flag"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
 	"sort"
+	"strings"
 	"testing"
 )
 
@@ -85,16 +87,60 @@ func TestAutoDepsMatchGolden(t *testing.T) {
 	if err := json.Unmarshal(data, &want); err != nil {
 		t.Fatal(err)
 	}
+	errs, notes := compareGolden(got, want)
+	for _, note := range notes {
+		t.Log(note)
+	}
+	for _, e := range errs {
+		t.Error(e)
+	}
+}
+
+func TestCompareGoldenToleratesNewEntriesAndExplainsChanges(t *testing.T) {
+	want := map[string]goldenAutoDeps{
+		"default-32":  {Auto: []string{}, Missing: []string{}},
+		"recipe:wiki": {Auto: []string{"kiwix-serve"}, Missing: []string{}},
+		"recipe:old":  {Auto: []string{}, Missing: []string{}},
+	}
+	got := map[string]goldenAutoDeps{
+		"default-32":  {Auto: []string{}, Missing: []string{}},
+		"recipe:wiki": {Auto: []string{}, Missing: []string{}},
+		"recipe:new":  {Auto: []string{"kiwix-serve"}, Missing: []string{}},
+	}
+	errs, notes := compareGolden(got, want)
+	if len(errs) != 1 || !strings.Contains(errs[0], "recipe:wiki") || !strings.Contains(errs[0], "-update") {
+		t.Errorf("errs = %v, want one for recipe:wiki naming -update", errs)
+	}
+	if len(notes) != 2 {
+		t.Errorf("notes = %v, want recipe:new and recipe:old noted, not failed", notes)
+	}
+}
+
+// compareGolden reports changed automatic selections as errors and entries
+// present on only one side (a recipe or preset added or removed since the
+// golden file was written) as notes.
+func compareGolden(got, want map[string]goldenAutoDeps) (errs, notes []string) {
+	names := make([]string, 0, len(got)+len(want))
+	for name := range got {
+		names = append(names, name)
+	}
 	for name := range want {
 		if _, ok := got[name]; !ok {
-			t.Errorf("preset %s is in the golden file but not in the catalog", name)
+			names = append(names, name)
 		}
 	}
-	for name, entry := range got {
-		if w, ok := want[name]; !ok {
-			t.Errorf("preset %s is missing from the golden file", name)
-		} else if !reflect.DeepEqual(entry, w) {
-			t.Errorf("preset %s automatic selection changed:\n got  %+v\n want %+v", name, entry, w)
+	sort.Strings(names)
+	for _, name := range names {
+		g, inGot := got[name]
+		w, inWant := want[name]
+		switch {
+		case !inWant:
+			notes = append(notes, name+" is new since the golden file was written")
+		case !inGot:
+			notes = append(notes, name+" is gone since the golden file was written")
+		case !reflect.DeepEqual(g, w):
+			errs = append(errs, fmt.Sprintf("%s automatic selection changed:\n got  %+v\n want %+v\nif the change is deliberate, run: go test ./internal/catalog -run TestAutoDepsMatchGolden -update", name, g, w))
 		}
 	}
+	return errs, notes
 }

@@ -43,10 +43,11 @@ func NewCompanionTicker(companions func(string) []string) *CompanionTicker {
 	return &CompanionTicker{companions: companions, preticked: map[string]bool{}, declined: map[string]bool{}}
 }
 
-// Apply runs after a toggle: before is the user selection from just before it.
-func (c *CompanionTicker) Apply(tp *TreePicker, before map[string]bool) {
+// Apply runs after a toggle: before is the user selection from just before
+// it. It returns the IDs it pre-ticked.
+func (c *CompanionTicker) Apply(tp *TreePicker, before map[string]bool) []string {
 	if c == nil || c.companions == nil {
-		return
+		return nil
 	}
 	after := tp.UserSelection()
 	for id := range c.preticked {
@@ -57,7 +58,7 @@ func (c *CompanionTicker) Apply(tp *TreePicker, before map[string]bool) {
 	}
 	add := CompanionTicks(before, after, c.companions, c.declined)
 	if len(add) == 0 {
-		return
+		return nil
 	}
 	ids := make([]string, 0, len(after)+len(add))
 	for id, on := range after {
@@ -71,4 +72,5 @@ func (c *CompanionTicker) Apply(tp *TreePicker, before map[string]bool) {
 	}
 	sort.Strings(ids)
 	tp.ReplaceUserSelection(ids)
+	return add
 }

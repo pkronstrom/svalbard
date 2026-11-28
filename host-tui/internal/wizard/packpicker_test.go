@@ -567,3 +567,30 @@ func TestPackPickerPackToggleTicksCompanions(t *testing.T) {
 		t.Errorf("selection = %v, want wikiciv and its companion osm-finland", got)
 	}
 }
+
+func TestPackPickerViewShowsDetailNotesAndPretickNotice(t *testing.T) {
+	groups := samplePackGroups()
+	groups[0].Packs[0].Sources[0].Notes = []string{"Goes with: osm-finland"}
+	m := newPackPicker(packPickerConfig{
+		groups: groups,
+		freeGB: 64,
+		companions: func(id string) []string {
+			if id == "wikiciv" {
+				return []string{"osm-finland"}
+			}
+			return nil
+		},
+	})
+	m.width, m.height = 100, 40
+	m = sendKey(m, "j")     // the "core" pack
+	m = sendKey(m, "enter") // expand it
+	m = sendKey(m, "j")     // wikiciv
+	m = sendKey(m, " ")
+	view := m.View()
+	if !strings.Contains(view, "Goes with: osm-finland") {
+		t.Errorf("view lacks the item's relation notes:\n%s", view)
+	}
+	if !strings.Contains(view, "Also ticked: osm-finland") {
+		t.Errorf("view lacks the pre-tick notice:\n%s", view)
+	}
+}
