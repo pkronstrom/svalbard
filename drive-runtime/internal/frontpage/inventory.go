@@ -66,6 +66,7 @@ type model struct {
 type serviceSpec struct {
 	name   string
 	target string
+	path   string // an app's launch path, such as "index.html#/load?..."
 }
 
 type savedPage struct {
@@ -191,7 +192,7 @@ func buildInventory(root string, cfg config.RuntimeConfig) (inventory, map[strin
 	}
 	inv.Groups = append(inv.Groups, sourceGroups(root)...)
 	if datasets := datasetGroup(root, metadata); len(datasets.Items) > 0 {
-		mergeDatasetEntries(&inv, datasets.Items)
+		mergeDatasetEntries(&inv, services, datasets.Items)
 		inv.Groups = append(inv.Groups, datasets)
 	}
 	addRecipeSizes(root, inv.Groups)
@@ -201,7 +202,7 @@ func buildInventory(root string, cfg config.RuntimeConfig) (inventory, map[strin
 // mergeDatasetEntries folds a menu entry that opens a dataset's recipe, such as
 // a registry opened in SQLiteViz, into the dataset, so the catalogue lists the
 // data once: under the menu entry's name, with its app as an action.
-func mergeDatasetEntries(inv *inventory, datasets []entry) {
+func mergeDatasetEntries(inv *inventory, services map[string]serviceSpec, datasets []entry) {
 	for i := range datasets {
 		d := &datasets[i]
 		for g := range inv.Groups {
@@ -213,7 +214,7 @@ func mergeDatasetEntries(inv *inventory, datasets []entry) {
 			menu := items[at]
 			d.Label, d.Subheader = menu.Label, cmp.Or(menu.Subheader, d.Subheader)
 			if menu.Service != "" {
-				d.Actions = append([]entryAction{{Kind: "open", Label: "Open in " + serviceOwner(inv, menu), Service: menu.Service}}, d.Actions...)
+				d.Actions = append([]entryAction{{Kind: "open", Label: "Open in " + serviceOwner(inv, services, menu), Service: menu.Service}}, d.Actions...)
 			}
 			inv.Groups[g].Items = slices.Delete(items, at, at+1)
 			break
@@ -222,11 +223,13 @@ func mergeDatasetEntries(inv *inventory, datasets []entry) {
 }
 
 // serviceOwner names the entry that owns a menu entry's service, such as
-// SQLiteViz for a database opened in it.
-func serviceOwner(inv *inventory, menu entry) string {
+// SQLiteViz for a database opened in it. An app opened at a launch path runs
+// its own service, so its owner is the entry for the same app.
+func serviceOwner(inv *inventory, services map[string]serviceSpec, menu entry) string {
+	want := services[menu.Service]
 	for _, g := range inv.Groups {
 		for _, e := range g.Items {
-			if e.Service == menu.Service && e.ID != menu.ID {
+			if spec := services[e.Service]; e.Service != "" && e.ID != menu.ID && spec.name == want.name && spec.target == want.target {
 				return e.Label
 			}
 		}
@@ -262,7 +265,7 @@ func specFor(action config.BuiltinActionConfig) serviceSpec {
 	case "browse":
 		spec.target = action.Args["zim"]
 	case "apps":
-		spec.target = action.Args["app"]
+		spec.target, spec.path = action.Args["app"], action.Args["path"]
 	case "documents":
 		spec.target = action.Args["path"]
 	}

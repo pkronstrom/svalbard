@@ -98,3 +98,32 @@ func TestFrontMatterReadsQuotedFields(t *testing.T) {
 		t.Fatal("read fields from a file without front matter")
 	}
 }
+
+// A dataset's menu entry that opens its app at a launch path runs its own
+// app server, and its page still names the app it opens in.
+func TestAppLaunchPathIsItsOwnService(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, root, "manifest.yaml", "realized:\n  - id: fimea\n    relative_path: data/fimea.sqlite\n")
+	writeFile(t, root, ".svalbard/recipes.json", `{"fimea": {"id": "fimea", "type": "sqlite"}}`)
+	writeFile(t, root, "data/fimea.sqlite", "")
+	launch := "index.html#/load?data_url=%2Fdata%2Ffimea.sqlite&data_format=sqlite"
+	cfg := config.RuntimeConfig{Groups: []config.MenuGroup{
+		{ID: "tools", Label: "Tools", Items: []config.MenuItem{
+			{ID: "sqliteviz", Label: "SQLiteViz", Action: config.BuiltinAction("apps", map[string]string{"app": "sqliteviz"})},
+			{ID: "fimea", Label: "Fimea", Subheader: "Data", Action: config.BuiltinAction("apps", map[string]string{"app": "sqliteviz", "path": launch})},
+		}},
+	}}
+	inv, specs := buildInventory(root, cfg)
+	data := findEntry(t, inv, "data/fimea.sqlite")
+	viewer := findEntry(t, inv, "sqliteviz")
+	if len(data.Actions) == 0 || data.Actions[0].Label != "Open in SQLiteViz" {
+		t.Fatalf("dataset actions = %+v", data.Actions)
+	}
+	key := data.Actions[0].Service
+	if key == viewer.Service {
+		t.Errorf("the launch path shares the plain app's service %s", key)
+	}
+	if spec := specs[key]; spec.name != "apps" || spec.target != "sqliteviz" || spec.path != launch {
+		t.Errorf("spec = %+v", spec)
+	}
+}
