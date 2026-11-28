@@ -23,6 +23,8 @@ type PlanItem struct {
 	BuildDownloadGB float64  `json:"build_download_gb,omitempty"`
 	BuildWorkGB     float64  `json:"build_work_gb,omitempty"`
 	Requires        []string `json:"build_requires,omitempty"`
+	// Role says what the item is for, such as "engine for zim".
+	Role string `json:"role,omitempty"`
 }
 
 // PlanDetail is a reconciliation plan with sizes and build costs, as the
@@ -50,7 +52,7 @@ func DescribePlan(cat *catalog.Catalog, m manifest.Manifest) PlanDetail {
 	platforms := m.Desired.Options.HostPlatforms
 	d := PlanDetail{Download: []PlanItem{}, Remove: []PlanItem{}, Updates: AvailableUpdates(cat, m)}
 	for _, id := range p.ToDownload {
-		item := PlanItem{ID: id, Action: "download"}
+		item := PlanItem{ID: id, Action: "download", Role: EngineLabel(cat, id, m.Desired.Items)}
 		if recipe, ok := cat.RecipeByID(id); ok {
 			item.Type = recipe.Type
 			item.SizeGB = recipe.SizeGBFor(platforms)
@@ -121,6 +123,9 @@ func WritePlanDetail(w io.Writer, d PlanDetail) error {
 		line := sized("  + "+item.ID, "  %s", item.SizeGB)
 		if len(item.Requires) > 0 {
 			line += "  builds with " + strings.Join(item.Requires, ", ")
+		}
+		if item.Role != "" {
+			line += "  (" + item.Role + ")"
 		}
 		fmt.Fprintln(w, line)
 	}

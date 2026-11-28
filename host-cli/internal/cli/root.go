@@ -111,6 +111,13 @@ func NewRootCommand() *cobra.Command {
 			if required := m.Desired.Items[requested:]; len(required) > 0 {
 				fmt.Fprintf(out, "Includes required: %s\n", strings.Join(required, ", "))
 			}
+			for _, s := range commands.Suggestions(cat, m.Desired.Items, added) {
+				label := "Goes with"
+				if s.Kind == "opens" {
+					label = "Also opens this"
+				}
+				fmt.Fprintf(out, "%s: %s (svalbard add %s)\n", label, s.ID, s.ID)
+			}
 			fmt.Fprintf(out, "Run %q to download\n", applyCommand(vaultFlag))
 			for _, warning := range commands.DrafterWarnings(cat, m.Desired.Items) {
 				fmt.Fprintln(cmd.ErrOrStderr(), warning)
@@ -586,7 +593,17 @@ func newCatalogCommand() *cobra.Command {
 			if len(entries) == 0 {
 				return fmt.Errorf("no catalog item matches %q", strings.Join(args, " "))
 			}
-			return commands.WriteCatalog(cmd.OutOrStdout(), entries)
+			if err := commands.WriteCatalog(cmd.OutOrStdout(), entries); err != nil {
+				return err
+			}
+			if len(args) == 1 {
+				if _, ok := cat.RecipeByID(args[0]); ok {
+					for _, line := range commands.RelationLines(cat, args[0]) {
+						fmt.Fprintln(cmd.OutOrStdout(), "  "+line)
+					}
+				}
+			}
+			return nil
 		},
 	}
 	cmd.Flags().Bool("json", false, "print the items as JSON")
