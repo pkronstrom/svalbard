@@ -559,3 +559,15 @@ func TestJobKeepsTheRequestThatStartedIt(t *testing.T) {
 		t.Fatalf("request %s, want %s", job.Request, body)
 	}
 }
+
+func TestImportOfAMissingFileIsRefused(t *testing.T) {
+	deps := testDeps(vaultWith())
+	deps.Import = func(context.Context, string, string) (string, error) {
+		t.Error("import ran for a file that does not exist")
+		return "", nil
+	}
+	c := newTestServer(t, deps)
+	if code := c.do("POST", "/api/jobs", `{"root":"/v","kind":"import","source":"/nonexistent/file.pdf"}`, nil); code != 400 {
+		t.Fatalf("got %d, want 400", code)
+	}
+}

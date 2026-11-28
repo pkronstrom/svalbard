@@ -128,7 +128,10 @@ func (s *Server) prepareJob(r *http.Request, root string, req jobRequest) (prepa
 			return preparedJob{}, errUnsupported
 		}
 		if !filepath.IsAbs(req.Source) {
-			return preparedJob{}, errors.New("choose the full path of the file to import")
+			return preparedJob{}, badRequest("choose the full path of the file to import")
+		}
+		if info, err := os.Stat(req.Source); err != nil || info.IsDir() {
+			return preparedJob{}, badRequest("there is no file at " + req.Source)
 		}
 		return preparedJob{run: func(ctx context.Context, emit func(Event)) error {
 			id, err := s.deps.Import(ctx, root, req.Source)

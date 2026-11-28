@@ -99,7 +99,7 @@ func writeError(w http.ResponseWriter, err error) {
 	case errors.Is(err, errStaleDraft), errors.Is(err, errNotCreated), errors.Is(err, ErrJobRunning), errors.Is(err, commands.ErrVaultBusy),
 		errors.Is(err, ErrVaultReplaced), errors.Is(err, errEditionOfExisting), errors.Is(err, errVaultAtTarget), errors.Is(err, errNoTarget):
 		status = http.StatusConflict
-	case errors.Is(err, errBadTarget):
+	case errors.Is(err, errBadTarget), errors.As(err, new(badRequest)):
 		status = http.StatusBadRequest
 	case errors.Is(err, errNoDraft), errors.Is(err, errNoPreview), errors.Is(err, errNoJob):
 		status = http.StatusNotFound
@@ -121,3 +121,9 @@ var (
 
 // shutdown stops what the server runs before it exits.
 func (s *Server) shutdown() { s.jobs.Shutdown() }
+
+// badRequest is a request the page should not have sent as it is; its text
+// is shown to the person.
+type badRequest string
+
+func (e badRequest) Error() string { return string(e) }

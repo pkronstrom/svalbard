@@ -164,7 +164,10 @@ export function editionLine(d) {
 // ── Jobs ─────────────────────────────────────────────────────────────
 let stream = null;
 
-export async function startJob(kind, extra = {}) {
+// startJob starts a job on the shown vault and opens Operations. It
+// returns the error when the server refuses, for callers that show it in
+// place; without onError the error goes to the banner.
+export async function startJob(kind, extra = {}, onError = fail) {
   const body = { kind, ...extra };
   if (kind === "sync") Object.assign(body, { draft: app.draft.id, rev: app.draft.rev });
   else body.root = app.draft.root;
@@ -176,7 +179,8 @@ export async function startJob(kind, extra = {}) {
     if (kind === "sync" && app.draft.new) app.draft = await api("POST", "/api/drafts/open", { root: view.root });
     watchJob(view.root, true);
     go("/d/" + app.draft.id + "/ops");
-  } catch (error) { fail(error); }
+    return null;
+  } catch (error) { onError(error); return error; }
 }
 
 export function watchJob(root, fresh) {
