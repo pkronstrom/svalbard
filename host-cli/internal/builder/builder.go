@@ -76,6 +76,8 @@ func Dispatch(recipe catalog.Item) (Func, bool) {
 		return buildRasterSheets, true
 	case "osm-extract":
 		return buildOSMExtract, true
+	case "forest-habitats":
+		return buildForestHabitats, true
 	case "web-launcher":
 		return func(root string, recipe catalog.Item, _ *catalog.Catalog, opts Options) ([]manifest.RealizedEntry, error) {
 			return weblauncher.Install(root, recipe.ID, recipe.Type, opts.Platforms)

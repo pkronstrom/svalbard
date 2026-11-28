@@ -65,3 +65,18 @@ serves the layer descriptions in the map-layers task.
 1. Feature details panel in the viewer (S).
 2. Foraging build family, recipe pin, verification on the shared test vault (L).
 3. Re-add to `fi-maps`; apply to the main vault.
+
+## Outcome (2026-11-28)
+
+Built as the `forest-habitats` family (`host-cli/internal/builder/foresthabitats.go`)
+with GDAL 3.13 and tippecanoe from the tools image. Two departures from the
+old builder, both from the data: open bogs and fells sit mostly on scrub and
+unproductive land (land classes 2 and 3), so all forestry land counts; and
+fertility classes 8–10 form their own fell class instead of joining dry
+heath. Class resampling counts "not forestry land" in the majority vote so
+forest does not spread over lakes and fields.
+
+A full build from cached rasters takes about 5 minutes and gives a 50 MB
+layer; the work folder stays on the host (`~/Library/Caches/svalbard/build`).
+At 500 m, herb-rich forest nearly disappears (rare, small patches); a finer
+cell would keep it at a larger file size.

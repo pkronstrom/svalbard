@@ -47,6 +47,7 @@ type acquisitionBuild struct {
 	Steps        []BuildStep       `json:"steps,omitempty"`
 	ArchiveRules []ArchiveRule     `json:"archive_rules,omitempty"`
 	Bands        []RasterBand      `json:"bands,omitempty"`
+	Habitats     []BuildHabitat    `json:"habitats,omitempty"`
 	Config       map[string]string `json:"config,omitempty"`
 }
 
@@ -77,7 +78,7 @@ func (it Item) AcquisitionHash() string {
 		fields.Build = &acquisitionBuild{
 			Family: b.Family, SourceURL: b.SourceURL, Output: b.Output, Builder: b.Builder,
 			Assets: b.Assets, Tables: b.Tables, Layers: b.Layers, Requires: b.Requires,
-			Network: b.Network, Steps: b.Steps, ArchiveRules: b.ArchiveRules, Bands: b.Bands,
+			Network: b.Network, Steps: b.Steps, ArchiveRules: b.ArchiveRules, Bands: b.Bands, Habitats: b.Habitats,
 			Config: b.Config,
 		}
 	}

@@ -20,15 +20,21 @@ var runToolCommand toolCommandFunc = executeToolCommand
 var dockerClient = "docker"
 
 func executeToolCommand(ctx context.Context, root, workdir, image, tool string, args []string) (string, error) {
-	translated := make([]string, len(args))
-	for index, arg := range args {
+	translate := func(arg string) string {
 		switch {
 		case pathWithin(arg, workdir):
-			translated[index] = translatePath(arg, workdir, "/work")
+			return translatePath(arg, workdir, "/work")
 		case pathWithin(arg, root):
-			translated[index] = translatePath(arg, root, "/vault")
-		default:
-			translated[index] = arg
+			return translatePath(arg, root, "/vault")
+		}
+		return arg
+	}
+	translated := make([]string, len(args))
+	for index, arg := range args {
+		translated[index] = translate(arg)
+		// A named input such as gdal raster calc's A=/path/file.tif.
+		if name, value, ok := strings.Cut(arg, "="); ok && translated[index] == arg && isIdentifier(name) {
+			translated[index] = name + "=" + translate(value)
 		}
 	}
 	suffix := make([]byte, 6)
@@ -56,3 +62,15 @@ func executeToolCommand(ctx context.Context, root, workdir, image, tool string, 
 }
 
 func toolArg(path string) string { return filepath.Clean(path) }
+
+func isIdentifier(name string) bool {
+	if name == "" {
+		return false
+	}
+	for _, r := range name {
+		if !(r == '_' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9') {
+			return false
+		}
+	}
+	return true
+}
