@@ -79,7 +79,6 @@ function editionContents(p) {
   const rows = [...groups.entries()].map(([name, items]) => ({ name, items, size: items.reduce((s, it) => s + (it.SizeGB || 0), 0) }))
     .sort((a, b) => b.size - a.size);
   return el("div", { class: "edition-contents" },
-    el("p", { class: "meta" }, plural((p.Items || []).length, "recipe") + " · about " + gb(p.ContentGB) + " for your computers · tools they need are added automatically"),
     el("dl", {}, rows.map((g) => {
       const names = g.items.sort((a, b) => (b.SizeGB || 0) - (a.SizeGB || 0)).map((it) => it.Label || it.ID);
       return [el("dt", {}, g.name, el("span", { class: "num" }, plural(g.items.length, "recipe") + " · " + gb(g.size))),
@@ -110,16 +109,17 @@ export async function renderEdition() {
         const chosen = base && base.Name === p.Name;
         const fits = !freeGB || e.ContentGB <= freeGB;
         const expanded = open === p.Name;
+        const toggle = () => { app.ui.editionOpen = expanded ? "" : p.Name; go(location.hash.slice(1)); };
         return el("li", { class: (chosen ? "chosen" : "") + (expanded ? " expanded" : "") },
           el("div", { class: "edition-row" },
-            el("button", { class: "entry", type: "button", "aria-pressed": String(!!chosen), onclick: () => pick(p, finnish) },
-              el("span", {}, el("span", { class: "title" }, p.Label || p.Name), el("span", { class: "desc" }, p.Description)),
+            // The whole line opens the edition's contents; choosing is its own button.
+            el("button", { class: "entry", type: "button", "aria-expanded": String(expanded), onclick: toggle },
+              el("span", { class: "edition-name" }, icon("chevron"),
+                el("span", {}, el("span", { class: "title" }, p.Label || p.Name), el("span", { class: "desc" }, p.Description))),
               el("span", { class: "meta figures" }, el("span", {}, "Designed for " + gb(p.TargetGB)), el("span", {}, "Installs about " + gb(e.ContentGB)),
-                fits ? null : el("span", { class: "warn" }, "Does not fit · " + gb(freeGB) + " free")),
-              chosen ? el("span", { class: "chosen-mark" }, icon("check"), "Chosen") : el("span", { class: "meta" }, "Choose")),
-            el("button", { class: "link contents-toggle", type: "button", "aria-expanded": String(expanded),
-              onclick: () => { app.ui.editionOpen = expanded ? "" : p.Name; go(location.hash.slice(1)); } },
-              icon("chevron"), expanded ? "Hide contents" : "What's in it")),
+                fits ? null : el("span", { class: "warn" }, "Does not fit · " + gb(freeGB) + " free"))),
+            chosen ? el("span", { class: "chosen-mark" }, icon("check"), "Chosen")
+              : el("button", { class: "ghost choose", type: "button", "aria-label": "Choose " + (p.Label || p.Name), onclick: () => pick(p, finnish) }, "Choose")),
           expanded ? editionContents(e) : null);
       })),
     ],
