@@ -16,7 +16,7 @@ svalbard --vault /path/to/vault plan
 svalbard --vault /path/to/vault apply
 ```
 
-If a managed launcher has an update, run `svalbard --vault /path/to/vault update web-launcher`. Prior drives with the foreground dashboard can also use `./run web`. The optional recipe installs the atlas, fonts, viewer scripts, static **Svalbard Files.html** and wrappers. The download contains only the graphical entry points. Copying one onto a prepared drive leaves its manifest, settings and personal files intact.
+If a managed launcher has an update, run `svalbard --vault /path/to/vault update web-launcher`. Prior drives with the foreground dashboard can also use `./run web`. The optional recipe installs the atlas, fonts, viewer scripts and wrappers. The download contains only the graphical entry points. Copying one onto a prepared drive leaves its manifest, settings and personal files intact.
 
 Standard default and Finland presets select the recipe. Clear it in the wizard or pass `--remove web-launcher` during vault creation for terminal-only use. Existing saved selections remain authoritative.
 
@@ -51,7 +51,7 @@ Delete a manually copied wrapper to remove that graphical entry point. For a rec
 
 The macOS wrapper selects the drive’s available native binary for Apple silicon or Intel, including a Finder shell running under Rosetta. The bundle is unsigned and unnotarized. A quarantined or translocated app can lose access to the vault around it. If host policy permits, use a trusted local copy of the complete vault.
 
-Linux uses the drive’s x86_64 or arm64 executable, POSIX shell and `xdg-open`. File managers and removable-media trust policies vary. A headless host can use `./run launch --no-open`. The static **Svalbard Files.html** page works when native execution is unavailable. Newly generated `run` scripts use a POSIX shell. On a Bash-free host with an older drive that shipped a Bash dispatcher, **Svalbard-Linux** can call the same drive runtime directly. Windows is outside this package.
+Linux uses the drive’s x86_64 or arm64 executable, POSIX shell and `xdg-open`. File managers and removable-media trust policies vary. A headless host can use `./run launch --no-open`. Newly generated `run` scripts use a POSIX shell. On a Bash-free host with an older drive that shipped a Bash dispatcher, **Svalbard-Linux** can call the same drive runtime directly. Windows is outside this package.
 
 ## Package the click wrappers
 

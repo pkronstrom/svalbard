@@ -19,7 +19,7 @@ func TestOwnedLauncherSurvivesRetryAndLeavesNeighbors(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	expected := 7 + len(trays)
+	expected := 6 + len(trays)
 	if len(trays) > 0 {
 		expected++
 	}
@@ -34,20 +34,20 @@ func TestOwnedLauncherSurvivesRetryAndLeavesNeighbors(t *testing.T) {
 	if err != nil || len(retry) != len(entries) {
 		t.Fatalf("retry: %v", err)
 	}
-	for _, name := range []string{"index.html", "Svalbard Files.html", "Svalbard.app/Contents/Resources/notes.html"} {
+	for _, name := range []string{"index.html", "Svalbard.desktop", "Svalbard.app/Contents/Resources/notes.html"} {
 		if err := os.WriteFile(filepath.Join(root, name), []byte("owner's page"), 0644); err != nil {
 			t.Fatal(err)
 		}
 	}
 	if err := CheckUpdate(root, entries); err == nil {
-		t.Fatal("update should preserve modified HTML")
+		t.Fatal("update should preserve an owned file the owner changed")
 	}
 	for _, entry := range entries {
 		if err := Remove(root, entry); err != nil {
 			t.Fatal(err)
 		}
 	}
-	for _, name := range []string{"index.html", "Svalbard Files.html", "Svalbard.app/Contents/Resources/notes.html"} {
+	for _, name := range []string{"index.html", "Svalbard.desktop", "Svalbard.app/Contents/Resources/notes.html"} {
 		data, err := os.ReadFile(filepath.Join(root, name))
 		if err != nil || string(data) != "owner's page" {
 			t.Fatalf("owner lost %s: %v", name, err)
