@@ -1,0 +1,1934 @@
+{
+  "ai/artifacts": {
+    "auto": [],
+    "missing": []
+  },
+  "ai/harnesses": {
+    "auto": [
+      "js-core",
+      "py-docs",
+      "svalbard-python",
+      "uv"
+    ],
+    "missing": []
+  },
+  "ai/models-16gb-ram": {
+    "auto": [
+      "llama-server"
+    ],
+    "missing": []
+  },
+  "ai/models-24gb-ram": {
+    "auto": [
+      "llama-server"
+    ],
+    "missing": []
+  },
+  "ai/models-64gb-ram": {
+    "auto": [
+      "llama-server"
+    ],
+    "missing": []
+  },
+  "ai/models-8gb-ram": {
+    "auto": [
+      "llama-server"
+    ],
+    "missing": []
+  },
+  "ai/mtp": {
+    "auto": [
+      "llama-server"
+    ],
+    "missing": []
+  },
+  "communications": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "computing": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "core": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "cybersec": {
+    "auto": [
+      "svalbard-python",
+      "uv"
+    ],
+    "missing": []
+  },
+  "cybersec-ctf": {
+    "auto": [
+      "svalbard-python",
+      "uv"
+    ],
+    "missing": []
+  },
+  "cybersec-reference": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "cybersec-wordlists": {
+    "auto": [],
+    "missing": []
+  },
+  "default-128": {
+    "auto": [],
+    "missing": []
+  },
+  "default-1tb": {
+    "auto": [
+      "js-core",
+      "py-docs"
+    ],
+    "missing": []
+  },
+  "default-2": {
+    "auto": [],
+    "missing": []
+  },
+  "default-256": {
+    "auto": [
+      "js-core",
+      "py-docs"
+    ],
+    "missing": []
+  },
+  "default-2tb": {
+    "auto": [
+      "js-core",
+      "py-docs"
+    ],
+    "missing": []
+  },
+  "default-32": {
+    "auto": [],
+    "missing": []
+  },
+  "default-512": {
+    "auto": [
+      "js-core",
+      "py-docs"
+    ],
+    "missing": []
+  },
+  "default-64": {
+    "auto": [],
+    "missing": []
+  },
+  "engineering": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "esp32-dev": {
+    "auto": [],
+    "missing": []
+  },
+  "fi-maps": {
+    "auto": [
+      "go-pmtiles",
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "fi-reference": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "fi-survival": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "finland-128": {
+    "auto": [],
+    "missing": []
+  },
+  "finland-1tb": {
+    "auto": [
+      "js-core",
+      "py-docs"
+    ],
+    "missing": []
+  },
+  "finland-2": {
+    "auto": [],
+    "missing": []
+  },
+  "finland-256": {
+    "auto": [
+      "js-core",
+      "py-docs"
+    ],
+    "missing": []
+  },
+  "finland-2tb": {
+    "auto": [
+      "js-core",
+      "py-docs"
+    ],
+    "missing": []
+  },
+  "finland-32": {
+    "auto": [],
+    "missing": []
+  },
+  "finland-512": {
+    "auto": [
+      "js-core",
+      "py-docs"
+    ],
+    "missing": []
+  },
+  "finland-64": {
+    "auto": [],
+    "missing": []
+  },
+  "homesteading": {
+    "auto": [
+      "7z",
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:100-rabbits": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:7z": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:age": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:alpinelinux-wiki": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:angr": {
+    "auto": [
+      "svalbard-python",
+      "uv"
+    ],
+    "missing": []
+  },
+  "recipe:anonymous-planet": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:appropedia": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:arch-wiki": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:army-survival-manuals": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:army-tm-9-2700": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:army-tm-9-8000": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:attack-enterprise": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:based-cooking": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:beready-uk": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:binwalk": {
+    "auto": [
+      "svalbard-python",
+      "uv"
+    ],
+    "missing": []
+  },
+  "recipe:caido": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:canadian-prepper-winter": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:cd3wd": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:cdc-travelers-health": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:chisel": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:cyberchef": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:dep-defaults": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:devdocs-bash": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:devdocs-c": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:devdocs-cmake": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:devdocs-cpp": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:devdocs-css": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:devdocs-docker": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:devdocs-fish": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:devdocs-gcc": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:devdocs-git": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:devdocs-go": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:devdocs-html": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:devdocs-http": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:devdocs-javascript": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:devdocs-jq": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:devdocs-kubernetes": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:devdocs-lua": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:devdocs-markdown": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:devdocs-nginx": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:devdocs-nix": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:devdocs-node": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:devdocs-postgresql": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:devdocs-python": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:devdocs-redis": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:devdocs-rust": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:devdocs-sqlite": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:devdocs-typescript": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:devdocs-zig": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:devhints": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:drawio": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:duckdb": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:duckdb-wasm": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:dufs": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:electronics-from-scrap": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:embeddinggemma-2": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:energypedia": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:espidf-python": {
+    "auto": [
+      "svalbard-python",
+      "uv"
+    ],
+    "missing": []
+  },
+  "recipe:exploitdb": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:fas-military-medicine": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:feroxbuster": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:ffuf": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:fimea": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:foraging-habitats-fi": {
+    "auto": [
+      "dufs",
+      "go-pmtiles",
+      "maplibre-vendor"
+    ],
+    "missing": []
+  },
+  "recipe:foss-cooking": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:framework-espidf": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:fzf": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:gardenology": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:gemma-4-12b-it": {
+    "auto": [
+      "llama-server"
+    ],
+    "missing": []
+  },
+  "recipe:gemma-4-26b-a4b-it": {
+    "auto": [
+      "llama-server"
+    ],
+    "missing": []
+  },
+  "recipe:gemma-4-31b-it": {
+    "auto": [
+      "llama-server"
+    ],
+    "missing": []
+  },
+  "recipe:gemma-4-e2b-it": {
+    "auto": [
+      "llama-server"
+    ],
+    "missing": []
+  },
+  "recipe:gemma-4-e4b-it": {
+    "auto": [
+      "llama-server"
+    ],
+    "missing": []
+  },
+  "recipe:gentoo-wiki": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:ghidra": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:go-pmtiles": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:gobuster": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:goose": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:granite-embedding-97m-multilingual-r2": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:grimgrains": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:gtfobins": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:gutenberg": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:gutenberg-en-lcc-r": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:gutenberg-en-lcc-s": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:gutenberg-en-lcc-t": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:gutenberg-fi": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:hacktricks": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:hashcat": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:hsy-vesipostit": {
+    "auto": [
+      "dufs",
+      "go-pmtiles",
+      "maplibre-vendor"
+    ],
+    "missing": []
+  },
+  "recipe:httpx": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:ifixit": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:inkling-2-mini": {
+    "auto": [
+      "llama-server"
+    ],
+    "missing": []
+  },
+  "recipe:inkling-2-mini-dspark": {
+    "auto": [
+      "llama-server"
+    ],
+    "missing": []
+  },
+  "recipe:inkling-2-mini-vision": {
+    "auto": [
+      "llama-server"
+    ],
+    "missing": []
+  },
+  "recipe:jq": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:js-3d-cad": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:js-core": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:js-maps": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:js-media": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:jscad-web": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:katana": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:khan-academy": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:kicad-docs": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:kiwix-serve": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:last-codex": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:learn-ai-anywhere": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:librepathology": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:libretexts-biology": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:libretexts-chemistry": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:libretexts-engineering": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:libretexts-geosciences": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:libretexts-math": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:libretexts-medicine": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:libretexts-physics": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:libretexts-statistics": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:libretexts-workforce": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:ligolo-ng-agent": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:ligolo-ng-proxy": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:linpeas": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:lipas-recreation": {
+    "auto": [
+      "dufs",
+      "go-pmtiles",
+      "maplibre-vendor"
+    ],
+    "missing": []
+  },
+  "recipe:llama-server": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:lolbas": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:lowtech-magazine": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:lrn-self-reliance": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:luonnonsuojelualueet": {
+    "auto": [
+      "dufs",
+      "go-pmtiles",
+      "maplibre-vendor"
+    ],
+    "missing": []
+  },
+  "recipe:makeityourself": {
+    "auto": [
+      "7z",
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:man-pages": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:maplibre-vendor": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:mdn": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:medlineplus": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:metsahallitus-retkeily": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:micropython-docs": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:minicpm5-2b": {
+    "auto": [
+      "llama-server"
+    ],
+    "missing": []
+  },
+  "recipe:minipaint": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:mml-maastokartta": {
+    "auto": [
+      "dufs",
+      "go-pmtiles",
+      "maplibre-vendor"
+    ],
+    "missing": []
+  },
+  "recipe:mml-map-sheets": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:mml-topo-uusimaa": {
+    "auto": [
+      "dufs",
+      "go-pmtiles",
+      "maplibre-vendor"
+    ],
+    "missing": []
+  },
+  "recipe:naabu": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:nasa-std-8739-4": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:natural-earth": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:neets": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:nhs-medicines": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:nmap-static": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:nuclei": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:nuclei-templates": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:omp": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:open-webui": {
+    "auto": [
+      "llama-server",
+      "svalbard-python",
+      "uv"
+    ],
+    "missing": []
+  },
+  "recipe:opencode": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:openstreetmap-wiki": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:openwrt-wiki": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:opsec-bible": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:osm-finland": {
+    "auto": [
+      "dufs",
+      "go-pmtiles",
+      "maplibre-vendor"
+    ],
+    "missing": []
+  },
+  "recipe:osm-uusimaa": {
+    "auto": [
+      "dufs",
+      "go-pmtiles",
+      "maplibre-vendor"
+    ],
+    "missing": []
+  },
+  "recipe:owasp-cheat-sheets": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:owasp-wstg": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:payloads-all-the-things": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:permacomputing": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:phet-en": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:phet-fi": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:pi": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:platformio-core": {
+    "auto": [
+      "svalbard-python",
+      "uv"
+    ],
+    "missing": []
+  },
+  "recipe:platformio-espressif32": {
+    "auto": [
+      "espidf-python",
+      "framework-espidf",
+      "platformio-core",
+      "svalbard-python",
+      "tool-cmake",
+      "tool-esp-rom-elfs",
+      "tool-esptoolpy",
+      "tool-ninja",
+      "tool-openocd-esp32",
+      "tool-riscv32-esp-elf-gdb",
+      "tool-scons",
+      "tool-xtensa-esp-elf-gdb",
+      "toolchain-esp32ulp",
+      "toolchain-riscv32-esp",
+      "toolchain-xtensa-esp-elf",
+      "uv"
+    ],
+    "missing": []
+  },
+  "recipe:pohjavesialueet": {
+    "auto": [
+      "dufs",
+      "go-pmtiles",
+      "maplibre-vendor"
+    ],
+    "missing": []
+  },
+  "recipe:public-domain-recipes": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:pwntools": {
+    "auto": [
+      "svalbard-python",
+      "uv"
+    ],
+    "missing": []
+  },
+  "recipe:py-docs": {
+    "auto": [
+      "svalbard-python",
+      "uv"
+    ],
+    "missing": []
+  },
+  "recipe:quick-guides-medicine": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:qwen-0.8b": {
+    "auto": [
+      "llama-server"
+    ],
+    "missing": []
+  },
+  "recipe:qwen-27b": {
+    "auto": [
+      "llama-server"
+    ],
+    "missing": []
+  },
+  "recipe:qwen-27b-hq": {
+    "auto": [
+      "llama-server"
+    ],
+    "missing": []
+  },
+  "recipe:qwen-27b-mtp": {
+    "auto": [
+      "llama-server"
+    ],
+    "missing": []
+  },
+  "recipe:qwen-27b-vision": {
+    "auto": [
+      "llama-server"
+    ],
+    "missing": []
+  },
+  "recipe:qwen-35b-a3b": {
+    "auto": [
+      "llama-server"
+    ],
+    "missing": []
+  },
+  "recipe:qwen-4b": {
+    "auto": [
+      "llama-server"
+    ],
+    "missing": []
+  },
+  "recipe:qwen-4b-vision": {
+    "auto": [
+      "llama-server"
+    ],
+    "missing": []
+  },
+  "recipe:qwen-9b": {
+    "auto": [
+      "llama-server"
+    ],
+    "missing": []
+  },
+  "recipe:raspberry-pi-pico-docs": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:ready-gov": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:restarters": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:ripgrep": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:rockyou": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:ruokavirasto-sienet": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:rustscan": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:s2-underground": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:scoutwiki-fi": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:seclists": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:sewing-classics": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:silverbullet": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:skills-core": {
+    "auto": [
+      "js-core",
+      "py-docs",
+      "svalbard-python",
+      "uv"
+    ],
+    "missing": []
+  },
+  "recipe:spek-72-tuntia": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:sqlite3": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:sqliteviz": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:sqlmap": {
+    "auto": [
+      "svalbard-python",
+      "uv"
+    ],
+    "missing": []
+  },
+  "recipe:stackexchange-3dprinting": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:stackexchange-amateur-radio": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:stackexchange-arduino": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:stackexchange-askubuntu": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:stackexchange-bicycles": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:stackexchange-biology": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:stackexchange-chemistry": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:stackexchange-codereview": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:stackexchange-cooking": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:stackexchange-crafts": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:stackexchange-cryptography": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:stackexchange-dba": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:stackexchange-devops": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:stackexchange-diy": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:stackexchange-dsp": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:stackexchange-earthscience": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:stackexchange-electronics": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:stackexchange-engineering": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:stackexchange-gardening": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:stackexchange-gis": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:stackexchange-homebrew": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:stackexchange-iot": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:stackexchange-math": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:stackexchange-mechanics": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:stackexchange-medicalsciences": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:stackexchange-networkengineering": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:stackexchange-outdoors": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:stackexchange-physics": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:stackexchange-raspberrypi": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:stackexchange-reverseengineering": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:stackexchange-robotics": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:stackexchange-security": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:stackexchange-serverfault": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:stackexchange-softwareengineering": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:stackexchange-superuser": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:stackexchange-survival": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:stackexchange-sustainability": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:stackexchange-unix": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:stackexchange-woodworking": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:stackoverflow": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:subfinder": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:suomi-fi-varautuminen": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:survivorlibrary": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:svalbard-python": {
+    "auto": [
+      "uv"
+    ],
+    "missing": []
+  },
+  "recipe:syke-tulvariskialueet": {
+    "auto": [
+      "dufs",
+      "go-pmtiles",
+      "maplibre-vendor"
+    ],
+    "missing": []
+  },
+  "recipe:syke-uomaverkosto": {
+    "auto": [
+      "dufs",
+      "go-pmtiles",
+      "maplibre-vendor"
+    ],
+    "missing": []
+  },
+  "recipe:ted-3d-printing": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:ted-agriculture": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:ted-electricity": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:ted-farming": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:ted-food": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:ted-gardening": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:ted-plants": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:ted-weather": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:termux-wiki": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:tool-cmake": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:tool-esp-rom-elfs": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:tool-esptoolpy": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:tool-ninja": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:tool-openocd-esp32": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:tool-riscv32-esp-elf-gdb": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:tool-scons": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:tool-xtensa-esp-elf-gdb": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:toolchain-esp32ulp": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:toolchain-riscv32-esp": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:toolchain-xtensa-esp-elf": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:toybox": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:trueprepper": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:urban-prepper": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:usda-nutrition": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:uv": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:virtavesien-lohikalakannat": {
+    "auto": [
+      "dufs",
+      "go-pmtiles",
+      "maplibre-vendor"
+    ],
+    "missing": []
+  },
+  "recipe:volatility3": {
+    "auto": [
+      "svalbard-python",
+      "uv"
+    ],
+    "missing": []
+  },
+  "recipe:who-basic-emergency-care": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:wikem": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:wikibooks-en": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:wikibooks-fi": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:wikiciv": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:wikimed": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:wikipedia-en-100": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:wikipedia-en-maxi": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:wikipedia-en-medicine-compact": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:wikipedia-en-medicine-mini": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:wikipedia-en-nopic": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:wikipedia-en-simple": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:wikipedia-en-top-maxi": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:wikipedia-en-top-mini": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:wikipedia-en-top-nopic": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:wikipedia-fi-all": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:wikipedia-fi-nopic": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:wikipedia-fi-top-maxi": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:wikipedia-fi-top-mini": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:wikipedia-fi-top-nopic": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:wikiquote-fi": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:wikisource-fi": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:wikiversity-fi": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:wikivet": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:wikivoyage-en": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:wikivoyage-fi": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:wiktionary-en": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:wiktionary-fi": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:winpeas": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:yq": {
+    "auto": [],
+    "missing": []
+  },
+  "recipe:zimgit-food-preparation": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:zimgit-knots": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:zimgit-medicine": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:zimgit-post-disaster": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:zimgit-water": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:zimi-almanac": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "recipe:zstd": {
+    "auto": [],
+    "missing": []
+  },
+  "sciences": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "survival-medical": {
+    "auto": [
+      "kiwix-serve"
+    ],
+    "missing": []
+  },
+  "test-comprehensive": {
+    "auto": [
+      "go-pmtiles",
+      "js-core",
+      "py-docs",
+      "svalbard-python",
+      "uv"
+    ],
+    "missing": []
+  },
+  "tools-base": {
+    "auto": [],
+    "missing": []
+  }
+}
