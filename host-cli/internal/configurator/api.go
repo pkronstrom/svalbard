@@ -22,6 +22,8 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/vault", s.vault)
 	mux.HandleFunc("POST /api/vault/index-strategy", s.indexStrategy)
 	mux.HandleFunc("POST /api/vault/atlas", s.atlas)
+	mux.HandleFunc("GET /api/vaults/ready", s.ready)
+	mux.HandleFunc("POST /api/vaults/eject", s.eject)
 	mux.HandleFunc("POST /api/drafts/open", s.openVault)
 	mux.HandleFunc("POST /api/drafts/new", s.newDraft)
 	mux.HandleFunc("GET /api/drafts/{id}", s.getDraft)
