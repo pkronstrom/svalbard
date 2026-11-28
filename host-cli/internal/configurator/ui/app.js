@@ -46,6 +46,12 @@ const fixed = (n, digits) => n.toFixed(digits).replace(/\.0$/, "");
 export const gb = (n) => n >= 1024 ? fixed(n / 1024, n >= 10240 ? 0 : 1) + " TB" : n >= 10 ? n.toFixed(0) + " GB"
   : n >= 1 ? fixed(n, 1) + " GB" : n * 1024 >= 1 ? Math.round(n * 1024) + " MB" : n > 0 ? "<1 MB" : "0 GB";
 export const bytes = (b) => gb(b / 2 ** 30);
+
+// action is a link styled as a button, or a disabled button when it cannot
+// be followed yet.
+export const action = (href, label, { primary = false, disabled = false, arrow = primary } = {}) => disabled
+  ? el("button", { class: primary ? "btn" : "ghost", type: "button", disabled: true }, label, arrow ? icon("arrow") : null)
+  : el("a", { class: primary ? "btn" : "ghost", href }, label, arrow ? icon("arrow") : null);
 export const plural = (n, one, many = one + "s") => n + " " + (n === 1 ? one : many);
 
 // ── API ──────────────────────────────────────────────────────────────
@@ -151,7 +157,7 @@ export function presetOf(name) {
 // editionLine names a draft's edition: "Scholar edition · 128 GB".
 export function editionLine(d) {
   const p = presetOf(d.preset);
-  if (!p) return d.preset ? d.preset : "Custom selection";
+  if (!p) return d.preset ? d.preset : d.new ? "No edition chosen yet" : "Custom selection";
   return (p.Label || p.Name) + " edition · " + gb(p.TargetGB) + (p.Region === "finland" ? " · Finnish" : "");
 }
 

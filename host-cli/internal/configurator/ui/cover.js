@@ -1,7 +1,7 @@
 // The cover: the Assembly Room's welcome. Two ways in, recent vaults and
 // detected storage, and the standard editions as a mountain range. Nothing
 // here writes to a drive.
-import { app, el, icon, gb, api, fail, go, banner, shell, loadCatalog, plural } from "/app.js";
+import { app, el, icon, gb, api, fail, go, banner, shell, loadCatalog, plural, presetOf, render } from "/app.js";
 import { editionsPlate } from "/plate.js";
 
 // createDraft starts a new vault's draft, optionally from an edition or on
@@ -28,15 +28,21 @@ const when = (iso) => new Date(iso).toLocaleDateString(undefined, { month: "shor
 
 function recentList() {
   const recents = app.state.recents || [];
-  const drafts = app.state.drafts || [];
+  // A draft with neither an edition nor a target holds nothing to resume.
+  const drafts = (app.state.drafts || []).filter((d) => d.preset || d.root);
   if (!recents.length && !drafts.length) return null;
   return el("section", { class: "cover-list", "aria-labelledby": "recent-head" },
     el("h2", { id: "recent-head", class: "label" }, "Recent vaults"),
     el("ul", { class: "register" },
-      drafts.map((d) => el("li", {}, el("a", { class: "entry", href: "#/" + (d.stage === "edition" ? "new/" + d.id + "/edition" : d.stage === "target" ? "new/" + d.id + "/target" : "d/" + d.id + "/recipes") },
-        el("span", {}, el("span", { class: "title" }, d.label || "Unfinished vault"),
-          el("span", { class: "sub" }, "Draft · " + plural(d.items, "item") + (d.root ? " · " + d.root : " · no target yet"))),
-        el("span", { class: "meta" }, "Resume"), icon("arrow")))),
+      drafts.map((d) => el("li", { class: "with-aside" },
+        el("a", { class: "entry", href: "#/" + (d.stage === "edition" ? "new/" + d.id + "/edition" : d.stage === "target" ? "new/" + d.id + "/target" : "d/" + d.id + "/recipes") },
+          el("span", {}, el("span", { class: "title" }, (presetOf(d.preset)?.Label || "Unfinished") + " · draft"),
+            el("span", { class: "sub" }, plural(d.items, "item") + (d.root ? " · " + d.root : " · no target yet"))),
+          el("span", { class: "meta" }, "Resume"), icon("arrow")),
+        el("button", { class: "link aside", type: "button", onclick: async () => {
+          await api("POST", "/api/drafts/" + d.id + "/discard", {}).catch(fail);
+          render();
+        } }, "Discard"))),
       recents.map((r) => el("li", {}, el("button", { class: "entry", type: "button", disabled: !r.available, onclick: () => openVault(r.root) },
         el("span", {}, el("span", { class: "title" }, r.label || r.root), el("span", { class: "sub" }, r.root)),
         el("span", { class: "meta" }, r.available ? "Last opened " + when(r.opened) : "Not connected"), icon("arrow"))))));
