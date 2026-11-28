@@ -42,6 +42,11 @@ func RunConfiguredIndexWithVideos(ctx context.Context, root, strategy string, w 
 	default:
 		return fmt.Errorf("unknown index strategy %q", strategy)
 	}
+	ctx, releaseVault, err := LockVault(ctx, root)
+	if err != nil {
+		return err
+	}
+	defer releaseVault()
 	if err := ctx.Err(); err != nil {
 		return err
 	}

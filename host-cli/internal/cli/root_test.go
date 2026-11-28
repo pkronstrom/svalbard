@@ -26,7 +26,7 @@ import (
 
 func TestApplyCommandPreservesDurableApplyWhenIndexingFails(t *testing.T) {
 	root := t.TempDir()
-	if err := commands.InitVaultWithOptions(root, nil, "selected", "fi", nil); err != nil {
+	if err := commands.InitVaultWithOptions(context.Background(), root, nil, "selected", "fi", nil); err != nil {
 		t.Fatal(err)
 	}
 	// An unmanaged corrupt archive makes indexing fail after acquisition saves.
@@ -59,7 +59,7 @@ func TestApplyCommandPreservesDurableApplyWhenIndexingFails(t *testing.T) {
 
 func TestDashboardShouldIndexOnlySkipsExplicitNone(t *testing.T) {
 	root := t.TempDir()
-	if err := commands.InitVaultWithOptions(root, nil, "", "", nil); err != nil {
+	if err := commands.InitVaultWithOptions(context.Background(), root, nil, "", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	deps := buildDashboardDeps(root, nil)
@@ -111,7 +111,7 @@ func TestMapSemanticIndexEventPreservesGlobalEvents(t *testing.T) {
 
 func TestApplyCommandAndDashboardAdapterPreserveCancellation(t *testing.T) {
 	root := t.TempDir()
-	if err := commands.InitVaultWithOptions(root, nil, "selected", "fi", nil); err != nil {
+	if err := commands.InitVaultWithOptions(context.Background(), root, nil, "selected", "fi", nil); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -174,7 +174,7 @@ func TestApplyCommandInterruptSavesPartialBeforeReturning(t *testing.T) {
 	})
 	t.Cleanup(func() { http.DefaultTransport = original })
 	root := t.TempDir()
-	if err := commands.InitVaultWithOptions(root, []string{recipe.ID}, "selected", "fi", nil); err != nil {
+	if err := commands.InitVaultWithOptions(context.Background(), root, []string{recipe.ID}, "selected", "fi", nil); err != nil {
 		t.Fatal(err)
 	}
 	source, err := url.Parse(recipe.URL)

@@ -472,7 +472,7 @@ func initWithoutWizard(cmd *cobra.Command, args []string, presetName string, add
 	if err != nil {
 		return err
 	}
-	if err := commands.InitVaultWithOptions(path, ids, presetName, region, platforms); err != nil {
+	if err := commands.InitVaultWithOptions(cmd.Context(), path, ids, presetName, region, platforms); err != nil {
 		return err
 	}
 
@@ -529,7 +529,7 @@ func newUpdateCommand() *cobra.Command {
 				if all || replace {
 					return fmt.Errorf("--mark-current downloads nothing, so it takes neither --all nor --replace; without item ids it marks every item of unknown version")
 				}
-				marked, differing, err := commands.MarkCurrent(vaultRoot, cat, args)
+				marked, differing, err := commands.MarkCurrent(cmd.Context(), vaultRoot, cat, args)
 				if err != nil {
 					return err
 				}
@@ -638,7 +638,7 @@ func newImportCommand() *cobra.Command {
 				return fmt.Errorf("resolving source path: %w", err)
 			}
 
-			id, err := commands.ImportAndMaybeAdd(vaultRoot, source, nameFlag, addFlag, vaultRoot)
+			id, err := commands.ImportAndMaybeAdd(cmd.Context(), vaultRoot, source, nameFlag, addFlag, vaultRoot)
 			if err != nil {
 				return err
 			}
@@ -1138,7 +1138,7 @@ func buildDashboardDeps(vaultFlag string, wizConfig *hosttui.WizardConfig) *host
 	}
 
 	deps.InitVault = func(path string, items []string, presetName, region string, platforms []string) error {
-		return commands.InitVaultWithOptions(path, items, presetName, region, platforms)
+		return commands.InitVaultWithOptions(context.Background(), path, items, presetName, region, platforms)
 	}
 
 	deps.RunApply = func(ctx context.Context, onProgress func(hosttui.ApplyEvent)) error {
@@ -1160,7 +1160,7 @@ func buildDashboardDeps(vaultFlag string, wizConfig *hosttui.WizardConfig) *host
 		return commands.ApplyVault(ctx, root, cat, progress)
 	}
 
-	deps.RunImport = func(_ context.Context, source string) (hosttui.ImportResult, error) {
+	deps.RunImport = func(ctx context.Context, source string) (hosttui.ImportResult, error) {
 		root, err := ResolveVaultRoot(vaultFlag)
 		if err != nil {
 			return hosttui.ImportResult{}, err
@@ -1169,7 +1169,7 @@ func buildDashboardDeps(vaultFlag string, wizConfig *hosttui.WizardConfig) *host
 		if err != nil {
 			return hosttui.ImportResult{}, err
 		}
-		id, err := commands.ImportAndMaybeAdd(root, abs, "", true, root)
+		id, err := commands.ImportAndMaybeAdd(ctx, root, abs, "", true, root)
 		if err != nil {
 			return hosttui.ImportResult{}, err
 		}

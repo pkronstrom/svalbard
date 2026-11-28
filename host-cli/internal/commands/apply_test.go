@@ -111,7 +111,7 @@ func TestApplyVaultResumesOnlyPendingRecipeAfterCancellation(t *testing.T) {
 		t.Fatal(err)
 	}
 	root := t.TempDir()
-	if err := InitVaultWithOptions(root, []string{"fast", "slow"}, "chosen", "fi", []string{"linux-arm64"}); err != nil {
+	if err := InitVaultWithOptions(context.Background(), root, []string{"fast", "slow"}, "chosen", "fi", []string{"linux-arm64"}); err != nil {
 		t.Fatal(err)
 	}
 	before, err := manifest.Load(filepath.Join(root, "manifest.yaml"))
@@ -210,7 +210,7 @@ func checksum(data []byte) string {
 func TestApplyVaultRetainsApplyAndSaveErrors(t *testing.T) {
 	root := t.TempDir()
 	path := filepath.Join(root, "manifest.yaml")
-	if err := InitVaultWithOptions(root, []string{"missing"}, "chosen", "fi", nil); err != nil {
+	if err := InitVaultWithOptions(context.Background(), root, []string{"missing"}, "chosen", "fi", nil); err != nil {
 		t.Fatal(err)
 	}
 	// A recipe whose download cannot succeed: nothing listens on port 1.
@@ -245,7 +245,7 @@ func TestApplyVaultFinalSaveDoesNotRealizeRejectedCheckpoint(t *testing.T) {
 	root := t.TempDir()
 	path := filepath.Join(root, "manifest.yaml")
 	backup := path + ".backup"
-	if err := InitVaultWithOptions(root, []string{"item"}, "chosen", "fi", nil); err != nil {
+	if err := InitVaultWithOptions(context.Background(), root, []string{"item"}, "chosen", "fi", nil); err != nil {
 		t.Fatal(err)
 	}
 	var blocked, restored bool
@@ -293,7 +293,7 @@ func TestEmptyApplyRepairsRuntimeAfterAllRecipesWereCheckpointed(t *testing.T) {
 		t.Fatal(err)
 	}
 	root := t.TempDir()
-	if err := InitVaultWithOptions(root, []string{"map"}, "chosen", "fi", nil); err != nil {
+	if err := InitVaultWithOptions(context.Background(), root, []string{"map"}, "chosen", "fi", nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := ApplyVault(context.Background(), root, cat); err == nil || !strings.Contains(err.Error(), "generating map viewer") {

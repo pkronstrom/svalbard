@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"bytes"
 	"encoding/json"
 	"path/filepath"
@@ -78,7 +79,7 @@ func TestInitWithoutWizardRejectsBadInput(t *testing.T) {
 
 func TestAddValidatesIdsAndPullsDependencies(t *testing.T) {
 	root := t.TempDir()
-	if err := commands.InitVaultWithOptions(root, nil, "", "", nil); err != nil {
+	if err := commands.InitVaultWithOptions(context.Background(), root, nil, "", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	mPath := filepath.Join(root, "manifest.yaml")
@@ -110,7 +111,7 @@ func TestAddValidatesIdsAndPullsDependencies(t *testing.T) {
 
 func TestRemoveReportsWhatChanged(t *testing.T) {
 	root := t.TempDir()
-	if err := commands.InitVaultWithOptions(root, []string{"kiwix-serve", "zimgit-knots"}, "", "", nil); err != nil {
+	if err := commands.InitVaultWithOptions(context.Background(), root, []string{"kiwix-serve", "zimgit-knots"}, "", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := run(t, "remove", "cd3wd", "--vault", root); err == nil {
@@ -127,7 +128,7 @@ func TestRemoveReportsWhatChanged(t *testing.T) {
 
 func TestAWithdrawnItemCanBeRemovedAndTakenBack(t *testing.T) {
 	root := t.TempDir()
-	if err := commands.InitVaultWithOptions(root, []string{"old-and-gone"}, "", "", nil); err != nil {
+	if err := commands.InitVaultWithOptions(context.Background(), root, []string{"old-and-gone"}, "", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	mPath := filepath.Join(root, "manifest.yaml")
@@ -158,7 +159,7 @@ func TestAWithdrawnItemCanBeRemovedAndTakenBack(t *testing.T) {
 
 func TestPlanStatusAndCatalogSpeakJSON(t *testing.T) {
 	root := t.TempDir()
-	if err := commands.InitVaultWithOptions(root, []string{"zimgit-knots"}, "", "", nil); err != nil {
+	if err := commands.InitVaultWithOptions(context.Background(), root, []string{"zimgit-knots"}, "", "", nil); err != nil {
 		t.Fatal(err)
 	}
 

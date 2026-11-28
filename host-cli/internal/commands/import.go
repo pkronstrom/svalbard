@@ -1,6 +1,7 @@
 package commands
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -15,7 +16,15 @@ import (
 // If add is true it also appends the resulting id to the vault manifest's
 // desired items list and records a realized entry for it, so plan/apply
 // treat the import as reconciled instead of an unknown recipe to download.
-func ImportAndMaybeAdd(workspace string, source string, outputName string, add bool, vaultRoot string) (string, error) {
+func ImportAndMaybeAdd(ctx context.Context, workspace string, source string, outputName string, add bool, vaultRoot string) (string, error) {
+	if add {
+		var release func()
+		var err error
+		if ctx, release, err = LockVault(ctx, vaultRoot); err != nil {
+			return "", err
+		}
+		defer release()
+	}
 	target, copyFile := workspace, importer.ImportLocalFile
 	if add && strings.EqualFold(filepath.Ext(source), ".zim") {
 		target, copyFile = vaultRoot, importer.ImportZIM
@@ -26,6 +35,9 @@ func ImportAndMaybeAdd(workspace string, source string, outputName string, add b
 	}
 
 	if add {
+		if err := ctx.Err(); err != nil {
+			return "", err
+		}
 		mPath := filepath.Join(vaultRoot, "manifest.yaml")
 		m, err := manifest.Load(mPath)
 		if err != nil {

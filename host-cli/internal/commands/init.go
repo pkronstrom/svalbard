@@ -1,6 +1,7 @@
 package commands
 
 import (
+	"context"
 	"fmt"
 	"log/slog"
 	"os"
@@ -36,21 +37,12 @@ func InitVault(path, presetName string, c *catalog.Catalog) error {
 	}
 	m.Desired.Items = items
 
-	if err := os.MkdirAll(path, 0o755); err != nil {
-		return fmt.Errorf("creating vault directory: %w", err)
-	}
-
-	manifestPath := filepath.Join(path, "manifest.yaml")
-	if err := manifest.Save(manifestPath, m); err != nil {
-		return fmt.Errorf("writing manifest: %w", err)
-	}
-
-	return nil
+	return writeNewManifest(context.Background(), path, m)
 }
 
 // InitVaultWithOptions creates a vault with explicit items and platform options.
 // Used by the TUI wizard which provides custom selections instead of a preset name.
-func InitVaultWithOptions(path string, items []string, presetName string, region string, hostPlatforms []string) error {
+func InitVaultWithOptions(ctx context.Context, path string, items []string, presetName string, region string, hostPlatforms []string) error {
 	slog.Info("init vault", "path", path, "preset", presetName, "items", len(items), "platforms", hostPlatforms)
 	if err := rejectExistingManifest(filepath.Join(path, "manifest.yaml")); err != nil {
 		return err
@@ -65,15 +57,27 @@ func InitVaultWithOptions(path string, items []string, presetName string, region
 		m.Desired.Options.Region = region
 	}
 
+	return writeNewManifest(ctx, path, m)
+}
+
+// writeNewManifest creates the vault directory and writes its first
+// manifest under the vault's change lock.
+func writeNewManifest(ctx context.Context, path string, m manifest.Manifest) error {
 	if err := os.MkdirAll(path, 0o755); err != nil {
 		return fmt.Errorf("creating vault directory: %w", err)
 	}
-
-	manifestPath := filepath.Join(path, "manifest.yaml")
-	if err := manifest.Save(manifestPath, m); err != nil {
+	_, release, err := LockVault(ctx, path)
+	if err != nil {
+		return err
+	}
+	defer release()
+	// Another process may have created the vault since the first check.
+	if err := rejectExistingManifest(filepath.Join(path, "manifest.yaml")); err != nil {
+		return err
+	}
+	if err := manifest.Save(filepath.Join(path, "manifest.yaml"), m); err != nil {
 		return fmt.Errorf("writing manifest: %w", err)
 	}
-
 	return nil
 }
 
