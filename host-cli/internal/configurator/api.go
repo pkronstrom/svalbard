@@ -23,6 +23,7 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/draft/save", s.saveDraft)
 	mux.HandleFunc("POST /api/draft/rebase", s.rebaseDraft)
 	mux.HandleFunc("GET /api/items/{id}/preview", s.preview)
+	s.jobRoutes(mux)
 	s.uiRoutes(mux)
 }
 

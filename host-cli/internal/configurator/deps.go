@@ -25,6 +25,7 @@ type Deps struct {
 	Draft            func(root string, m manifest.Manifest, items, platforms []string) commands.DraftPlan
 	Resolve          func(ids map[string]bool) (auto map[string]bool, missing []string)
 	Edit             func(ctx context.Context, root string, edit func(*manifest.Manifest) error) (manifest.Manifest, error)
+	Lock             func(ctx context.Context, root string) (context.Context, func(), error)
 	Init             func(ctx context.Context, path string, items []string, preset, region string, platforms []string) error
 	ApplyAndIndex    func(ctx context.Context, root string, onApply apply.ProgressFunc, idx commands.IndexReport) error
 	Update           func(ctx context.Context, root string, ids []string, replace bool, onApply apply.ProgressFunc) error
@@ -84,6 +85,7 @@ func NewDeps() (Deps, error) {
 			return base.ResolveDepsChecked(ids, defaults)
 		},
 		Edit: commands.EditDesired,
+		Lock: commands.LockVault,
 		Init: commands.InitVaultWithOptions,
 		ApplyAndIndex: func(ctx context.Context, root string, onApply apply.ProgressFunc, idx commands.IndexReport) error {
 			cat, err := vaultCatalog(root)

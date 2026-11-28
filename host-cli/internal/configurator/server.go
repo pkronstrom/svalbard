@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+
+	"github.com/pkronstrom/svalbard/host-cli/internal/commands"
 )
 
 // Server is the configurator's HTTP side: the page, its JSON API and the
@@ -16,13 +18,14 @@ type Server struct {
 	key    string
 	mu     sync.Mutex
 	drafts map[string]*draft
+	jobs   *Runner
 	// redeem serves the launcher's browser handoff; nil without a launcher.
 	redeem http.HandlerFunc
 }
 
 // New returns a server whose API answers requests carrying key.
 func New(deps Deps, key string) *Server {
-	return &Server{deps: deps, key: key, drafts: map[string]*draft{}}
+	return &Server{deps: deps, key: key, drafts: map[string]*draft{}, jobs: NewRunner()}
 }
 
 // Handler serves the page and API for a listener bound to addr, such as
@@ -84,7 +87,7 @@ func writeError(w http.ResponseWriter, err error) {
 	case errors.As(err, &conflict):
 		writeJSON(w, http.StatusConflict, map[string]any{"error": err.Error(), "outside": conflict.Outside})
 		return
-	case errors.Is(err, errStaleDraft), errors.Is(err, errNotCreated):
+	case errors.Is(err, errStaleDraft), errors.Is(err, errNotCreated), errors.Is(err, ErrJobRunning), errors.Is(err, commands.ErrVaultBusy):
 		status = http.StatusConflict
 	case errors.Is(err, errNoDraft), errors.Is(err, errNoPreview):
 		status = http.StatusNotFound
@@ -103,4 +106,4 @@ var (
 )
 
 // shutdown stops what the server runs before it exits.
-func (s *Server) shutdown() {}
+func (s *Server) shutdown() { s.jobs.Shutdown() }

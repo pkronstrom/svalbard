@@ -1,0 +1,228 @@
+package configurator
+
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/pkronstrom/svalbard/host-cli/internal/apply"
+	"github.com/pkronstrom/svalbard/host-cli/internal/commands"
+)
+
+func waitState(t *testing.T, r *Runner, root, want string) JobView {
+	t.Helper()
+	deadline := time.Now().Add(3 * time.Second)
+	for {
+		_, job, _ := r.Events(root, 0)
+		if job != nil && job.State == want {
+			return *job
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("job state %+v, want %s", job, want)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+func TestRunnerReplaysEventsAfterReconnect(t *testing.T) {
+	r := NewRunner()
+	release := make(chan struct{})
+	root := t.TempDir()
+	_, err := r.Start("apply", root, func(ctx context.Context, emit func(Event)) error {
+		for _, id := range []string{"a", "b", "c"} {
+			emit(Event{Kind: "progress", ID: id, Status: "done"})
+		}
+		<-release
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	var events []Event
+	for len(events) < 3 && time.Now().Before(deadline) {
+		events, _, _ = r.Events(root, 0)
+		time.Sleep(5 * time.Millisecond)
+	}
+	if len(events) != 3 || events[2].ID != "c" {
+		t.Fatalf("replay %v", events)
+	}
+	later, job, _ := r.Events(root, events[1].Seq)
+	if len(later) != 1 || later[0].ID != "c" || job.State != "running" {
+		t.Fatalf("since %d: %v, job %+v", events[1].Seq, later, job)
+	}
+	close(release)
+	waitState(t, r, root, "done")
+}
+
+func TestRunnerRefusesASecondJobForOneVault(t *testing.T) {
+	r := NewRunner()
+	root := t.TempDir()
+	release := make(chan struct{})
+	defer close(release)
+	r.Start("apply", root, func(context.Context, func(Event)) error { <-release; return nil })
+	if _, err := r.Start("update", root, func(context.Context, func(Event)) error { return nil }); !errors.Is(err, ErrJobRunning) {
+		t.Fatalf("got %v, want ErrJobRunning", err)
+	}
+}
+
+func TestRunnerCancels(t *testing.T) {
+	r := NewRunner()
+	root := t.TempDir()
+	r.Start("apply", root, func(ctx context.Context, _ func(Event)) error { <-ctx.Done(); return ctx.Err() })
+	if !r.Cancel(root) {
+		t.Fatal("nothing to cancel")
+	}
+	waitState(t, r, root, "cancelled")
+}
+
+func TestRunnerReportsAnotherWindow(t *testing.T) {
+	r := NewRunner()
+	root := t.TempDir()
+	r.Start("apply", root, func(context.Context, func(Event)) error { return commands.ErrVaultBusy })
+	job := waitState(t, r, root, "failed")
+	if job.Err != commands.ErrVaultBusy.Error() {
+		t.Fatalf("error %q", job.Err)
+	}
+}
+
+func TestRunnerKeepsTheLatestEvents(t *testing.T) {
+	r := NewRunner()
+	root := t.TempDir()
+	r.Start("apply", root, func(_ context.Context, emit func(Event)) error {
+		for i := 0; i < eventLimit+100; i++ {
+			emit(Event{Kind: "log"})
+		}
+		return nil
+	})
+	waitState(t, r, root, "done")
+	events, _, _ := r.Events(root, 0)
+	// 100 log events and the job's own last event fall out.
+	if len(events) != eventLimit || events[0].Seq != 102 || events[len(events)-1].Kind != "job" {
+		t.Fatalf("%d events from seq %d, want %d from 102 ending with the job event", len(events), events[0].Seq, eventLimit)
+	}
+}
+
+func TestRunnerStopsWhenTheVaultIsReplaced(t *testing.T) {
+	r := NewRunner()
+	parent := t.TempDir()
+	root := filepath.Join(parent, "stick")
+	if err := os.Mkdir(root, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	replaced := make(chan struct{})
+	r.Start("apply", root, func(ctx context.Context, emit func(Event)) error {
+		<-replaced
+		for ctx.Err() == nil {
+			emit(Event{Kind: "progress", ID: "a", Status: "active"})
+			time.Sleep(10 * time.Millisecond)
+		}
+		return context.Cause(ctx)
+	})
+	// Another disk appears at the same path.
+	if err := os.Rename(root, filepath.Join(parent, "unplugged")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(root, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	close(replaced)
+	job := waitState(t, r, root, "failed")
+	if job.Err != ErrVaultReplaced.Error() {
+		t.Fatalf("error %q, want %q", job.Err, ErrVaultReplaced)
+	}
+}
+
+func TestApplyJobStreamsProgress(t *testing.T) {
+	vaults := vaultWith("zim-wikem")
+	deps := testDeps(vaults)
+	deps.Lock = func(ctx context.Context, root string) (context.Context, func(), error) { return ctx, func() {}, nil }
+	deps.ApplyAndIndex = func(ctx context.Context, root string, onApply apply.ProgressFunc, idx commands.IndexReport) error {
+		onApply(apply.ProgressEvent{ID: "zim-wikem", Status: "done"})
+		return nil
+	}
+	c := newTestServer(t, deps)
+	var d DraftView
+	c.do("POST", "/api/vaults/open", `{"root":"/v"}`, &d)
+	if code := c.do("POST", "/api/jobs", `{"root":"/v","kind":"apply","rev":1}`, nil); code != 200 {
+		t.Fatalf("start apply: %d", code)
+	}
+	req, _ := http.NewRequest("GET", c.server.URL+"/api/events?root=/v&since=0", nil)
+	req.Header.Set("X-Svalbard-Key", testKey)
+	res, err := c.server.Client().Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	var kinds []string
+	scanner := bufio.NewScanner(res.Body)
+	for scanner.Scan() {
+		line, ok := strings.CutPrefix(scanner.Text(), "data: ")
+		if !ok {
+			continue
+		}
+		var ev Event
+		json.Unmarshal([]byte(line), &ev)
+		kinds = append(kinds, ev.Kind+":"+ev.ID+ev.State)
+	}
+	if len(kinds) < 2 || kinds[0] != "progress:zim-wikem" || kinds[len(kinds)-1] != "job:done" {
+		t.Fatalf("stream %v", kinds)
+	}
+}
+
+func TestReplacedVaultClosesItsDraft(t *testing.T) {
+	parent := t.TempDir()
+	root := filepath.Join(parent, "stick")
+	os.Mkdir(root, 0o755)
+	vaults := vaultWith()
+	vaults.manifests[root] = vaults.manifests["/v"]
+	deps := testDeps(vaults)
+	deps.Lock = func(ctx context.Context, root string) (context.Context, func(), error) { return ctx, func() {}, nil }
+	replaced := make(chan struct{})
+	deps.ApplyAndIndex = func(ctx context.Context, root string, onApply apply.ProgressFunc, idx commands.IndexReport) error {
+		<-replaced
+		for ctx.Err() == nil {
+			onApply(apply.ProgressEvent{ID: "a", Status: "active"})
+			time.Sleep(10 * time.Millisecond)
+		}
+		return context.Cause(ctx)
+	}
+	c := newTestServer(t, deps)
+	var d DraftView
+	c.do("POST", "/api/vaults/open", `{"root":"`+root+`"}`, &d)
+	if code := c.do("POST", "/api/jobs", `{"root":"`+root+`","kind":"apply","rev":1}`, nil); code != 200 {
+		t.Fatalf("start: %d", code)
+	}
+	os.Rename(root, filepath.Join(parent, "unplugged"))
+	os.Mkdir(root, 0o755)
+	close(replaced)
+	deadline := time.Now().Add(3 * time.Second)
+	for c.do("GET", "/api/draft?root="+root, "", nil) != 404 {
+		if time.Now().After(deadline) {
+			t.Fatal("the replaced vault's draft stayed open")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+func TestApplyOnAVaultLockedElsewhereIsRefusedAtOnce(t *testing.T) {
+	deps := testDeps(vaultWith("zim-wikem"))
+	deps.Lock = func(context.Context, string) (context.Context, func(), error) { return nil, nil, commands.ErrVaultBusy }
+	deps.ApplyAndIndex = func(context.Context, string, apply.ProgressFunc, commands.IndexReport) error {
+		t.Error("apply ran on a vault locked elsewhere")
+		return nil
+	}
+	c := newTestServer(t, deps)
+	var d DraftView
+	c.do("POST", "/api/vaults/open", `{"root":"/v"}`, &d)
+	if code := c.do("POST", "/api/jobs", `{"root":"/v","kind":"apply","rev":1}`, nil); code != 409 {
+		t.Fatalf("got %d, want 409", code)
+	}
+}
