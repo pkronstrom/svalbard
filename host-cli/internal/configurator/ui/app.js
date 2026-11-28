@@ -283,6 +283,11 @@ export async function render() {
       return mount(r.kind === "cover" ? await renderCover() : renderOpen());
     }
     if (!app.draft || app.draft.id !== r.id) await loadDraft(r.id);
+    else {
+      // A screen that set the draft itself still needs its catalog and vault.
+      await loadCatalog(app.draft.platforms);
+      if (!app.draft.new && (!app.vault || app.vault.root !== app.draft.root)) { await refreshVault(); watchJob(app.draft.root); }
+    }
     if (mine !== rendering) return;
     const screen = pages[r.page] || renderOverview;
     mount(await screen());

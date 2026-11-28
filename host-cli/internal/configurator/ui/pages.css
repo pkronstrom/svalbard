@@ -74,3 +74,23 @@
 .entry .desc { display: block; margin-top: 2px; font: 1rem/1.35 var(--serif); color: var(--muted); }
 .with-aside { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
 .with-aside .aside { padding-inline: 10px; font-size: .9rem; color: var(--muted); }
+
+/* ── Overview ─────────────────────────────────────────────────────── */
+.figures-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.figures-row > div { padding: 4px 18px 10px 0; }
+.figures-row > div + div { padding-left: 18px; border-left: 1px solid var(--line); }
+.figures-row dd { font: 400 clamp(1.8rem, 3vw, 2.5rem)/1.1 var(--serif); font-variant-numeric: tabular-nums; }
+.bar { height: 10px; margin: 8px 0 28px; background: var(--tint); border: 1px solid var(--line); }
+.bar span { display: block; height: 100%; background: var(--spine); }
+.overview-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(20px, 4vw, 56px); padding-top: 20px; border-top: 1px solid var(--rule); }
+.facts { display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: 12px 16px; align-content: start; }
+.facts dd { font-size: 1.05rem; }
+.intents h2 { margin-bottom: 6px; color: var(--ink); letter-spacing: .2em; }
+.intents ul { border-top: 1px solid var(--rule); margin-bottom: 14px; }
+.intents li { border-bottom: 1px solid var(--line); }
+.intents a { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 4px; color: var(--ink); text-decoration: none; }
+.intents a:hover { background: var(--tint); }
+.intents a.warn .intent-title { color: var(--ochre); }
+.intent-title { font: 1.2rem/1.25 var(--serif); text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+@media (max-width: 899px) { .overview-grid { grid-template-columns: 1fr; } .figures-row dd { font-size: 1.6rem; } }
+.intents .desc { display: block; }
