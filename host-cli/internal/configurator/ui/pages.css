@@ -228,3 +228,6 @@ dialog.picker { width: min(680px, calc(100vw - 32px)); }
 .edition-contents dt .num { color: var(--muted); }
 .edition-contents dd { font-size: .98rem; color: var(--muted); }
 @media (max-width: 767px) { .edition-contents dl { grid-template-columns: 1fr; } .edition-row { grid-template-columns: 1fr; } }
+/* The hover covers the whole edition line, Choose button included. */
+.editions button.entry:hover { background: none; }
+.editions .edition-row:hover { background: var(--tint); }
