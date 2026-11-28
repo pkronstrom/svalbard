@@ -156,6 +156,12 @@ function offerRebase(outside) {
     } }, "Keep both"));
 }
 
+// collectionOf names the catalogue collection an item is shown under.
+export function collectionOf(id) {
+  for (const g of (app.catalog && app.catalog.Groups) || []) if ((g.Packs || []).some((p) => (p.Items || []).includes(id))) return g.Name;
+  return id.startsWith("local:") ? "Your files" : "Other";
+}
+
 export function presetOf(name) {
   return ((app.catalog && app.catalog.Presets) || []).find((p) => p.Name === name);
 }
@@ -362,14 +368,15 @@ function draftIndex(page) {
         onclick: () => $("#app").classList.remove("drawer") },
         d.new ? el("span", { class: "step" }, done(p) ? icon("check") : String(i + 1).padStart(2, "0")) : null, label,
         p === "updates" && d.available.length ? el("span", { class: "badge" }, String(d.available.length)) : null,
-        p === "recipes" && d.changes ? el("span", { class: "badge" }, d.changes + " staged") : null))))),
+        p === "recipes" && d.changes && !d.new ? el("span", { class: "badge" }, d.changes + " staged") : null))))),
     el("div", { class: "index-foot" },
       el("dl", {}, el("dt", { class: "label" }, "Target"),
         el("dd", {}, tilde(d.root) || "Not chosen yet"),
         d.new && d.target.path ? el("dd", {}, (d.target.volume || "") + " · " + d.target.fs_type + " · " + bytes(d.target.free_bytes) + " free") : null,
         !d.new && sum ? el("dd", {}, gb(sum.UsedGB) + " installed · " + gb(sum.FreeGB) + " free") : null),
       el("dl", {}, el("dt", { class: "label" }, "Draft"),
-        el("dd", {}, d.changes ? plural(d.changes, "change") + " staged" : "No changes staged")),
+        el("dd", {}, d.new ? plural(d.items.length, "recipe") + " chosen · nothing written yet"
+          : d.changes ? plural(d.changes, "change") + " staged" : "No changes staged")),
       el("a", { class: "link", href: "#/" }, icon("back"), "All vaults")));
 }
 

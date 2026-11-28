@@ -101,6 +101,44 @@ func Serve(ctx context.Context) error {
 		return fmt.Errorf("%w; use svalbard launch", err)
 	}
 	defer inherited.Close()
+	return serve(ctx, inst, true, nil)
+}
+
+// ServeForeground runs the server in this process, for a terminal: no tray,
+// the address printed to out, the page opened with open, and ctx (Ctrl-C)
+// stopping it. Other svalbard launch calls find and reuse it meanwhile.
+func ServeForeground(ctx context.Context, out io.Writer, open func(string) error) error {
+	inst, err := instance()
+	if err != nil {
+		return err
+	}
+	lock, free, err := inst.TryLock()
+	if err != nil {
+		return err
+	}
+	if !free {
+		lock.Close()
+		return errors.New("the configurator is already running, in the background or in another terminal; open it with svalbard launch, or stop it with svalbard launch stop")
+	}
+	defer lock.Close()
+	return serve(ctx, inst, false, func(url string) {
+		fmt.Fprintln(out, "The Assembly Room is at "+url+" — press Ctrl-C to stop it.")
+		if open == nil {
+			return
+		}
+		reply, err := inst.Request("open")
+		if err == nil {
+			err = open(reply.File)
+		}
+		if err != nil {
+			fmt.Fprintln(out, "Could not open the browser: "+err.Error()+". Run svalbard launch in another terminal to open the page.")
+		}
+	})
+}
+
+// serve runs the server for inst, whose lock the caller holds, with the
+// tray when tray is set, calling ready once the page can be opened.
+func serve(ctx context.Context, inst launcher.Instance, tray bool, ready func(url string)) error {
 	deps, err := NewDeps()
 	if err != nil {
 		return err
@@ -123,11 +161,12 @@ func Serve(ctx context.Context) error {
 	go func() { served <- httpServer.Serve(listener) }()
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	if err := session.Ready(ctx, "http://"+addr+"/", key, cancel); err != nil {
+	url := "http://" + addr + "/"
+	if err := session.Ready(ctx, url, key, cancel); err != nil {
 		httpServer.Close()
 		return err
 	}
-	return trayOrWait(srv, inst, cancel, func() error {
+	run := func() error {
 		defer session.Close()
 		select {
 		case <-ctx.Done():
@@ -138,5 +177,12 @@ func Serve(ctx context.Context) error {
 		shutdownCtx, done := context.WithTimeout(context.Background(), 5*time.Second)
 		defer done()
 		return httpServer.Shutdown(shutdownCtx)
-	})
+	}
+	if ready != nil {
+		go ready(url)
+	}
+	if !tray {
+		return run()
+	}
+	return trayOrWait(srv, inst, cancel, run)
 }

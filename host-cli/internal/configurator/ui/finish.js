@@ -1,12 +1,7 @@
 // Review, operations and completion: the exact plan before anything is
 // written, the work while it runs, and what the vault holds afterwards.
-import { app, el, icon, gb, bytes, api, banner, fail, shell, plural, action, startJob, go, presetOf, render, refreshVault } from "/app.js";
+import { app, el, icon, gb, bytes, api, banner, fail, shell, plural, action, startJob, go, presetOf, render, refreshVault, collectionOf } from "/app.js";
 import { openAtlas } from "/overview.js";
-
-function collectionOf(id) {
-  for (const g of app.catalog.Groups || []) if ((g.Packs || []).some((p) => (p.Items || []).includes(id))) return g.Name;
-  return id.startsWith("local:") ? "Your files" : "Other";
-}
 
 function byCollection(items) {
   const groups = new Map();

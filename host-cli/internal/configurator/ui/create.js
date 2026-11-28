@@ -1,6 +1,6 @@
 // Creating a vault: where it goes (or later), and which edition it starts
 // from. Both only change the draft; nothing is written until Review.
-import { app, el, icon, gb, bytes, api, fail, go, shell, change, presetOf, banner, action } from "/app.js";
+import { app, el, icon, gb, bytes, api, fail, go, shell, change, presetOf, banner, action, plural, collectionOf } from "/app.js";
 import { pickFolder } from "/picker.js";
 
 function stage(name) {
@@ -65,6 +65,28 @@ export async function renderTarget() {
   });
 }
 
+// editionContents lists what an edition brings, by collection: how many
+// recipes, how large, and the first few by name.
+function editionContents(p) {
+  const groups = new Map();
+  for (const id of p.Items || []) {
+    const it = app.catalog.Items[id];
+    if (!it) continue;
+    const name = collectionOf(id);
+    if (!groups.has(name)) groups.set(name, []);
+    groups.get(name).push(it);
+  }
+  const rows = [...groups.entries()].map(([name, items]) => ({ name, items, size: items.reduce((s, it) => s + (it.SizeGB || 0), 0) }))
+    .sort((a, b) => b.size - a.size);
+  return el("div", { class: "edition-contents" },
+    el("p", { class: "meta" }, plural((p.Items || []).length, "recipe") + " · about " + gb(p.ContentGB) + " for your computers · tools they need are added automatically"),
+    el("dl", {}, rows.map((g) => {
+      const names = g.items.sort((a, b) => (b.SizeGB || 0) - (a.SizeGB || 0)).map((it) => it.Label || it.ID);
+      return [el("dt", {}, g.name, el("span", { class: "num" }, plural(g.items.length, "recipe") + " · " + gb(g.size))),
+        el("dd", {}, names.slice(0, 6).join(", ") + (names.length > 6 ? " and " + (names.length - 6) + " more" : ""))];
+    })));
+}
+
 export async function renderEdition() {
   stage("edition");
   const d = app.draft;
@@ -74,29 +96,36 @@ export async function renderEdition() {
   const base = finnish ? editions.find((p) => p.Finnish === d.preset) : current;
   const freeGB = d.target.path ? d.target.free_bytes / 2 ** 30 : 0;
   const effective = (p, fi) => (fi && p.Finnish ? presetOf(p.Finnish) : p) || p;
-  const pick = (p, fi) => change("/edition", { preset: effective(p, fi).Name });
+  const pick = (p, fi) => { app.ui.editionOpen = p.Name; return change("/edition", { preset: effective(p, fi).Name }); };
+  const open = app.ui.editionOpen ?? (base && base.Name);
   const fiBox = el("input", { type: "checkbox", checked: finnish, disabled: !base, onchange: (e) => base && pick(base, e.target.checked) });
   return shell({
     page: "edition", folio: ["Assembly / 02", "New vault"], title: "Choose an edition",
-    subtitle: "Each edition is designed for a drive size; what it installs is estimated for your computers.",
+    subtitle: "Each edition is a ready-made selection for a drive size, and only a starting point.",
     body: [
+      el("p", { class: "lede" }, "Pick the one closest to your drive. In the next step you can add or remove any recipe, and you can change the vault's contents again at any time after it is made. Nothing is written until you review it."),
+      el("label", { class: "check finnish" }, fiBox, el("span", {}, "Add Finnish material", el("span", { class: "meta" }, " · Finnish encyclopedias, guides and maps on top of the edition"))),
       el("ul", { class: "register choices editions" }, editions.map((p) => {
         const e = effective(p, finnish);
         const chosen = base && base.Name === p.Name;
         const fits = !freeGB || e.ContentGB <= freeGB;
-        return el("li", { class: chosen ? "chosen" : "" },
-          el("button", { class: "entry", type: "button", "aria-pressed": String(!!chosen), onclick: () => pick(p, finnish) },
-            el("span", {}, el("span", { class: "title" }, p.Label || p.Name), el("span", { class: "desc" }, p.Description)),
-            el("span", { class: "meta figures" }, el("span", {}, "Designed for " + gb(p.TargetGB)), el("span", {}, "Installs about " + gb(e.ContentGB)),
-              fits ? null : el("span", { class: "warn" }, "Does not fit · " + gb(freeGB) + " free")),
-            chosen ? el("span", { class: "chosen-mark" }, icon("check"), "Chosen") : el("span", { class: "meta" }, "Choose")));
+        const expanded = open === p.Name;
+        return el("li", { class: (chosen ? "chosen" : "") + (expanded ? " expanded" : "") },
+          el("div", { class: "edition-row" },
+            el("button", { class: "entry", type: "button", "aria-pressed": String(!!chosen), onclick: () => pick(p, finnish) },
+              el("span", {}, el("span", { class: "title" }, p.Label || p.Name), el("span", { class: "desc" }, p.Description)),
+              el("span", { class: "meta figures" }, el("span", {}, "Designed for " + gb(p.TargetGB)), el("span", {}, "Installs about " + gb(e.ContentGB)),
+                fits ? null : el("span", { class: "warn" }, "Does not fit · " + gb(freeGB) + " free")),
+              chosen ? el("span", { class: "chosen-mark" }, icon("check"), "Chosen") : el("span", { class: "meta" }, "Choose")),
+            el("button", { class: "link contents-toggle", type: "button", "aria-expanded": String(expanded),
+              onclick: () => { app.ui.editionOpen = expanded ? "" : p.Name; go(location.hash.slice(1)); } },
+              icon("chevron"), expanded ? "Hide contents" : "What's in it")),
+          expanded ? editionContents(e) : null);
       })),
-      el("label", { class: "check finnish" }, fiBox, el("span", {}, "Add Finnish material", el("span", { class: "meta" }, " · Finnish encyclopedias, guides and maps on top of the edition"))),
-      current ? el("p", { class: "note" }, "A " + (current.Label || current.Name) + " vault starts with " + current.Items.length + " recipes. You can review it as it is, or change its recipes first.") : null,
     ],
     actions: [
       action("#/d/" + d.id + "/recipes", "Customize contents", { disabled: !current }),
-      action("#/d/" + d.id + "/review", current ? "Use " + (current.Label || current.Name) : "Choose an edition", { primary: true, disabled: !current }),
+      action("#/d/" + d.id + "/review", current ? "Use " + (current.Label || current.Name) + " as it is" : "Choose an edition", { primary: true, disabled: !current }),
     ],
   });
 }
