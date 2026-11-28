@@ -46,23 +46,13 @@ func executeToolCommand(ctx context.Context, root, workdir, image, tool string, 
 			}
 		}
 	}
-	suffix := make([]byte, 6)
-	if _, err := rand.Read(suffix); err != nil {
-		return "", err
-	}
-	name := "svalbard-tool-" + hex.EncodeToString(suffix)
-	dockerArgs := []string{"run", "--rm", "--name", name}
-	dockerArgs = append(dockerArgs, ContainerUserArgs(image)...)
+	dockerArgs := ContainerUserArgs(image)
 	dockerArgs = append(dockerArgs, "-v", root+":/vault", "-v", workdir+":/work", image)
 	dockerArgs = append(dockerArgs, ContainerCommand(image, tool, translated, append([]string{"/work"}, vaultPaths(translated)...))...)
-	cmd := exec.CommandContext(ctx, dockerClient, dockerArgs...)
-	// Cancelling kills the docker client, not the container, which would go
-	// on writing to the vault after the build gave up on it.
-	cmd.Cancel = func() error {
-		_ = exec.Command(dockerClient, "kill", name).Run()
-		return cmd.Process.Kill()
+	cmd, err := dockerRun(ctx, dockerArgs...)
+	if err != nil {
+		return "", err
 	}
-	cmd.WaitDelay = 10 * time.Second
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
@@ -70,6 +60,26 @@ func executeToolCommand(ctx context.Context, root, workdir, image, tool string, 
 		return stdout.String(), fmt.Errorf("%s: %w\n%s", tool, err, tailOf(stderr.String(), 500))
 	}
 	return strings.TrimSpace(stdout.String()), nil
+}
+
+// dockerRun returns the command that runs a container with args (options,
+// image and command) as "docker run --rm --name <unique> args...". Cancelling
+// ctx kills the docker client, not the container, which would go on writing
+// to the vault after the build gave up on it, so the container is killed by
+// its name first.
+func dockerRun(ctx context.Context, args ...string) (*exec.Cmd, error) {
+	suffix := make([]byte, 6)
+	if _, err := rand.Read(suffix); err != nil {
+		return nil, err
+	}
+	name := "svalbard-tool-" + hex.EncodeToString(suffix)
+	cmd := exec.CommandContext(ctx, dockerClient, append([]string{"run", "--rm", "--name", name}, args...)...)
+	cmd.Cancel = func() error {
+		_ = exec.Command(dockerClient, "kill", name).Run()
+		return cmd.Process.Kill()
+	}
+	cmd.WaitDelay = 10 * time.Second
+	return cmd, nil
 }
 
 func toolArg(path string) string { return filepath.Clean(path) }

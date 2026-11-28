@@ -64,3 +64,47 @@ func TestExecuteToolCommandTranslatesNamedPaths(t *testing.T) {
 		t.Fatalf("docker args = %s", data)
 	}
 }
+
+// Pipeline steps and tool blocks that run in Docker stop their container on
+// cancel too, so nothing goes on writing to the vault after apply gave up.
+func TestDockerStepsKillTheContainerOnCancel(t *testing.T) {
+	for name, run := range map[string]func(ctx context.Context, dir string) error{
+		"pipeline step": func(ctx context.Context, dir string) error {
+			return stepExec(ctx, dir, filepath.Join(dir, "work"), "zimit", nil, "")
+		},
+		"tool block": func(ctx context.Context, dir string) error {
+			return stepExecBlock(ctx, dir, filepath.Join(dir, "work"), Procedure{ID: "b", Tool: "gdal", Outputs: []string{filepath.Join(dir, "out")}})
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			record := filepath.Join(dir, "calls")
+			fake := filepath.Join(dir, "docker")
+			script := "#!/bin/sh\necho \"$@\" >> '" + record + "'\nif [ \"$1\" = run ]; then exec sleep 30; fi\n"
+			if err := os.WriteFile(fake, []byte(script), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			previous := dockerClient
+			dockerClient = fake
+			t.Cleanup(func() { dockerClient = previous })
+
+			ctx, cancel := context.WithCancel(context.Background())
+			time.AfterFunc(300*time.Millisecond, cancel)
+			start := time.Now()
+			if err := run(ctx, dir); err == nil {
+				t.Fatal("cancelled step succeeded")
+			}
+			if elapsed := time.Since(start); elapsed > 10*time.Second {
+				t.Errorf("cancel took %v", elapsed)
+			}
+			data, _ := os.ReadFile(record)
+			lines := strings.Split(strings.TrimSpace(string(data)), "\n")
+			if len(lines) != 2 || !strings.HasPrefix(lines[0], "run --rm --name svalbard-tool-") || !strings.HasPrefix(lines[1], "kill svalbard-tool-") {
+				t.Fatalf("docker calls = %q, want run then kill", lines)
+			}
+			if lines[1] != "kill "+strings.Fields(lines[0])[3] {
+				t.Errorf("killed %q, want the container started", lines[1])
+			}
+		})
+	}
+}

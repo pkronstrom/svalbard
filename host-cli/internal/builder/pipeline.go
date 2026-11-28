@@ -37,14 +37,26 @@ func buildPipeline(root string, recipe catalog.Item, _ *catalog.Catalog, opts Op
 		outputFile = filepath.Join(root, typeDir, recipe.Build.Output)
 	}
 
-	// Cache check: skip build if output already exists with non-zero size.
+	workdir := filepath.Join(root, ".staging", "build", recipe.ID)
+	vars := buildTemplateVars(root, recipe, workdir, outputDir, outputFile)
+	procedures, err := CompileProcedures(recipe.Build.Steps, vars)
+	if err != nil {
+		return nil, fmt.Errorf("pipeline %s: %w", recipe.ID, err)
+	}
+
+	// Cache check: an output already there is the build if it passes the
+	// recipe's checks. One left by a failed or cancelled run is rebuilt.
 	if info, err := os.Stat(outputFile); err == nil && info.Size() > 0 {
-		slog.Info("build cache hit", "id", recipe.ID, "path", outputFile)
-		entry, err := recordOutput(root, recipe, typeDir, outputDir, outputFile)
-		if err == nil {
-			return []manifest.RealizedEntry{entry}, nil
+		if err := verifyOutput(procedures); err != nil {
+			slog.Info("build output fails its checks; rebuilding", "id", recipe.ID, "path", outputFile, "err", err)
+		} else {
+			slog.Info("build cache hit", "id", recipe.ID, "path", outputFile)
+			entry, err := recordOutput(root, recipe, typeDir, outputDir, outputFile)
+			if err == nil {
+				return []manifest.RealizedEntry{entry}, nil
+			}
+			// Cache entry invalid — rebuild.
 		}
-		// Cache entry invalid — rebuild.
 	}
 
 	// Create the output directory up front — tools like zimit write temp state
@@ -53,7 +65,6 @@ func buildPipeline(root string, recipe catalog.Item, _ *catalog.Catalog, opts Op
 		return nil, err
 	}
 
-	workdir := filepath.Join(root, ".staging", "build", recipe.ID)
 	if err := os.MkdirAll(workdir, 0o755); err != nil {
 		return nil, err
 	}
@@ -64,13 +75,12 @@ func buildPipeline(root string, recipe catalog.Item, _ *catalog.Catalog, opts Op
 		}
 	}
 
-	// Build template vars from recipe build config + well-known paths.
-	vars := buildTemplateVars(root, recipe, workdir, outputDir, outputFile)
-	procedures, err := CompileProcedures(recipe.Build.Steps, vars)
-	if err != nil {
-		return nil, fmt.Errorf("pipeline %s: %w", recipe.ID, err)
-	}
 	if err := RunLinear(ctx, root, workdir, recipe.ID, procedures, opts); err != nil {
+		// What a failed run wrote is not the build; left in place, the next
+		// run would find it. An update moved the installed copy aside first.
+		if rmErr := os.Remove(outputFile); rmErr != nil && !os.IsNotExist(rmErr) {
+			slog.Warn("pipeline: could not remove the failed build's output", "id", recipe.ID, "path", outputFile, "err", rmErr)
+		}
 		return nil, fmt.Errorf("pipeline %s: %w", recipe.ID, err)
 	}
 
@@ -92,6 +102,20 @@ func buildPipeline(root string, recipe catalog.Item, _ *catalog.Catalog, opts Op
 		_ = os.Remove(filepath.Dir(workdir))
 	}
 	return []manifest.RealizedEntry{entry}, nil
+}
+
+// verifyOutput runs the recipe's verify procedures, the checks a finished
+// output passes.
+func verifyOutput(procedures []Procedure) error {
+	for _, procedure := range procedures {
+		if procedure.Kind != ProcedureVerify {
+			continue
+		}
+		if err := stepVerify(procedure.Source, procedure.NotEmpty, procedure.MinSize); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // buildTemplateVars creates the variable map for template resolution.
@@ -246,8 +270,7 @@ func stepExec(ctx context.Context, root, workdir, tool string, args []string, do
 	}
 	translated := containerArgs(root, workdir, args)
 	slog.Info("exec via docker", "tool", tool, "image", image)
-	dockerArgs := []string{"run", "--rm"}
-	dockerArgs = append(dockerArgs, ContainerUserArgs(image)...)
+	dockerArgs := ContainerUserArgs(image)
 	dockerArgs = append(dockerArgs, "-v", root+":/vault")
 	written := vaultPaths(translated)
 	if workdir != "" {
@@ -256,7 +279,10 @@ func stepExec(ctx context.Context, root, workdir, tool string, args []string, do
 	}
 	dockerArgs = append(dockerArgs, image)
 	dockerArgs = append(dockerArgs, ContainerCommand(image, tool, translated, written)...)
-	cmd := exec.CommandContext(ctx, dockerClient, dockerArgs...)
+	cmd, err := dockerRun(ctx, dockerArgs...)
+	if err != nil {
+		return err
+	}
 	var buf bytes.Buffer
 	cmd.Stderr = &buf
 	cmd.Stdout = &buf

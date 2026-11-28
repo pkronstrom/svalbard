@@ -127,3 +127,50 @@ func TestDockerStepsSeeBuilderAndOutputDir(t *testing.T) {
 		t.Errorf("container args = %v, want %v", got, want)
 	}
 }
+
+func shPipelineRecipe(script string) catalog.Item {
+	return catalog.Item{
+		ID:       "sample",
+		Type:     "zim",
+		Strategy: "build",
+		Build: &catalog.BuildSpec{
+			Family: "pipeline",
+			Output: "sample.zim",
+			Steps: []catalog.BuildStep{
+				{Exec: "sh", Args: []string{"-c", script, "sh", "{output}"}},
+				{Verify: "{output}", MinSize: 1000},
+			},
+		},
+	}
+}
+
+// Output that fails verification is not left for the next run to take as
+// a finished build.
+func TestPipelineRemovesOutputWhenVerifyFails(t *testing.T) {
+	root := t.TempDir()
+	if _, err := buildPipeline(root, shPipelineRecipe(`printf small > "$1"`), nil, Options{}); err == nil {
+		t.Fatal("build with too small an output succeeded")
+	}
+	if _, err := os.Stat(filepath.Join(root, "zim", "sample.zim")); !os.IsNotExist(err) {
+		t.Errorf("output left after a failed verify: %v", err)
+	}
+}
+
+// Output left by an earlier failed or cancelled run is verified before it is
+// taken as the build.
+func TestPipelineRebuildsLeftoverOutputThatFailsVerify(t *testing.T) {
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, "zim"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "zim", "sample.zim"), []byte("small"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := buildPipeline(root, shPipelineRecipe(`head -c 2000 /dev/zero > "$1"`), nil, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || entries[0].SizeBytes != 2000 {
+		t.Fatalf("entries = %+v, want the rebuilt 2000-byte output", entries)
+	}
+}

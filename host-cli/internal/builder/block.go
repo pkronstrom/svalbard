@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 )
@@ -42,7 +41,10 @@ func stepExecBlock(ctx context.Context, root, recipeWorkdir string, procedure Pr
 	dockerArgs = append(dockerArgs, ContainerUserArgs(image)...)
 	dockerArgs = append(dockerArgs, image)
 	dockerArgs = append(dockerArgs, ContainerCommand(image, procedure.Tool, translateBlockArgs(blockWork, output, procedure.Inputs, procedure.Args), []string{"/work", "/output"})...)
-	cmd := exec.CommandContext(ctx, dockerClient, dockerArgs...)
+	cmd, err := dockerRun(ctx, dockerArgs...)
+	if err != nil {
+		return err
+	}
 	var buffer bytes.Buffer
 	cmd.Stdout = &buffer
 	cmd.Stderr = &buffer
@@ -59,7 +61,7 @@ func blockDockerArgs(root, workdir, output string, inputs, args []string) ([]str
 			return nil, fmt.Errorf("tool block argument accesses undeclared vault path: %s", arg)
 		}
 	}
-	dockerArgs := []string{"run", "--rm", "-v", workdir + ":/work", "-v", output + ":/output"}
+	dockerArgs := []string{"-v", workdir + ":/work", "-v", output + ":/output"}
 	for index, input := range inputs {
 		if _, err := os.Stat(input); err != nil {
 			return nil, fmt.Errorf("block input %s: %w", input, err)
