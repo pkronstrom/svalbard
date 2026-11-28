@@ -52,6 +52,8 @@ export const bytes = (b) => gb(b / 2 ** 30);
 export const action = (href, label, { primary = false, disabled = false, arrow = primary } = {}) => disabled
   ? el("button", { class: primary ? "btn" : "ghost", type: "button", disabled: true }, label, arrow ? icon("arrow") : null)
   : el("a", { class: primary ? "btn" : "ghost", href }, label, arrow ? icon("arrow") : null);
+// tilde shortens a path in the home folder for display.
+export const tilde = (path) => (path || "").replace(/^\/Users\/[^/]+|^\/home\/[^/]+/, "~");
 export const plural = (n, one, many = one + "s") => n + " " + (n === 1 ? one : many);
 
 // ── API ──────────────────────────────────────────────────────────────
@@ -347,7 +349,7 @@ function draftIndex(page) {
         p === "recipes" && d.changes ? el("span", { class: "badge" }, d.changes + " staged") : null))))),
     el("div", { class: "index-foot" },
       el("dl", {}, el("dt", { class: "label" }, "Target"),
-        el("dd", {}, d.root || "Not chosen yet"),
+        el("dd", {}, tilde(d.root) || "Not chosen yet"),
         d.new && d.target.path ? el("dd", {}, (d.target.volume || "") + " · " + d.target.fs_type + " · " + bytes(d.target.free_bytes) + " free") : null,
         !d.new && sum ? el("dd", {}, gb(sum.UsedGB) + " installed · " + gb(sum.FreeGB) + " free") : null),
       el("dl", {}, el("dt", { class: "label" }, "Draft"),
@@ -380,6 +382,6 @@ export function draftStatus() {
   return d.changes ? plural(d.changes, "change") + " staged · nothing written yet" : "Draft · no changes staged";
 }
 
-window.addEventListener("hashchange", () => { $("#app").classList.remove("drawer"); render(); });
+window.addEventListener("hashchange", () => { $("#app").classList.remove("drawer"); banner(""); render(); });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("#app").classList.remove("drawer"); });
 render();

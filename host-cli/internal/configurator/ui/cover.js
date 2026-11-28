@@ -1,7 +1,7 @@
 // The cover: the Assembly Room's welcome. Two ways in, recent vaults and
 // detected storage, and the standard editions as a mountain range. Nothing
 // here writes to a drive.
-import { app, el, icon, gb, api, fail, go, banner, shell, loadCatalog, plural, presetOf, render } from "/app.js";
+import { app, el, icon, gb, api, fail, go, banner, shell, loadCatalog, plural, presetOf, render, tilde } from "/app.js";
 import { editionsPlate } from "/plate.js";
 
 // createDraft starts a new vault's draft, optionally from an edition or on
@@ -37,14 +37,14 @@ function recentList() {
       drafts.map((d) => el("li", { class: "with-aside" },
         el("a", { class: "entry", href: "#/" + (d.stage === "edition" ? "new/" + d.id + "/edition" : d.stage === "target" ? "new/" + d.id + "/target" : "d/" + d.id + "/recipes") },
           el("span", {}, el("span", { class: "title" }, (presetOf(d.preset)?.Label || "Unfinished") + " · draft"),
-            el("span", { class: "sub" }, plural(d.items, "item") + (d.root ? " · " + d.root : " · no target yet"))),
+            el("span", { class: "sub" }, plural(d.items, "item") + (d.root ? " · " + tilde(d.root) : " · no target yet"))),
           el("span", { class: "meta" }, "Resume"), icon("arrow")),
         el("button", { class: "link aside", type: "button", onclick: async () => {
           await api("POST", "/api/drafts/" + d.id + "/discard", {}).catch(fail);
           render();
         } }, "Discard"))),
       recents.map((r) => el("li", {}, el("button", { class: "entry", type: "button", disabled: !r.available, onclick: () => openVault(r.root) },
-        el("span", {}, el("span", { class: "title" }, r.label || r.root), el("span", { class: "sub" }, r.root)),
+        el("span", {}, el("span", { class: "title" }, r.label || tilde(r.root)), el("span", { class: "sub" }, tilde(r.root))),
         el("span", { class: "meta" }, r.available ? "Last opened " + when(r.opened) : "Not connected"), icon("arrow"))))));
 }
 
@@ -55,7 +55,7 @@ function storageList() {
     el("h2", { id: "storage-head", class: "label" }, "Detected storage"),
     el("ul", { class: "register" }, vols.map((v) => el("li", {},
       el("button", { class: "entry", type: "button", onclick: () => v.vault ? openVault(v.vault) : createDraft({ target: v.path }) },
-        el("span", {}, el("span", { class: "title" }, v.name), el("span", { class: "sub" }, v.path)),
+        el("span", {}, el("span", { class: "title" }, v.name), el("span", { class: "sub" }, tilde(v.path))),
         el("span", { class: "meta" }, (v.vault ? "Holds a vault · " : "") + gb(v.free_gb) + " free" + (v.fs_type ? " · " + v.fs_type : "")),
         icon("arrow"))))));
 }

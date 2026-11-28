@@ -128,3 +128,4 @@ a.entry:hover, button.entry:hover { background: var(--tint); }
 .banner button { margin-left: auto; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+.entry .sub, .entry .title { overflow-wrap: anywhere; }

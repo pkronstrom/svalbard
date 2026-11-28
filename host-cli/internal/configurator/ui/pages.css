@@ -29,21 +29,15 @@
 .plate-caption { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 10px; margin-top: auto; padding-top: 10px; font: italic .98rem/1.3 var(--serif); }
 .cover-foot { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 10px 4px; border-top: 4px double var(--rule); }
 
-/* The editions range */
-.plate-range { position: relative; width: 100%; aspect-ratio: 1000 / 440; margin-top: auto; }
-.range { position: absolute; inset: 0; width: 100%; height: 100%; }
-.range .fill { fill: var(--canvas); }
-.range .ridge { fill: none; stroke: var(--spine); stroke-width: 1.3; stroke-linejoin: round; }
-.range .crest { fill: none; stroke: var(--spine); stroke-width: .7; opacity: .75; }
-.range .hatch { stroke: var(--spine); stroke-width: .9; opacity: .8; }
-.range .far { fill: var(--tint); stroke: var(--rule); stroke-width: .7; }
-.range .water { stroke: var(--rule); stroke-width: .7; }
-.range .leader { stroke: var(--accent); stroke-width: 1; stroke-dasharray: 2 3; }
-.range .pin { fill: var(--canvas); stroke: var(--accent); stroke-width: 1.2; }
-.peak-label { position: absolute; display: grid; justify-items: center; transform: translate(-50%, -100%); padding: 2px 6px; color: var(--accent); text-decoration: none; white-space: nowrap; }
+/* The editions range: the engraving with headroom for the labels above it */
+.plate-range { position: relative; width: 100%; aspect-ratio: 1800 / 756; margin-top: auto; }
+.plate-range img { position: absolute; left: 0; bottom: 0; width: 100%; height: auto; mix-blend-mode: multiply; filter: brightness(1.06) contrast(1.12); }
+.peak-label { position: absolute; display: grid; justify-items: center; transform: translate(-50%, calc(-100% - 4px)); color: var(--accent); text-decoration: none; white-space: nowrap; }
 .peak-label .name { font: italic clamp(.85rem, 1.5cqw, 1.3rem)/1.1 var(--serif); }
 .peak-label .size { font: italic clamp(.7rem, 1.1cqw, .95rem)/1.2 var(--serif); letter-spacing: .06em; }
-.peak-label:hover .name { text-decoration: underline; text-underline-offset: 3px; }
+.peak-label .leader { width: 0; height: clamp(10px, 2cqw, 26px); margin-top: 3px; border-left: 1px dotted var(--accent); }
+.peak-label::after { content: ""; width: 6px; height: 6px; border: 1px solid var(--accent); border-radius: 50%; background: var(--canvas); }
+.peak-label:hover .name, .peak-label:focus-visible .name { text-decoration: underline; text-underline-offset: 3px; }
 
 @media (max-width: 899px) {
   .cover-body { grid-template-columns: 1fr; }
@@ -187,3 +181,4 @@ dialog.panel h2 { font: 500 2rem/1.1 var(--display); }
 .log summary { margin-top: 18px; cursor: pointer; font: var(--label)/1.4 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .log pre { max-height: 320px; overflow: auto; padding: 12px; border: 1px solid var(--line); background: var(--surface); font: var(--label)/1.5 var(--mono); white-space: pre-wrap; }
 .checks .entry { grid-template-columns: minmax(0, 1fr) auto; }
+.cover-list .entry .meta { max-width: 11rem; text-align: right; }
