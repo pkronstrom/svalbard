@@ -28,7 +28,6 @@ build-tools/zim-compact
 # Terminal recordings
 *.cast
 
-docs/plans/archive/
 
 # Build output binaries
 host-cli/svalbard
@@ -44,5 +43,3 @@ host-cli/internal/toolkit/embedded/*/
 local/*
 !local/README.md
 
-library/*
-!library/README.md

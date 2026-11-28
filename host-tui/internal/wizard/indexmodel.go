@@ -1,6 +1,5 @@
 // TODO(deps): Before indexing, check if an embedding model is present in the
 // vault config. If missing, offer the catalog's embedding models.
-// See: docs/superpowers/specs/2026-04-18-recipe-deps-design.md
 
 package wizard
 

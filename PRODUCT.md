@@ -44,11 +44,11 @@ Every item comes from a recipe that says where to get something, how to build it
 ## Brand Commitments
 
 - Name: Svalbard. Alpha software (v0.8.0); presets and curation still change.
-- The drive's atlas has an established identity: an editorial field-atlas world with engraved plates, a survey mark and topographic maps (`host-cli/internal/weblauncher/ui/`, `docs/atlas-cover.webp`).
+- The drive's atlas has an established identity: an editorial field-atlas world with engraved plates, a survey mark and topographic maps (`host-cli/internal/weblauncher/ui/`, `docs/images/atlas-cover.webp`).
 
 ## Evidence on Hand
 
-- Screenshots of the atlas: `docs/atlas-cover.webp`, `docs/atlas-search.webp`, `docs/atlas-reader.webp`, `docs/atlas-map.webp`.
+- Screenshots of the atlas: `docs/images/atlas-cover.webp`, `docs/images/atlas-search.webp`, `docs/images/atlas-reader.webp`, `docs/images/atlas-map.webp`.
 - Recipe descriptions, preview summaries, licenses, tags and optional preview images in `recipes/`.
 - No user testimonials, usage numbers or benchmarks exist; do not invent them.
 
