@@ -8,25 +8,43 @@ import (
 	"github.com/pkronstrom/svalbard/host-cli/internal/commands"
 )
 
-// draft is the selection being edited for one vault, shared by every tab.
-// Explicit items are the ones a person picked; automatic ones are what they
-// need. The saved desired items are the effective set, both together.
+// draft is a staged change to one vault, shared by every tab and kept on
+// this computer until Synchronize writes it. Explicit items are the ones a
+// person picked; automatic ones are what they need. The vault's desired
+// items become the effective set, both together.
 type draft struct {
-	Root      string
-	New       bool // the vault does not exist yet; Create makes it
+	ID        string
+	Root      string // empty for a new vault whose target is chosen later
+	New       bool   // the vault does not exist yet; Synchronize creates it
 	Rev       int
 	Base      []string // the saved desired items the draft started from
 	Explicit  map[string]bool
 	Auto      map[string]bool
 	Missing   []string
+	Updates   map[string]bool // installed items to acquire again
 	Platforms []string
 	Region    string
 	Preset    string
+	Label     string // the edition's name, or the vault's
+	Stage     string // the screen a new draft was last on, for Resume
 	// Identity is the vault directory's device and inode when it opened;
 	// zero for a vault Create has not made yet.
 	Identity vaultID
-	// Edited is set by a person's changes and cleared when they are saved.
+	// Target is where a new vault will be created, once chosen.
+	Target targetInfo
+	// Edited is set by a person's changes and cleared when they are written.
 	Edited bool
+}
+
+// targetInfo is a new vault's chosen directory and the filesystem it is on.
+// FSID identifies that filesystem, so a different disk mounted at the same
+// path is noticed before anything is written.
+type targetInfo struct {
+	Path      string `json:"path"`
+	Volume    string `json:"volume"`
+	FSType    string `json:"fs_type"`
+	FreeBytes int64  `json:"free_bytes"`
+	FSID      string `json:"fsid"`
 }
 
 // items returns the effective selection, sorted.
