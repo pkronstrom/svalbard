@@ -108,15 +108,16 @@ Per-item state is derived from the draft plus the vault's realized entries:
 ## Editions
 
 Presets gain a `label:` (the convention recipes already use for display names). Labels by
-designed-for size: 2 GB Essentials, 32 GB Expedition, 64 GB Pioneer, 128 GB Scholar,
-256 GB Polymath, 512 GB Custodian, 1 TB Archivist, 2 TB Repository. The Finland presets
+designed-for size: 2 GB Essentials, 4 GB Companion, 8 GB Explorer, 16 GB Pathfinder,
+32 GB Expedition, 64 GB Pioneer, 128 GB Scholar, 256 GB Polymath, 512 GB Custodian,
+1 TB Archivist, 2 TB Repository. The Finland presets
 already extend the same-size default; the edition screen shows the default editions with
 an **Add Finnish material** choice that picks `finland-<size>`. Designed-for capacity and
 the resolved installed estimate are shown apart, and editions that do not fit the target
 say so.
 
-The guide's 4, 8 and 16 GB editions (Companion, Explorer, Pathfinder) have no presets;
-reworking presets and the Finnish layer is separate catalog work.
+Each edition resolves to about 75–80% of its designed-for size, leaving room for the
+search index and the owner's own files. How the Finnish layer is presented is separate work.
 
 ## Ready, and prepare for removal
 

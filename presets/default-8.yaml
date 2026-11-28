@@ -1,0 +1,14 @@
+name: default-8
+label: Explorer
+description: Full medical encyclopedia, disaster response, and appropriate technology for an 8GB USB stick
+target_size_gb: 8
+region: default
+extends:
+  - default-4
+sources:
+# ── Medical upgrade ──
+- -wikipedia-en-medicine-mini
+- wikimed
+# ── Practical ──
+- zimgit-post-disaster
+- appropedia

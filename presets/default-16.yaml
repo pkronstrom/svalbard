@@ -1,0 +1,16 @@
+name: default-16
+label: Pathfinder
+description: Top 50k Wikipedia articles and a small local AI that searches the drive, for a 16GB USB stick
+target_size_gb: 16
+region: default
+extends:
+  - default-8
+  - ai/harnesses
+sources:
+# ── Reference upgrade ──
+- -wikipedia-en-top-mini
+- wikipedia-en-top-nopic
+# ── Local AI ──
+- qwen-4b
+- ripgrep
+- learn-ai-anywhere

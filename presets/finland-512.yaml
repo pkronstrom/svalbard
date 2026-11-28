@@ -1,13 +1,17 @@
 name: finland-512
 label: Custodian
-description: Expanded Finnish-first archive with Khan Academy, local AI, and Finnish maps for a 512GB drive
+description: Expanded Finnish-first archive with Khan Academy, a map of Europe, and local AI for a 512GB drive
 target_size_gb: 512
 region: finland
 extends:
   - default-512
   - finland-256
 sources:
-# ── Finnish upgrade ──
-- -wikipedia-fi-nopic
-- -wikipedia-fi-top-maxi
-- wikipedia-fi-all
+# ── Repeat the Finnish swaps the default tier undoes ──
+- -wikipedia-en-simple
+- -beready-uk
+# ── Swedish upgrade ──
+- -wikipedia-sv-top-nopic
+- wikipedia-sv-top-maxi
+# ── Winter preparedness ──
+- canadian-prepper-winter
