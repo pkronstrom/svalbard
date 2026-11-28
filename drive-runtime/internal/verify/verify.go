@@ -36,7 +36,7 @@ func Run(w io.Writer, driveRoot string) error {
 		relPath := strings.TrimSpace(parts[1])
 		fullPath := filepath.Join(driveRoot, filepath.FromSlash(relPath))
 
-		data, err := os.ReadFile(fullPath)
+		actualHash, err := fileSHA256(fullPath)
 		if err != nil {
 			if os.IsNotExist(err) {
 				fmt.Fprintf(w, "  MISSING  %s\n", relPath)
@@ -45,7 +45,6 @@ func Run(w io.Writer, driveRoot string) error {
 			}
 			return err
 		}
-		actualHash := fmt.Sprintf("%x", sha256.Sum256(data))
 		if actualHash == expectedHash {
 			fmt.Fprintf(w, "  OK       %s\n", relPath)
 			passed++
@@ -61,4 +60,18 @@ func Run(w io.Writer, driveRoot string) error {
 	fmt.Fprintln(w)
 	fmt.Fprintf(w, "  Passed: %d  Failed: %d  Missing: %d\n", passed, failed, missing)
 	return nil
+}
+
+// fileSHA256 hashes a file as a stream: a drive's ZIMs and models are many GB.
+func fileSHA256(path string) (string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	hash := sha256.New()
+	if _, err := io.Copy(hash, f); err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("%x", hash.Sum(nil)), nil
 }
