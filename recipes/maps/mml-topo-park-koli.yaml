@@ -8,11 +8,10 @@ description: "Topographic map of Koli National Park and its surroundings: paths,
 strategy: build
 
 # The National Land Survey's topographic database for the area, read from the
-# funet mirror's per-theme GeoPackages over HTTP range requests.
+# funet mirror's 12 × 12 km map sheets, fetched and tiled one at a time.
 build:
   family: mml-topo
-  source: https://www.nic.funet.fi/index/geodata/mml/maastotietokanta/2025/gpkg/
-  snapshot: 25-04-03
+  source: https://www.nic.funet.fi/index/geodata/mml/maastotietokanta/2025/shp/
   area: "29.719,62.963,30.078,63.185"
   max_zoom: 15
   estimated_download_gb: 0.1
