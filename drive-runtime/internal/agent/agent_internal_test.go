@@ -170,3 +170,37 @@ func TestPiHasRoomToAnswerOnEveryTier(t *testing.T) {
 		t.Errorf("balanced tier: window %d, reserve %d", piContextWindow(llamaserve.CtxBalanced), piReserveTokens(llamaserve.CtxBalanced))
 	}
 }
+
+// A settings file emptied by an unplugged drive is written again, not a
+// parse error on every launch.
+func TestEmptyPiSettingsAreWrittenAgain(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	if err := os.WriteFile(path, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := ensurePiSettings(path, "qwen-4b", 16384); err != nil {
+		t.Fatalf("ensurePiSettings = %v, want the empty file treated as missing", err)
+	}
+	if data, _ := os.ReadFile(path); len(data) == 0 {
+		t.Error("settings were not written")
+	}
+}
+
+// A generated file written before its marker, as an unplugged drive can
+// leave it, is still Svalbard's and is kept current.
+func TestGeneratedFileWithoutItsMarkerIsStillRefreshed(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "AGENTS.md")
+	if err := os.WriteFile(path, []byte("v1"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// The content landed, the marker did not.
+	if err := writeGeneratedFile(path, "v1"); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeGeneratedFile(path, "v2"); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(path); string(got) != "v2" {
+		t.Errorf("file = %q, want v2", got)
+	}
+}

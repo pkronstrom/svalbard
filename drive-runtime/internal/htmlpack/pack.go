@@ -28,6 +28,8 @@ import (
 	"github.com/evanw/esbuild/pkg/api"
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
+
+	"github.com/pkronstrom/svalbard/drive-runtime/internal/atomicfile"
 )
 
 // Options says what to pack.
@@ -149,7 +151,7 @@ func Pack(ctx context.Context, opts Options) (Result, error) {
 		return Result{}, err
 	}
 	opts.Out = out
-	if out == page {
+	if out == page || samePath(out, page) {
 		return Result{}, fmt.Errorf("the output would replace the page itself; name another with -o")
 	}
 	if opts.Dir {
@@ -368,11 +370,15 @@ func writeFile(target string, data []byte) error {
 	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 		return err
 	}
-	tmp := target + ".packing"
-	if err := os.WriteFile(tmp, data, 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, target)
+	return atomicfile.Write(target, data, 0o644)
+}
+
+// samePath reports whether a and b name one existing file, as Page.html and
+// page.html do on a drive that ignores letter case.
+func samePath(a, b string) bool {
+	ai, errA := os.Stat(a)
+	bi, errB := os.Stat(b)
+	return errA == nil && errB == nil && os.SameFile(ai, bi)
 }
 
 func humanBytes(n int64) string {

@@ -17,6 +17,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/pkronstrom/svalbard/drive-runtime/internal/atomicfile"
 )
 
 const (
@@ -418,27 +420,7 @@ func (s *Store) write() error {
 	if err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".settings-*.json")
-	if err != nil {
-		return err
-	}
-	tmpName := tmp.Name()
-	defer os.Remove(tmpName)
-	if _, err := tmp.Write(append(data, '\n')); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	// Best effort: exFAT and FAT drives take their modes from the mount, and
-	// Linux refuses a chmod there.
-	_ = tmp.Chmod(0o644)
-	if err := tmp.Sync(); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tmpName, path)
+	return atomicfile.Write(path, append(data, '\n'), 0o644)
 }
 
 // normalize checks a decoded JSON value against the setting and returns it in

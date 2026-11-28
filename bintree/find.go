@@ -2,6 +2,7 @@ package bintree
 
 import (
 	"compress/gzip"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -134,7 +135,18 @@ func extractBareGz(archivePath, destDir, toolName string) error {
 		return err
 	}
 	defer gzr.Close()
-	return writeFile(filepath.Join(destDir, toolName), gzr, 0o755)
+	// Unpacked beside its name and renamed only when whole: a program cut
+	// short would be found and run by every later lookup.
+	tmp, err := os.CreateTemp(destDir, "."+toolName+".*.partial")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name())
+	_, err = io.Copy(tmp, gzr)
+	if err := errors.Join(err, tmp.Chmod(0o755), tmp.Close()); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), filepath.Join(destDir, toolName))
 }
 
 // findMatchingBinary walks dir for an executable named name, preferring one

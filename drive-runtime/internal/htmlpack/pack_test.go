@@ -530,3 +530,24 @@ func TestPackAPackedPageAgain(t *testing.T) {
 		t.Errorf("packing the folder output again: %v", err)
 	}
 }
+
+// On a drive that ignores letter case, Page.html and page.html are one file;
+// packing one into the other would replace the page with its own output.
+func TestPackRefusesOutputThatIsThePageInOtherCase(t *testing.T) {
+	drive := t.TempDir()
+	page := filepath.Join(drive, "Page.html")
+	if err := os.WriteFile(page, []byte("<html><body>hi</body></html>"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	other := filepath.Join(drive, "page.html")
+	if _, err := os.Stat(other); err != nil {
+		t.Skip("this file system tells letter case apart")
+	}
+	_, err := Pack(context.Background(), Options{DriveRoot: drive, Page: page, Out: other})
+	if err == nil || !strings.Contains(err.Error(), "replace the page itself") {
+		t.Fatalf("Pack = %v, want a refusal", err)
+	}
+	if got, _ := os.ReadFile(page); string(got) != "<html><body>hi</body></html>" {
+		t.Errorf("page = %q, want it untouched", got)
+	}
+}

@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -14,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/pkronstrom/svalbard/drive-runtime/internal/atomicfile"
 	"github.com/pkronstrom/svalbard/drive-runtime/internal/binary"
 	"github.com/pkronstrom/svalbard/drive-runtime/internal/contextpicker"
 	"github.com/pkronstrom/svalbard/drive-runtime/internal/llamaserve"
@@ -98,7 +100,7 @@ func PrepareClientLaunchConfig(driveRoot, clientName, hostRoot, baseURL, modelNa
   }
 }
 `, modelName, baseURL, ctxSize, command)
-		if err := os.WriteFile(configPath, []byte(content), 0o644); err != nil {
+		if err := atomicfile.Write(configPath, []byte(content), 0o644); err != nil {
 			return LaunchConfig{}, err
 		}
 		// opencode reads a global AGENTS.md from its config folder
@@ -212,7 +214,7 @@ func PrepareClientLaunchConfig(driveRoot, clientName, hostRoot, baseURL, modelNa
 		}
 		// omp reads the same mcp.json as pi, but its own models.yml: the compat
 		// schema differs, so pi's models.json does not carry over.
-		if err := os.WriteFile(filepath.Join(configRoot, "models.yml"), []byte(ompModelsYAML(baseURL, modelName, ctxSize)), 0o644); err != nil {
+		if err := atomicfile.Write(filepath.Join(configRoot, "models.yml"), []byte(ompModelsYAML(baseURL, modelName, ctxSize)), 0o644); err != nil {
 			return LaunchConfig{}, err
 		}
 		if err := writeJSON(filepath.Join(configRoot, "mcp.json"), svalbardMCPServers(mcpBinary, mcpArgs, nil)); err != nil {
@@ -222,16 +224,16 @@ func PrepareClientLaunchConfig(driveRoot, clientName, hostRoot, baseURL, modelNa
 		// done; the offline profile is a per-run overlay passed with --config.
 		userConfig := filepath.Join(configRoot, "config.yml")
 		if _, err := os.Stat(userConfig); os.IsNotExist(err) {
-			if err := os.WriteFile(userConfig, []byte("setupVersion: 2\n"), 0o644); err != nil {
+			if err := atomicfile.Write(userConfig, []byte("setupVersion: 2\n"), 0o644); err != nil {
 				return LaunchConfig{}, err
 			}
 		}
 		overlayPath := filepath.Join(configRoot, "svalbard.yml")
-		if err := os.WriteFile(overlayPath, []byte(ompOverlayYAML(modelName, ctxSize)), 0o644); err != nil {
+		if err := atomicfile.Write(overlayPath, []byte(ompOverlayYAML(modelName, ctxSize)), 0o644); err != nil {
 			return LaunchConfig{}, err
 		}
 		promptPath := filepath.Join(configRoot, "lean-prompt.md")
-		if err := os.WriteFile(promptPath, []byte(ompPrompt(driveRoot, ctxSize, web != nil)), 0o644); err != nil {
+		if err := atomicfile.Write(promptPath, []byte(ompPrompt(driveRoot, ctxSize, web != nil)), 0o644); err != nil {
 			return LaunchConfig{}, err
 		}
 		// The lean profile: six file and shell tools plus the drive's MCP
@@ -333,19 +335,24 @@ func writeGeneratedFile(path, content string) error {
 	switch {
 	case err == nil:
 		marker, _ := os.ReadFile(markerPath)
-		if sha256Hex(existing) != strings.TrimSpace(string(marker)) {
+		if string(existing) == content {
+			// Written, perhaps without its marker when the drive was
+			// pulled between the two: it is Svalbard's either way.
+			if sha256Hex(existing) != strings.TrimSpace(string(marker)) {
+				return atomicfile.Write(markerPath, []byte(sha256Hex(existing)+"\n"), 0o644)
+			}
 			return nil
 		}
-		if string(existing) == content {
+		if sha256Hex(existing) != strings.TrimSpace(string(marker)) {
 			return nil
 		}
 	case !os.IsNotExist(err):
 		return err
 	}
-	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+	if err := atomicfile.Write(path, []byte(content), 0o644); err != nil {
 		return err
 	}
-	return os.WriteFile(markerPath, []byte(sha256Hex([]byte(content))+"\n"), 0o644)
+	return atomicfile.Write(markerPath, []byte(sha256Hex([]byte(content))+"\n"), 0o644)
 }
 
 func sha256Hex(data []byte) string {
@@ -523,6 +530,11 @@ func piMaxTokens(ctxSize int) int {
 func ensurePiSettings(path, modelName string, ctxSize int) error {
 	settings := map[string]any{}
 	data, err := os.ReadFile(path)
+	// An empty file is what a drive pulled mid-write can leave; it is
+	// written again like a missing one.
+	if err == nil && len(bytes.TrimSpace(data)) == 0 {
+		err = os.ErrNotExist
+	}
 	if err == nil {
 		if err := json.Unmarshal(data, &settings); err != nil {
 			return fmt.Errorf("parse Pi settings: %w", err)
@@ -648,7 +660,7 @@ func writeJSON(path string, value any) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(path, append(data, '\n'), 0o644)
+	return atomicfile.Write(path, append(data, '\n'), 0o644)
 }
 
 // pickContext is a package var so tests can skip the terminal picker.
@@ -758,7 +770,7 @@ func ensureGooseStdioExtension(configPath, mcpBinary string, args []string) erro
 	}
 
 	updated := upsertGooseExtensionYAML(string(content), gooseExtensionBlock(mcpBinary, args))
-	return os.WriteFile(configPath, []byte(updated), 0o644)
+	return atomicfile.Write(configPath, []byte(updated), 0o644)
 }
 
 func gooseExtensionBlock(mcpBinary string, args []string) string {

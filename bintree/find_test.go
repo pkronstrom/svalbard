@@ -1,6 +1,8 @@
 package bintree
 
 import (
+	"bytes"
+	"compress/gzip"
 	"os"
 	"path/filepath"
 	"testing"
@@ -73,5 +75,29 @@ func TestFindSkipsATreeSetAsideByAnUpdate(t *testing.T) {
 	writeProgram(t, filepath.Join(bin, "llama-b1.tar.gz.unpacked.svalbard-old", "llama-b1", "llama-server"), "old")
 	if got, err := Find("llama-server", root, "linux-arm64"); err == nil {
 		t.Fatalf("Find = %s, want not found", got)
+	}
+}
+
+// A bare .gz cut short (a pulled drive, a killed download) leaves no
+// half-written program that later lookups would find and run.
+func TestFindLeavesNoPartialProgramFromABadGz(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "bin", "linux-x86_64")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	var full bytes.Buffer
+	zw := gzip.NewWriter(&full)
+	zw.Write(bytes.Repeat([]byte("#!/bin/sh\necho chisel\n"), 4000))
+	zw.Close()
+	cut := full.Bytes()[:full.Len()/2]
+	if err := os.WriteFile(filepath.Join(dir, "chisel_1.12.0_linux_amd64.gz"), cut, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Find("chisel", root, "linux-x86_64"); err == nil {
+		t.Fatal("Find succeeded on a cut .gz")
+	}
+	if _, err := os.Stat(filepath.Join(dir, "chisel")); !os.IsNotExist(err) {
+		t.Errorf("a partial chisel was left: %v", err)
 	}
 }
