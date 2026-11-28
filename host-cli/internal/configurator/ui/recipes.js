@@ -1,7 +1,7 @@
 // The recipes register: every recipe the vault can hold, grouped by
 // collection and pack, with what Synchronize will do to each written beside
 // it. Ticking only changes the draft.
-import { app, $, el, icon, gb, api, banner, shell, change, plural, action, draftStatus, presetOf, go } from "/app.js";
+import { app, $, el, icon, gb, api, banner, shell, change, plural, action, draftStatus, presetOf, go, kindIcon, kindOf } from "/app.js";
 
 const STATE_WORDS = {
   installed: "Installed", add: "Add", auto: "Added for others", remove: "Remove",
@@ -52,6 +52,7 @@ function row(it, d) {
       box,
       el("button", { class: "recipe-name", type: "button", "aria-expanded": String(open),
         onclick: () => { app.ui.expanded = open ? "" : it.ID; go(location.hash.slice(1)); } },
+        kindIcon(it.ID, it.Type),
         el("span", { class: "title" }, nameOf(it)),
         el("span", { class: "desc" }, it.Description)),
       el("span", { class: "state " + (st ? st.state : "none") }, word,
@@ -63,7 +64,7 @@ function row(it, d) {
 function details(it, st) {
   const presets = (it.InPresets || []).map((name) => presetOf(name)?.Label || name);
   const facts = [
-    ["Kind", it.Type + (it.Strategy ? " · " + it.Strategy : "")],
+    ["Kind", kindOf(it.ID, it.Type)[1] + " · " + it.Type + (it.Strategy ? " · " + it.Strategy : "")],
     it.Requires && it.Requires.length ? ["Needs", it.Requires.join(", ")] : null,
     st && st.needed_by && st.needed_by.length ? ["Needed by", st.needed_by.join(", ")] : null,
     presets.length ? ["In editions", [...new Set(presets)].join(", ")] : null,

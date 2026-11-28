@@ -561,8 +561,16 @@ func (s *Server) reply(w http.ResponseWriter, d *draft) {
 	}
 	view.States = itemStates(snap, installed, available, needs)
 	view.Changes = changeCount(view.States)
-	if s.deps.Draft != nil && view.Root != "" {
-		view.Plan = s.deps.Draft(view.Root, m, view.Items, view.Platforms)
+	if s.deps.Draft != nil {
+		if view.Root != "" {
+			view.Plan = s.deps.Draft(view.Root, m, view.Items, view.Platforms)
+		} else {
+			// Without a target the plan still says what would be downloaded;
+			// it is made against a folder that holds nothing, and free space
+			// is unknown until a target is chosen.
+			view.Plan = s.deps.Draft(filepath.Join(os.TempDir(), "svalbard-no-target"), m, view.Items, view.Platforms)
+			view.Plan.FreeGB = 0
+		}
 	}
 	writeJSON(w, 200, view)
 }

@@ -156,6 +156,40 @@ function offerRebase(outside) {
     } }, "Keep both"));
 }
 
+// KINDS groups recipe types into what a person would call them, each with
+// its icon.
+const KINDS = {
+  zim: ["website", "Offline website or encyclopedia"], pdf: ["book", "Book or document"],
+  binary: ["program", "Program"], toolchain: ["program", "Program"], "web-launcher": ["program", "Program"],
+  app: ["app", "App"],
+  gguf: ["model", "AI model"], "gguf-embed": ["model", "AI model"], "gguf-mmproj": ["model", "AI model"], "gguf-mtp": ["model", "AI model"],
+  pmtiles: ["map", "Map"], gpkg: ["map", "Map"],
+  "python-package": ["code", "Code library"], "python-venv": ["code", "Code library"], "js-lib": ["code", "Code library"],
+  dataset: ["data", "Dataset"], sqlite: ["data", "Dataset"],
+  skills: ["skills", "AI skills"],
+};
+
+// kindOf names an item's kind: its icon and words.
+export function kindOf(id, type) {
+  if (String(id).startsWith("local:")) return ["file", "Your file"];
+  return KINDS[type] || ["other", type || "Other"];
+}
+
+// kindIcon is an item's kind as an icon, labelled for screen readers and
+// with the kind as its tooltip.
+export function kindIcon(id, type) {
+  const [name, words] = kindOf(id, type);
+  const wrap = el("span", { class: "kind-icon", title: words, role: "img", "aria-label": words });
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("class", "i");
+  svg.setAttribute("aria-hidden", "true");
+  const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+  use.setAttribute("href", "#k-" + name);
+  svg.append(use);
+  wrap.append(svg);
+  return wrap;
+}
+
 // collectionOf names the catalogue collection an item is shown under.
 export function collectionOf(id) {
   for (const g of (app.catalog && app.catalog.Groups) || []) if ((g.Packs || []).some((p) => (p.Items || []).includes(id))) return g.Name;

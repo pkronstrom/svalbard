@@ -531,3 +531,25 @@ func TestStateReportsHowMuchAVaultTakes(t *testing.T) {
 		t.Fatalf("vaults %+v, want one taking 2 GB", state.Vaults)
 	}
 }
+
+func TestANewDraftIsPlannedBeforeItHasATarget(t *testing.T) {
+	deps := testDeps(vaultWith())
+	deps.Draft = func(root string, m manifest.Manifest, items, platforms []string) commands.DraftPlan {
+		var plan commands.DraftPlan
+		for _, id := range items {
+			plan.Detail.Download = append(plan.Detail.Download, commands.PlanItem{ID: id, SizeGB: 1})
+		}
+		plan.Detail.DownloadGB = float64(len(items))
+		plan.FreeGB = 99 // free space where the plan was made: not a target
+		return plan
+	}
+	c := newTestServer(t, deps)
+	var d DraftView
+	c.do("POST", "/api/drafts/new", `{"preset":"default-32"}`, &d)
+	if d.Root != "" || len(d.Plan.Detail.Download) != 2 || d.Plan.Detail.DownloadGB != 2 {
+		t.Fatalf("plan without a target: %+v", d.Plan)
+	}
+	if d.Plan.FreeGB != 0 {
+		t.Fatalf("free space %v reported for a vault with no target", d.Plan.FreeGB)
+	}
+}

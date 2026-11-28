@@ -231,3 +231,12 @@ dialog.picker { width: min(680px, calc(100vw - 32px)); }
 /* The hover covers the whole edition line, Choose button included. */
 .editions button.entry:hover { background: none; }
 .editions .edition-row:hover { background: var(--tint); }
+
+/* ── Kind icons ───────────────────────────────────────────────────── */
+.kind-icon { display: inline-grid; place-items: center; width: 18px; height: 18px; color: var(--accent); flex: none; }
+.kind-icon .i { width: 17px; height: 17px; stroke-width: 1.35; }
+.recipe-name { display: grid; grid-template-columns: 18px minmax(0, 1fr); column-gap: 10px; align-items: start; }
+.recipe-name .kind-icon { grid-row: 1 / span 2; margin-top: 3px; }
+.plan-item { display: inline-flex; align-items: baseline; gap: 8px; }
+.plan-item .kind-icon { align-self: center; }
+.next-step { display: flex; flex-wrap: wrap; gap: 12px; align-items: baseline; margin-bottom: 22px; padding: 12px 14px; border: 1px solid var(--rule); background: var(--tint); }

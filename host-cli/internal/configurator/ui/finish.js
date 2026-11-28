@@ -1,6 +1,6 @@
 // Review, operations and completion: the exact plan before anything is
 // written, the work while it runs, and what the vault holds afterwards.
-import { app, el, icon, gb, bytes, api, banner, fail, shell, plural, action, startJob, go, presetOf, render, refreshVault, collectionOf } from "/app.js";
+import { app, el, icon, gb, bytes, api, banner, fail, shell, plural, action, startJob, go, presetOf, render, refreshVault, collectionOf, kindIcon } from "/app.js";
 import { openAtlas } from "/overview.js";
 
 function byCollection(items) {
@@ -24,7 +24,8 @@ function planSection(kind, title, items, note) {
       el("ul", {}, list.map((it) => {
         const st = app.draft.states[it.id] || {};
         const label = (app.catalog.Items[it.id] || {}).Label || it.id;
-        return el("li", {}, el("span", {}, label, st.state === "auto" && st.needed_by ? el("span", { class: "why" }, " · for " + st.needed_by.join(", ")) : null),
+        return el("li", {}, el("span", { class: "plan-item" }, kindIcon(it.id, it.type || (app.catalog.Items[it.id] || {}).Type), label,
+          st.state === "auto" && st.needed_by ? el("span", { class: "why" }, " · for " + st.needed_by.join(", ")) : null),
           el("span", { class: "num" }, gb(it.size_gb || 0)));
       })))));
 }
@@ -42,7 +43,9 @@ export async function renderReview() {
   const after = freeNow - (detail.download_gb || 0) - replace.reduce((s, u) => s + (u.size_gb || 0), 0) + (detail.remove_gb || 0);
   const retained = d.items.filter((id) => id.startsWith("local:"));
   const blocks = [];
-  if (d.new && !d.root) blocks.push(["No target is chosen yet.", "#/new/" + d.id + "/target", "Choose a target"]);
+  // A missing target is the next step, not a fault: it is shown apart.
+  const nextStep = d.new && !d.root ? ["Choose where the vault goes before creating it; the plan below is ready.", "#/new/" + d.id + "/target", "Choose a target"] : null;
+  if (nextStep) blocks.push(nextStep);
   if (d.root && after < 0) blocks.push(["The changes need " + gb(-after) + " more than the target has free.", "#/d/" + d.id + "/recipes", "Change recipes"]);
   // A missing recipe already on the drive is kept as it is; only one that
   // would have to be downloaded blocks the write.
@@ -67,9 +70,12 @@ export async function renderReview() {
       el("dl", { class: "figures-row review-figures" },
         el("div", {}, el("dt", { class: "label" }, "Download"), el("dd", {}, gb((detail.download_gb || 0) + replace.reduce((s, u) => s + (u.size_gb || 0), 0)))),
         el("div", {}, el("dt", { class: "label" }, "Remove"), el("dd", {}, gb(detail.remove_gb || 0))),
-        el("div", {}, el("dt", { class: "label" }, "Free afterwards"), el("dd", { class: after < 0 ? "over" : "" }, d.root ? gb(Math.max(0, after)) : "—")),
+        d.root ? el("div", {}, el("dt", { class: "label" }, "Free afterwards"), el("dd", { class: after < 0 ? "over" : "" }, gb(Math.max(0, after))))
+          : el("div", {}, el("dt", { class: "label" }, "Space needed"), el("dd", {}, gb((detail.download_gb || 0) + (detail.build_work_gb || 0)))),
         detail.build_work_gb ? el("div", {}, el("dt", { class: "label" }, "Build space"), el("dd", {}, gb(detail.build_work_gb))) : null),
-      blocks.length ? el("ul", { class: "blocks", role: "alert" }, blocks.map(([text, href, label]) => el("li", {}, el("span", {}, text), href ? el("a", { class: "link", href }, label) : null))) : null,
+      nextStep ? el("p", { class: "next-step" }, el("span", {}, nextStep[0]), el("a", { class: "link", href: nextStep[1] }, nextStep[2])) : null,
+      blocks.length > (nextStep ? 1 : 0) ? el("ul", { class: "blocks", role: "alert" }, blocks.filter((b) => b !== nextStep).map(([text, href, label]) =>
+        el("li", {}, el("span", {}, text), href ? el("a", { class: "link", href }, label) : null))) : null,
       planSection("add", "Add", download, null),
       planSection("replace", "Replace", replace, "Acquired again from the current recipe; the installed copy stays until the new one is in place."),
       planSection("remove", "Remove", remove, null),

@@ -1,6 +1,6 @@
 // Managing an existing vault: staging updates, its own files, and the
 // settings that apply to the whole vault.
-import { app, el, icon, gb, bytes, api, banner, fail, shell, change, plural, action, draftStatus, startJob, refreshVault, render } from "/app.js";
+import { app, el, icon, gb, bytes, api, banner, fail, shell, change, plural, action, draftStatus, startJob, refreshVault, render, kindIcon } from "/app.js";
 import { platformNames, strategyNames, searchLine } from "/overview.js";
 
 const reviewAction = (d) => action("#/d/" + d.id + "/review", d.changes ? "Review " + plural(d.changes, "change") : "Nothing to review", { primary: true, disabled: !d.changes });
@@ -21,7 +21,7 @@ export function renderUpdates() {
         return el("li", { class: "recipe" + (staged.has(u.id) ? " selected changed" : "") }, el("div", { class: "recipe-row" },
           el("input", { type: "checkbox", checked: staged.has(u.id), "aria-label": (staged.has(u.id) ? "Unstage " : "Stage ") + "the update of " + (item.Label || u.id),
             onchange: (e) => change("/updates", { ids: [u.id], on: e.target.checked }) }),
-          el("span", { class: "recipe-name" }, el("span", { class: "title" }, item.Label || u.id), el("span", { class: "desc" }, u.description || item.Description || "")),
+          el("span", { class: "recipe-name" }, kindIcon(u.id, item.Type || u.type), el("span", { class: "title" }, item.Label || u.id), el("span", { class: "desc" }, u.description || item.Description || "")),
           el("span", { class: "state " + (staged.has(u.id) ? "update" : "none") }, staged.has(u.id) ? "Update staged" : "Not staged"),
           el("span", { class: "num size" }, gb(u.size_gb || 0))));
       })),
@@ -70,7 +70,7 @@ export function renderCustom() {
         const kept = d.items.includes(id);
         return el("li", { class: "recipe" + (st.state === "remove" ? " changed" : "") }, el("div", { class: "recipe-row custom-row" },
           el("span", {}),
-          el("span", { class: "recipe-name" }, el("span", { class: "title" }, id.slice("local:".length)), el("span", { class: "desc" }, "Imported from this computer")),
+          el("span", { class: "recipe-name" }, kindIcon(id), el("span", { class: "title" }, id.slice("local:".length)), el("span", { class: "desc" }, "Imported from this computer")),
           el("span", { class: "state " + (st.state || "none") }, st.state === "remove" ? "Remove" : st.state === "add" ? "Add" : "On the drive"),
           el("button", { class: "link", type: "button", onclick: () => change("/items", { ids: [id], on: !kept }) }, kept ? "Remove" : "Keep")));
       })) : el("p", { class: "empty muted" }, "No custom content yet."),
