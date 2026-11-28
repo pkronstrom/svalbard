@@ -26,8 +26,29 @@ function matches(it, st) {
   return true;
 }
 
+const labelOf = (id) => (app.catalog.Items[id] || {}).Label || id;
+const names = (ids) => ids.length > 3 ? ids.slice(0, 3).map(labelOf).join(", ") + " and " + (ids.length - 3) + " more" : ids.map(labelOf).join(", ");
+
+// toggle changes the selection, then says what changed besides what was
+// ticked: tools that stay because something needs them, and tools added or
+// dropped with it.
 async function toggle(ids, on, focusID) {
+  const before = new Set(app.draft.items);
   await change("/items", { ids, on });
+  const after = new Set(app.draft.items);
+  const notes = [];
+  if (!on) {
+    for (const id of ids.filter((id) => after.has(id))) {
+      const needed = (app.draft.states[id] || {}).needed_by || [];
+      notes.push(labelOf(id) + " stays: " + (needed.length ? names(needed) + (needed.length === 1 ? " needs" : " need") + " it" : "something still selected needs it") + ".");
+    }
+    const dropped = [...before].filter((id) => !after.has(id) && !ids.includes(id));
+    if (dropped.length) notes.push("Also removed: " + names(dropped) + ", as nothing else needs " + (dropped.length === 1 ? "it" : "them") + ".");
+  } else {
+    const added = [...after].filter((id) => !before.has(id) && !ids.includes(id));
+    if (added.length) notes.push("Also added: " + names(added) + ", which the selection needs.");
+  }
+  banner(notes.join(" "));
   const box = focusID && $(`#main input[data-id="${CSS.escape(focusID)}"]`);
   if (box) box.focus();
 }
