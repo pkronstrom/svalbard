@@ -776,7 +776,6 @@ func buildWizardConfig(prefillPath string, warn io.Writer) (hosttui.WizardConfig
 		return hosttui.WizardConfig{}, err
 	}
 
-
 	// Detect volumes
 	vols := volumes.Detect()
 	var wizVols []hosttui.Volume
