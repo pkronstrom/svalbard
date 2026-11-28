@@ -135,11 +135,11 @@ func runDashboard(ctx context.Context, out io.Writer, root string, cfg config.Ru
 	go func() { exited <- server.Serve(listener) }()
 	address := "http://" + host + "/"
 	if desktop != nil {
-		if err := desktop.ready(ctx, address, d.terminalKey, cancel); err != nil {
+		if err := desktop.Ready(ctx, address, d.terminalKey, cancel); err != nil {
 			_ = server.Close()
 			return err
 		}
-		defer desktop.close()
+		defer desktop.Close()
 	}
 	if desktop == nil || desktop.foreground {
 		address += "#terminal-key=" + d.terminalKey
@@ -174,7 +174,7 @@ func (d *dashboard) handler(host string) http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("GET /", http.FileServerFS(d.ui))
 	if d.desktop != nil {
-		mux.HandleFunc("POST /browser-launch", d.desktop.redeem)
+		mux.HandleFunc("POST /browser-launch", d.desktop.Redeem)
 	}
 	mux.HandleFunc("GET /api/inventory", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, d.inv)
