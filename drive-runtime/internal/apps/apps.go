@@ -67,13 +67,23 @@ func Run(ctx context.Context, stdout io.Writer, driveRoot, appName, launch strin
 	}
 }
 
+// OriginPlaceholder in a launch path stands for the app server's origin,
+// escaped as a query value. The host writes it into the item URLs of the
+// drive menu; the web launcher fills it in the same way.
+const OriginPlaceholder = "{origin}"
+
 // LaunchURL is the address that opens an app on the server at base. A launch
 // path is joined under the app's folder as written, so its query, fragment
 // and percent-escapes reach the app unchanged. A path that could lead
 // anywhere else is refused: absolute, with a scheme or host, with a ".."
 // segment (escaped or not, in any part), or with spaces, control
 // characters or backslashes, which browsers read as slashes.
+//
+// {origin} in a launch path becomes base, escaped as a query value, before
+// the path is checked: an app handed a file's URL in its query needs it
+// absolute, and only the server knows its port.
 func LaunchURL(base, appID, launch string) (string, error) {
+	launch = strings.ReplaceAll(launch, OriginPlaceholder, url.QueryEscape(base))
 	if appID == "" || strings.HasPrefix(appID, ".") || strings.ContainsAny(appID, `/\`) {
 		return "", fmt.Errorf("invalid app: %q", appID)
 	}

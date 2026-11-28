@@ -195,3 +195,17 @@ func TestToolsForSortsAndMatchesType(t *testing.T) {
 		t.Errorf("ToolsFor(sqlite) = %v", got)
 	}
 }
+
+func TestOpenedByExcludesSelf(t *testing.T) {
+	recipes := map[string]Item{
+		"viewer": {ID: "viewer", Type: "sqlite", Opens: []OpenSpec{{Type: "sqlite"}}},
+		"fimea":  {ID: "fimea", Type: "sqlite"},
+	}
+	rel := ResolveRelations(recipes, []string{"viewer", "fimea"})
+	if !reflect.DeepEqual(rel["viewer"].OpenedBy, []string{}) {
+		t.Errorf("viewer opened_by = %v, want it not to open itself", rel["viewer"].OpenedBy)
+	}
+	if !reflect.DeepEqual(rel["fimea"].OpenedBy, []string{"viewer"}) {
+		t.Errorf("fimea opened_by = %v, want [viewer]", rel["fimea"].OpenedBy)
+	}
+}

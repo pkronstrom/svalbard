@@ -196,6 +196,8 @@ func ResolveRelations(recipes map[string]Item, realized []string) map[string]Rel
 		if engine, ok := engines[item.Type]; ok && engine != id {
 			servedBy = append(servedBy, engine)
 		}
+		// A tool whose own type it opens does not open itself.
+		openedBy := slices.DeleteFunc(toolsFor(recipes, item.Type), func(tool string) bool { return tool == id })
 		serves := append([]string{}, item.Serves...)
 		sort.Strings(serves)
 		opens := append([]OpenSpec{}, item.Opens...)
@@ -205,7 +207,7 @@ func ResolveRelations(recipes map[string]Item, realized []string) map[string]Rel
 			Serves:     serves,
 			Opens:      opens,
 			ServedBy:   keep(servedBy),
-			OpenedBy:   keep(toolsFor(recipes, item.Type)),
+			OpenedBy:   keep(openedBy),
 			Companions: keep(partners),
 		}
 	}

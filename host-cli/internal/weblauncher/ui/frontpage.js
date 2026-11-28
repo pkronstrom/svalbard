@@ -508,6 +508,18 @@ function closeReader() {
   note(byId("reader-status"), "");
 }
 
+// appAddress opens a launch path in the running app at url. {origin} in the
+// path is the app server's origin, escaped as a query value, as the drive's
+// apps.LaunchURL fills it in: an app handed a file's URL needs it absolute.
+function appAddress(url, path) {
+  if (!path.includes("{origin}")) return url + path;
+  try {
+    return url + path.replaceAll("{origin}", encodeURIComponent(new URL(url).origin));
+  } catch {
+    return url;
+  }
+}
+
 function readerURL(address) {
   try {
     const url = new URL(address);
@@ -672,7 +684,7 @@ function renderItem() {
         controls.append(node("code", "", link.url));
         continue;
       }
-      const address = item.savedPath ? savedAddress(item, link.url) : link.url + (launchPath || item.launchPath || "");
+      const address = item.savedPath ? savedAddress(item, link.url) : appAddress(link.url, launchPath || item.launchPath || "");
       if (!reading && item.view === "reader") reading = showReader(item.label, address, item.icon);
       const label = reading ? "New tab" : link.label;
       controls.append(externalLink(label, address));

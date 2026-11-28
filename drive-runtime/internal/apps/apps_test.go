@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -23,6 +24,38 @@ func TestLaunchURLJoinsPathUnderApp(t *testing.T) {
 		if err != nil || got != want {
 			t.Errorf("LaunchURL(%q) = %q, %v; want %q", path, got, err, want)
 		}
+	}
+}
+
+func TestLaunchURLFillsInOrigin(t *testing.T) {
+	launch := "index.html#/load?data_url={origin}%2Fdata%2Fmy%2520data%25231.sqlite&data_format=sqlite"
+	want := "http://localhost:8084/apps/sqliteviz/index.html#/load?data_url=http%3A%2F%2Flocalhost%3A8084%2Fdata%2Fmy%2520data%25231.sqlite&data_format=sqlite"
+	if got, err := LaunchURL("http://localhost:8084", "sqliteviz", launch); err != nil || got != want {
+		t.Errorf("LaunchURL = %q, %v; want %q", got, err, want)
+	}
+}
+
+// {origin} is always the server's own, escaped, so a launch path can't use
+// it to point the page at another host.
+func TestLaunchURLOriginStaysOnServer(t *testing.T) {
+	for _, launch := range []string{
+		"{origin}",
+		"{origin}/x",
+		"{origin}//evil.example/",
+		"{origin}%2F%2Fevil.example",
+		"index.html#{origin}@evil.example",
+	} {
+		got, err := LaunchURL("http://localhost:8083", "sqliteviz", launch)
+		if err != nil {
+			continue
+		}
+		u, perr := url.Parse(got)
+		if perr != nil || u.Scheme != "http" || u.Host != "localhost:8083" || !strings.HasPrefix(got, "http://localhost:8083/apps/sqliteviz/") {
+			t.Errorf("LaunchURL(%q) = %q; want it on localhost:8083 under the app", launch, got)
+		}
+	}
+	if got, err := LaunchURL("http://localhost:8083", "sqliteviz", "{origin}%2F..%2F.svalbard"); err == nil {
+		t.Errorf("LaunchURL with a .. after {origin} = %q; want an error", got)
 	}
 }
 
