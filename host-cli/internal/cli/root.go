@@ -425,8 +425,6 @@ func newInitCommand() *cobra.Command {
 	return cmd
 }
 
-// initWithoutWizard creates a vault from flags, with the same result the
-// wizard produces for the same choices.
 // printSuggestions prints the tools and companions that go with the added
 // items and that desired does not hold yet.
 func printSuggestions(out io.Writer, cat *catalog.Catalog, desired, added []string) {
@@ -439,6 +437,8 @@ func printSuggestions(out io.Writer, cat *catalog.Catalog, desired, added []stri
 	}
 }
 
+// initWithoutWizard creates a vault from flags, with the same result the
+// wizard produces for the same choices.
 func initWithoutWizard(cmd *cobra.Command, args []string, presetName string, add []string) error {
 	if len(args) == 0 {
 		return fmt.Errorf("init --preset needs the vault path: svalbard init <path> --preset <name>")

@@ -76,8 +76,9 @@ const OriginPlaceholder = "{origin}"
 // path is joined under the app's folder as written, so its query, fragment
 // and percent-escapes reach the app unchanged. A path that could lead
 // anywhere else is refused: absolute, with a scheme or host, with a ".."
-// segment (escaped or not, in any part), or with spaces, control
-// characters or backslashes, which browsers read as slashes.
+// segment in the app-relative path (escaped or not; URLs carried inside the
+// query are not inspected, the handler confines every request), or with
+// spaces, control characters or backslashes, which browsers read as slashes.
 //
 // {origin} in a launch path becomes base, escaped as a query value, before
 // the path is checked: an app handed a file's URL in its query needs it

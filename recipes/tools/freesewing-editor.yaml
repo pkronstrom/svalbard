@@ -25,7 +25,7 @@ build:
   network: true
   steps:
     - exec: npm
-      args: [ci, --prefix, "{builder}", --no-audit, --no-fund]
+      args: [ci, --prefix, "{builder}", --no-audit, --no-fund, --ignore-scripts]
     - exec: node
       args: ["{builder}/build.mjs", "{output_dir}"]
     - verify: "{output_dir}"

@@ -9,7 +9,6 @@ import (
 	"runtime"
 	"strings"
 	"testing"
-	"testing/fstest"
 )
 
 //go:embed embedded/recipes embedded/presets
@@ -135,9 +134,30 @@ func builderFilesFrom(builders fs.FS, name string) (fs.FS, error) {
 	if info.IsDir() {
 		return fs.Sub(builders, name)
 	}
-	data, err := fs.ReadFile(builders, name)
-	if err != nil {
-		return nil, fmt.Errorf("builder %q: %w", name, err)
+	return singleFile{FS: builders, name: name}, nil
+}
+
+// singleFile shows one file of an FS and nothing else, so a single-file
+// builder copies as a one-file tree.
+type singleFile struct {
+	fs.FS
+	name string
+}
+
+func (s singleFile) Open(name string) (fs.File, error) {
+	if name != "." && name != s.name {
+		return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrNotExist}
 	}
-	return fstest.MapFS{name: {Data: data, Mode: info.Mode()}}, nil
+	return s.FS.Open(name)
+}
+
+func (s singleFile) ReadDir(name string) ([]fs.DirEntry, error) {
+	if name != "." {
+		return nil, &fs.PathError{Op: "readdir", Path: name, Err: fs.ErrNotExist}
+	}
+	info, err := fs.Stat(s.FS, s.name)
+	if err != nil {
+		return nil, err
+	}
+	return []fs.DirEntry{fs.FileInfoToDirEntry(info)}, nil
 }
