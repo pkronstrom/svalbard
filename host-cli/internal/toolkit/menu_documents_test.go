@@ -210,6 +210,7 @@ func TestMenuHasNoRowForARecipeWithNothingToRun(t *testing.T) {
 
 	// A database opens in SQLiteViz, so it is listed once that is installed.
 	withViewer := append(entries, manifest.RealizedEntry{ID: "sqliteviz", Type: "app", RelativePath: "apps/sqliteviz"})
+	recipes["sqliteviz"] = catalog.Item{ID: "sqliteviz", Type: "app", Opens: []catalog.OpenSpec{{Type: "sqlite"}}}
 	if db := oneRow(t, generatedMenu(t, withViewer, recipes), "fimea"); db.Action != "apps" || db.Args["app"] != "sqliteviz" {
 		t.Errorf("database row = %+v", db)
 	}
