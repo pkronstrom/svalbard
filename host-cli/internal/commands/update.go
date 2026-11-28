@@ -88,6 +88,11 @@ func AvailableUpdates(cat *catalog.Catalog, m manifest.Manifest) []PlanItem {
 // with replace it is deleted first, for vaults without room for both.
 func UpdateVault(ctx context.Context, root string, cat *catalog.Catalog, ids []string, replace bool, onProgress ...apply.ProgressFunc) error {
 	slog.Info("update vault", "root", root, "ids", ids, "replace", replace)
+	ctx, release, err := LockVault(ctx, root)
+	if err != nil {
+		return err
+	}
+	defer release()
 	mPath := filepath.Join(root, "manifest.yaml")
 	m, err := manifest.Load(mPath)
 	if err != nil {
@@ -168,7 +173,12 @@ func installedAsRecipe(recipe catalog.Item, entries []manifest.RealizedEntry) bo
 // version is unknown, without downloading anything: the ids given, or every
 // such item when ids is empty. An item whose recipe pins a checksum that the
 // installed file does not have is returned in differing and left unknown.
-func MarkCurrent(root string, cat *catalog.Catalog, ids []string) (marked, differing []string, err error) {
+func MarkCurrent(ctx context.Context, root string, cat *catalog.Catalog, ids []string) (marked, differing []string, err error) {
+	_, release, err := LockVault(ctx, root)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer release()
 	mPath := filepath.Join(root, "manifest.yaml")
 	m, err := manifest.Load(mPath)
 	if err != nil {

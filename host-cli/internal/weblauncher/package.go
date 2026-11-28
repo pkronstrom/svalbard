@@ -372,3 +372,10 @@ func CleanBundle(dir string) error {
 	defer root.Close()
 	return cleanBundleDirs(root)
 }
+
+// AtlasFiles returns the atlas page's own files: fonts, engravings and the
+// survey mark, for other local pages that share its look.
+func AtlasFiles() fs.FS {
+	ui, _ := fs.Sub(payload, "ui")
+	return ui
+}

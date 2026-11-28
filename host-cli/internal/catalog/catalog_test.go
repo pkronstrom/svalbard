@@ -976,3 +976,56 @@ func TestEmbeddedChecksumPinsAreWellFormed(t *testing.T) {
 		t.Fatal("expected some recipes to carry checksum pins")
 	}
 }
+
+func TestBuiltinPresetsHaveLabels(t *testing.T) {
+	cat, err := NewEmbeddedCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, region := range []string{"default", "finland"} {
+		for _, p := range cat.PresetsForRegion(region) {
+			if p.Label == "" {
+				t.Errorf("%s has no label", p.Name)
+			}
+		}
+	}
+	for name, want := range map[string]string{"default-128": "Scholar", "default-2tb": "Repository", "finland-128": "Scholar", "default-2": "Essentials"} {
+		if p, _ := cat.PresetByName(name); p.Label != want {
+			t.Errorf("%s label = %q, want %q", name, p.Label, want)
+		}
+	}
+}
+
+func TestRegionFilesDescribeRegions(t *testing.T) {
+	cat := NewTestCatalog(t)
+	info, ok := cat.RegionInfo("finland")
+	if !ok || info.Label != "Finnish material" || info.Description == "" {
+		t.Fatalf("finland: %+v %v", info, ok)
+	}
+	if _, ok := cat.RegionInfo("default"); ok {
+		t.Fatal("the default region has no region file, yet one was found")
+	}
+	for _, p := range cat.PresetsForRegion("finland") {
+		if p.Kind == "region" {
+			t.Fatalf("a region file was listed as an edition: %s", p.Name)
+		}
+	}
+	if !slices.Equal(cat.Regions(), []string{"default", "finland"}) {
+		t.Fatalf("regions %v", cat.Regions())
+	}
+}
+
+func TestBuiltinRegionsAreDescribed(t *testing.T) {
+	cat, err := NewEmbeddedCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, region := range cat.Regions() {
+		if region == "default" {
+			continue
+		}
+		if info, ok := cat.RegionInfo(region); !ok || info.Label == "" {
+			t.Errorf("region %s has no region file with a label", region)
+		}
+	}
+}

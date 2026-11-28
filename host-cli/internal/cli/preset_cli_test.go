@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"context"
 	"io"
 	"os"
 	"path/filepath"
@@ -61,7 +62,7 @@ func TestUserPresetCLIFlow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := commands.InitVaultWithOptions(vault, nil, "", "", nil); err != nil {
+	if err := commands.InitVaultWithOptions(context.Background(), vault, nil, "", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	pack, err := cat.ResolvePreset("tools-base")
@@ -123,7 +124,7 @@ func TestBrokenUserPresetIsSkippedWithWarning(t *testing.T) {
 
 	// Naming the skipped preset explains why it is unavailable.
 	vault := t.TempDir()
-	if err := commands.InitVaultWithOptions(vault, nil, "", "", nil); err != nil {
+	if err := commands.InitVaultWithOptions(context.Background(), vault, nil, "", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	for _, args := range [][]string{

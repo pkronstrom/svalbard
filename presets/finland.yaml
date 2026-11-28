@@ -1,0 +1,8 @@
+# Describes the finland region: its editions extend the same-size default
+# edition with Finnish material. The page offers it as an addition to any
+# edition that has a finland-<size> counterpart.
+name: finland
+kind: region
+label: Finnish material
+description: Finnish encyclopedias, guides and maps on top of the edition
+sources: []

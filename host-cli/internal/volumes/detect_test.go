@@ -4,6 +4,7 @@ package volumes
 
 import (
 	"os"
+	"path/filepath"
 	"testing"
 )
 
@@ -87,5 +88,20 @@ func TestNetworkFSTypes(t *testing.T) {
 		if !networkFSTypes[fs] {
 			t.Errorf("expected %q to be in networkFSTypes", fs)
 		}
+	}
+}
+
+func TestInspectReportsTheFilesystem(t *testing.T) {
+	dir := t.TempDir()
+	info, err := Inspect(filepath.Join(dir, "not", "made", "yet"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.FSType == "" || info.FSID == "" || info.FreeBytes <= 0 || info.MountPoint == "" {
+		t.Fatalf("info %+v", info)
+	}
+	again, _ := Inspect(dir)
+	if again.FSID != info.FSID {
+		t.Fatalf("one filesystem, two ids: %q %q", info.FSID, again.FSID)
 	}
 }

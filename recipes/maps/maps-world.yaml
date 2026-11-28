@@ -1,0 +1,13 @@
+id: maps-world
+type: zim
+display_group: maps
+tags:
+- navigation
+- basemap
+depth: standard
+size_gb: 77.7
+url_pattern: https://download.kiwix.org/zim/maps/maps_en_all_{date}.zim
+description: OpenStreetMap vector map of the whole world with place search, viewed in kiwix-serve
+license:
+  id: ODbL-1.0
+  attribution: OpenStreetMap contributors; packed by openZIM maps2zim

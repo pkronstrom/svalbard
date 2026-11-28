@@ -61,6 +61,11 @@ func IndexVault(root string, force bool, w io.Writer, onProgress func(IndexProgr
 // searchable articles. It preserves prior sources until each replacement has
 // been fully extracted and its identity has been rechecked.
 func IndexVaultContext(ctx context.Context, root string, force bool, w io.Writer, onProgress func(IndexProgress)) error {
+	ctx, releaseVault, err := LockVault(ctx, root)
+	if err != nil {
+		return err
+	}
+	defer releaseVault()
 	if err := ctx.Err(); err != nil {
 		return err
 	}

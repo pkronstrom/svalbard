@@ -1,5 +1,6 @@
 name: default-64
-description: Region-neutral reference, trades, and practical guides for a 64GB USB stick
+label: Pioneer
+description: Region-neutral reference, trades, maker docs, and practical guides for a 64GB USB stick
 target_size_gb: 64
 region: default
 extends:
@@ -22,11 +23,9 @@ sources:
 - stackexchange-amateur-radio
 - stackexchange-earthscience
 - stackexchange-crafts
-# ── Books (moved up from 32) ──
+# ── Books ──
 - wikibooks-en
 # ── Reference & learning ──
-- wikipedia-en-simple
-- wikivoyage-en
 - phet-en
 - zimi-almanac
 # ── Programming docs ──
@@ -61,3 +60,19 @@ sources:
 - drawio
 - minipaint
 - jscad-web
+# ── Maker & embedded docs ──
+- kicad-docs
+- raspberry-pi-pico-docs
+- micropython-docs
+- freesewing-docs
+- stackexchange-3dprinting
+- stackexchange-woodworking
+- stackexchange-arduino
+- stackexchange-raspberrypi
+# ── Linux reference ──
+- arch-wiki
+- man-pages
+# ── Medical ──
+- cdc-travelers-health
+- librepathology
+- openstax-nursing

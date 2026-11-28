@@ -1,40 +1,11 @@
 package main
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
-	"os"
 	"os/exec"
 	"strings"
-	"time"
-
-	"github.com/godbus/dbus/v5"
 )
-
-func initialiseTray() error { return nil }
-
-func checkDesktop() error {
-	if os.Getenv("DBUS_SESSION_BUS_ADDRESS") == "" {
-		return fmt.Errorf("no desktop D-Bus session")
-	}
-	conn, err := dbus.ConnectSessionBus()
-	if err != nil {
-		return err
-	}
-	defer conn.Close()
-	var owner bool
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-	defer cancel()
-	err = conn.BusObject().CallWithContext(ctx, "org.freedesktop.DBus.NameHasOwner", 0, "org.kde.StatusNotifierWatcher").Store(&owner)
-	if err != nil {
-		return err
-	}
-	if !owner {
-		return fmt.Errorf("the desktop has no system tray")
-	}
-	return nil
-}
 
 func mountedVolume(root string) (volume, error) {
 	if _, err := exec.LookPath("udisksctl"); err != nil {

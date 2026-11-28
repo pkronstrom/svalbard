@@ -1,4 +1,5 @@
 name: default-2
+label: Essentials
 description: Universal bugout kit — core survival, medical, and reference for a 2GB USB stick
 target_size_gb: 2
 region: default
@@ -13,6 +14,7 @@ sources:
 # ── Reference ──
 - wikiciv
 - cd3wd
+- wikipedia-en-top-mini
 # ── Medical ──
 - wikipedia-en-medicine-mini
 - who-basic-emergency-care
@@ -25,8 +27,7 @@ sources:
 - based-cooking
 - grimgrains
 - usda-nutrition
-# ── Practical ──
+# ── Survival & practical ──
+- army-survival-manuals
 - zimgit-knots
 - restarters
-# ── Reference ──
-- wikipedia-en-top-mini

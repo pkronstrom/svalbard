@@ -1,6 +1,7 @@
 package commands
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"testing"
@@ -76,7 +77,7 @@ func TestInitVaultWithOptionsDoesNotOverwriteExistingManifest(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := InitVaultWithOptions(dir, []string{"item"}, "preset", "eu", []string{"linux-arm64"}); err == nil {
+	if err := InitVaultWithOptions(context.Background(), dir, []string{"item"}, "preset", "eu", []string{"linux-arm64"}); err == nil {
 		t.Fatal("InitVaultWithOptions succeeded with an existing manifest")
 	}
 	after, err := os.ReadFile(path)

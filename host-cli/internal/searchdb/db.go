@@ -8,6 +8,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"iter"
+	"net/url"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -95,6 +97,26 @@ CREATE TABLE IF NOT EXISTS embeddings (
 );
 CREATE INDEX IF NOT EXISTS idx_embeddings_article ON embeddings(article_id);
 `
+
+// OpenReadOnly opens an existing search database for reading only: it
+// neither creates nor migrates anything, so looking at a vault never
+// changes its index. Methods that write fail.
+func OpenReadOnly(path string) (*DB, error) {
+	absolute, err := filepath.Abs(path)
+	if err != nil {
+		return nil, err
+	}
+	uri := url.URL{Scheme: "file", Path: filepath.ToSlash(absolute), RawQuery: "mode=ro"}
+	db, err := sql.Open("sqlite3", uri.String())
+	if err != nil {
+		return nil, fmt.Errorf("searchdb: open %s: %w", path, err)
+	}
+	if err := db.Ping(); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("searchdb: open %s: %w", path, err)
+	}
+	return &DB{db: db}, nil
+}
 
 // Open opens (or creates) the search database at path and ensures the schema exists.
 func Open(path string) (*DB, error) {

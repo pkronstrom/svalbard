@@ -1,0 +1,12 @@
+id: wiktionary-sv
+type: zim
+display_group: reference
+tags:
+- language
+depth: comprehensive
+size_gb: 0.51
+url_pattern: https://download.kiwix.org/zim/wiktionary/wiktionary_sv_all_nopic_{date}.zim
+description: Swedish Wiktionary (Wiktionary på svenska)
+license:
+  id: CC-BY-SA-3.0
+  attribution: Wiktionary contributors

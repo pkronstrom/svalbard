@@ -188,7 +188,8 @@ type PreviewImage struct {
 // Preset represents a named collection of source references.
 type Preset struct {
 	Name         string   `yaml:"name"`
-	Kind         string   `yaml:"kind,omitempty"`
+	Label        string   `yaml:"label,omitempty"` // the edition name people see, such as "Scholar"
+	Kind         string   `yaml:"kind,omitempty"`  // empty for an edition; "pack", or "region" for a region's description
 	Region       string   `yaml:"region"`
 	DisplayGroup string   `yaml:"display_group,omitempty"`
 	Description  string   `yaml:"description,omitempty"`
@@ -416,7 +417,7 @@ func (c *Catalog) Packs() []Preset {
 func (c *Catalog) PresetsForRegion(region string) []Preset {
 	var result []Preset
 	for _, p := range c.presets {
-		if p.Kind == "pack" {
+		if p.Kind == "pack" || p.Kind == "region" {
 			continue
 		}
 		if strings.HasPrefix(p.Name, "test-") {
@@ -433,11 +434,19 @@ func (c *Catalog) PresetsForRegion(region string) []Preset {
 	return result
 }
 
+// RegionInfo returns the region file that describes region: a preset of
+// kind "region" named after it, whose label and description say what the
+// region's editions add.
+func (c *Catalog) RegionInfo(region string) (Preset, bool) {
+	p, ok := c.presets[region]
+	return p, ok && p.Kind == "region"
+}
+
 // Regions returns the distinct sorted region strings from non-pack, non-test presets.
 func (c *Catalog) Regions() []string {
 	seen := make(map[string]bool)
 	for _, p := range c.presets {
-		if p.Kind == "pack" {
+		if p.Kind == "pack" || p.Kind == "region" {
 			continue
 		}
 		if strings.HasPrefix(p.Name, "test-") {
@@ -455,10 +464,14 @@ func (c *Catalog) Regions() []string {
 	return regions
 }
 
-// PresetNames returns a sorted list of all preset names.
+// PresetNames returns the sorted names of presets and packs; region files
+// are left out.
 func (c *Catalog) PresetNames() []string {
 	names := make([]string, 0, len(c.presets))
-	for name := range c.presets {
+	for name, p := range c.presets {
+		if p.Kind == "region" {
+			continue // describes a region; not something to start a vault from
+		}
 		names = append(names, name)
 	}
 	sort.Strings(names)

@@ -1,56 +1,42 @@
 name: default-32
-description: Region-neutral survival, medical, and repair essentials for a 32GB USB stick
+label: Expedition
+description: Region-neutral survival, medical, repair, and local AI essentials for a 32GB USB stick
 target_size_gb: 32
 region: default
 extends:
+  - default-16
   - tools-base
 sources:
-- web-launcher
 # ── Reference ──
-- wikipedia-en-top-nopic
 - natural-earth
 - devhints
+- cia-world-factbook
 # ── Medical ──
-- wikimed
-- who-basic-emergency-care
-- zimgit-medicine
-- fas-military-medicine
-- nhs-medicines
 - medlineplus
 - quick-guides-medicine
 - stackexchange-medicalsciences
 - wikivet
 # ── Food & water ──
-- zimgit-water
-- zimgit-food-preparation
-- based-cooking
-- grimgrains
-- usda-nutrition
 - stackexchange-cooking
 - stackexchange-homebrew
+- foss-cooking
+- public-domain-recipes
 # ── Practical & repair ──
 - ifixit
-- restarters
-- zimgit-knots
-- zimgit-post-disaster
-- wikiciv
 - permacomputing
-- cd3wd
-- appropedia
 - lowtech-magazine
 - 100-rabbits
 - gardenology
+- energypedia
+- last-codex
+- electronics-from-scrap
+# ── Preparedness ──
+- beready-uk
 # ── Q&A ──
-- stackexchange-survival
 - stackexchange-diy
 - stackexchange-sustainability
 - stackexchange-mechanics
 - stackexchange-bicycles
-# ── Practical ──
-- last-codex
-- beready-uk
-- foss-cooking
-- public-domain-recipes
 # ── Vehicles ──
 - army-tm-9-8000
 - army-tm-9-2700

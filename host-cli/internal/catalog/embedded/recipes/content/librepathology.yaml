@@ -5,7 +5,7 @@ tags:
 - medicine
 - pathology
 depth: comprehensive
-size_gb: 0.076
+size_gb: 0.095
 url_pattern: https://download.kiwix.org/zim/other/librepathology_en_all_maxi_{date}.zim
 description: Libre Pathology — open pathology reference with tissue morphology and diagnostic criteria
 license:

@@ -1,17 +1,14 @@
 package cli
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"io"
 	"path/filepath"
-	"strings"
 	"sync"
 
 	"github.com/pkronstrom/svalbard/host-cli/internal/apply"
 	"github.com/pkronstrom/svalbard/host-cli/internal/catalog"
-	"github.com/pkronstrom/svalbard/host-cli/internal/commands"
 	"github.com/pkronstrom/svalbard/host-cli/internal/manifest"
 	"github.com/pkronstrom/svalbard/tui"
 	"github.com/spf13/cobra"
@@ -78,33 +75,6 @@ func applyLines(w io.Writer) apply.ProgressFunc {
 		last[ev.ID] = line
 		fmt.Fprintf(w, "%s: %s\n", ev.ID, line)
 	}
-}
-
-// applyAndIndex reconciles the vault and then runs its configured indexing,
-// the same two steps the wizard and the TUI plan screen run.
-func applyAndIndex(ctx context.Context, vaultRoot string, cat *catalog.Catalog, out io.Writer, videos ...commands.VideoIndexOptions) error {
-	if err := commands.ApplyVault(ctx, vaultRoot, cat, applyLines(out)); err != nil {
-		return err
-	}
-	return indexAfter(ctx, vaultRoot, "Apply", out, videos...)
-}
-
-// indexAfter runs the vault's configured indexing after a completed apply or
-// update, named by what, and reports the whole operation done.
-func indexAfter(ctx context.Context, vaultRoot, what string, out io.Writer, videos ...commands.VideoIndexOptions) error {
-	m, err := manifest.Load(filepath.Join(vaultRoot, "manifest.yaml"))
-	if err != nil {
-		return fmt.Errorf("loading applied manifest: %w", err)
-	}
-	var video commands.VideoIndexOptions
-	if len(videos) > 0 {
-		video = videos[0]
-	}
-	if err := commands.RunConfiguredIndexWithVideos(ctx, vaultRoot, m.Desired.Options.IndexStrategy, out, nil, nil, video); err != nil {
-		return fmt.Errorf("%s completed but indexing failed: %w", strings.ToLower(what), err)
-	}
-	fmt.Fprintln(out, what+" complete")
-	return nil
 }
 
 // sizeOf estimates the size of the catalog recipes among ids on a vault that

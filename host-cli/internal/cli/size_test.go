@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"io"
 	"testing"
 
@@ -20,7 +21,7 @@ func TestSizeEstimatesCountPerPlatformRecipesOncePerVaultPlatform(t *testing.T) 
 		t.Fatal("kiwix-serve fixture needs a platforms map")
 	}
 	vault := t.TempDir()
-	if err := commands.InitVaultWithOptions(vault, []string{"kiwix-serve"}, "", "", []string{"macos-arm64", "linux-x86_64"}); err != nil {
+	if err := commands.InitVaultWithOptions(context.Background(), vault, []string{"kiwix-serve"}, "", "", []string{"macos-arm64", "linux-x86_64"}); err != nil {
 		t.Fatal(err)
 	}
 	sourceSize := func(groups []hosttui.PackGroup) float64 {

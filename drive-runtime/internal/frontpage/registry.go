@@ -160,12 +160,7 @@ func (d *dashboard) lifecycle(w http.ResponseWriter, r *http.Request) {
 	if input.Action == "close" && d.desktop != nil && d.draining && d.prepared && d.terminals == 0 {
 		d.mu.Unlock()
 		writeJSON(w, map[string]string{"message": "Dashboard closed. Use the operating system’s Eject command."})
-		d.desktop.mu.Lock()
-		stop := d.desktop.stop
-		d.desktop.mu.Unlock()
-		if stop != nil {
-			stop()
-		}
+		d.desktop.Stop()
 		return
 	}
 	var keys []string

@@ -1,14 +1,18 @@
 name: default-256
-description: Region-neutral expanded archive with sciences, video guides, and a local AI starter for a 256GB drive
+label: Polymath
+description: Region-neutral expanded archive with sciences, pictured top articles, preparedness video, and 16–24GB-class local AI for a 256GB drive
 target_size_gb: 256
 region: default
 extends:
   - default-128
-  - ai/harnesses
-  - ai/artifacts
-  - ai/models-8gb-ram
   - ai/models-16gb-ram
+  - ai/models-24gb-ram
 sources:
+# ── Pictures for the most-used articles ──
+- wikipedia-en-top-maxi
+- wikipedia-en-medicine-compact
+# ── Dictionary ──
+- wiktionary-en
 # ── Books ──
 - gutenberg-en-lcc-t
 - makeityourself
@@ -18,27 +22,14 @@ sources:
 - libretexts-physics
 - libretexts-math
 - libretexts-statistics
+- libretexts-geosciences
 - stackexchange-math
 - stackexchange-chemistry
 - stackexchange-biology
 - stackexchange-engineering
-# ── Preparedness & video ──
-- urban-prepper
-- s2-underground
-- lrn-self-reliance
-- ted-electricity
-- ted-farming
-# ── Preparedness & sciences (moved up from 128) ──
-- stackexchange-gis
-- trueprepper
-- ready-gov
-- energypedia
-- libretexts-geosciences
 - stackexchange-physics
-# ── Video & learning ──
-- ted-gardening
-- ted-plants
-- ted-agriculture
-- ted-food
-- ted-weather
-- learn-ai-anywhere
+# ── Preparedness ──
+- ready-gov
+- trueprepper
+# ── Preparedness video ──
+- urban-prepper
