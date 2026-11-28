@@ -2,13 +2,13 @@ package inspect
 
 import (
 	"database/sql"
-	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 
 	_ "github.com/ncruces/go-sqlite3/driver"
+	"github.com/pkronstrom/svalbard/drive-runtime/internal/sqlitefts"
 )
 
 // SourceInfo describes a single content source on the drive.
@@ -206,7 +206,7 @@ func Databases(driveRoot string) ([]DatabaseInfo, error) {
 
 // listSQLiteTables opens a SQLite database read-only and returns table names.
 func listSQLiteTables(path string) ([]string, error) {
-	db, err := sql.Open("sqlite3", fmt.Sprintf("file:%s?mode=ro", path))
+	db, err := sql.Open("sqlite3", sqlitefts.ReadOnlyDSN(path))
 	if err != nil {
 		return nil, err
 	}
@@ -232,7 +232,7 @@ func listSQLiteTables(path string) ([]string, error) {
 // listGeoPackageLayers returns the tables a GeoPackage lists as its contents
 // (features and attributes), not its own metadata or spatial index tables.
 func listGeoPackageLayers(path string) ([]string, error) {
-	db, err := sql.Open("sqlite3", fmt.Sprintf("file:%s?mode=ro", path))
+	db, err := sql.Open("sqlite3", sqlitefts.ReadOnlyDSN(path))
 	if err != nil {
 		return nil, err
 	}

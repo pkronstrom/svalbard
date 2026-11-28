@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	_ "github.com/ncruces/go-sqlite3/driver" // register sqlite3 driver
+	"github.com/pkronstrom/svalbard/drive-runtime/internal/sqlitefts"
 )
 
 // TableSchema describes one table in a SQLite database.
@@ -259,7 +260,7 @@ func resolvePath(driveRoot, database string) (string, error) {
 // openReadOnly opens a SQLite database in read-only mode. Read-only mode does
 // not stop ATTACH or VACUUM INTO; Execute refuses those before opening.
 func openReadOnly(dbPath string) (*sql.DB, error) {
-	dsn := fmt.Sprintf("file:%s?mode=ro", dbPath)
+	dsn := sqlitefts.ReadOnlyDSN(dbPath)
 	db, err := sql.Open("sqlite3", dsn)
 	if err != nil {
 		return nil, fmt.Errorf("opening database: %w", err)

@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 
 	_ "github.com/ncruces/go-sqlite3/driver"
+	"github.com/pkronstrom/svalbard/drive-runtime/internal/sqlitefts"
 )
 
 // openSearchDB opens search.db in read-only mode using ncruces/go-sqlite3
@@ -13,7 +14,7 @@ import (
 // built on top of it provides keyword, hybrid, and read operations.
 func openSearchDB(driveRoot string) (*sql.DB, error) {
 	dbPath := filepath.Join(driveRoot, "data", "search.db")
-	db, err := sql.Open("sqlite3", fmt.Sprintf("file:%s?mode=ro", dbPath))
+	db, err := sql.Open("sqlite3", sqlitefts.ReadOnlyDSN(dbPath))
 	if err != nil {
 		return nil, fmt.Errorf("opening search.db: %w", err)
 	}

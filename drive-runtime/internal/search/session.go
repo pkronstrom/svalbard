@@ -17,6 +17,7 @@ import (
 	"github.com/pkronstrom/svalbard/drive-runtime/internal/netutil"
 	"github.com/pkronstrom/svalbard/drive-runtime/internal/search/engine"
 	"github.com/pkronstrom/svalbard/drive-runtime/internal/search/server"
+	"github.com/pkronstrom/svalbard/drive-runtime/internal/sqlitefts"
 	"github.com/pkronstrom/svalbard/drive-runtime/internal/workspace"
 )
 
@@ -73,7 +74,7 @@ func newSession(ctx context.Context, driveRoot string, opener func(string) error
 		return nil, fmt.Errorf("search index not found. run 'svalbard index' to build it")
 	}
 
-	db, err := sql.Open("sqlite3", fmt.Sprintf("file:%s?mode=ro", dbPath))
+	db, err := sql.Open("sqlite3", sqlitefts.ReadOnlyDSN(dbPath))
 	if err != nil {
 		return nil, fmt.Errorf("opening search.db: %w", err)
 	}
