@@ -17,6 +17,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
+	"github.com/pkronstrom/svalbard/host-cli/internal/catalog"
 	"github.com/pkronstrom/svalbard/host-cli/internal/manifest"
 )
 
@@ -135,7 +136,7 @@ func writeSkills(root string, entries []manifest.RealizedEntry, skills fs.FS) (S
 		if !recipe.IsDir() || realized[recipe.Name()] {
 			continue
 		}
-		dir := filepath.Join(root, TypeDirs["skills"], recipe.Name())
+		dir := filepath.Join(root, catalog.TypeDirs["skills"], recipe.Name())
 		if _, err := os.Lstat(dir); err != nil {
 			continue
 		}

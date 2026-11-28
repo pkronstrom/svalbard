@@ -521,17 +521,17 @@ func TestGenerateHumanizesLabels(t *testing.T) {
 }
 
 func TestTypeDirsExported(t *testing.T) {
-	// Verify TypeDirs contains expected mappings.
+	// Verify catalog.TypeDirs contains expected mappings.
 	expected := map[string]string{
 		"zim": "zim", "pmtiles": "maps", "pdf": "books", "epub": "books",
 		"gguf": "models", "binary": "bin", "app": "apps",
 	}
 	for k, v := range expected {
-		got, ok := TypeDirs[k]
+		got, ok := catalog.TypeDirs[k]
 		if !ok {
-			t.Errorf("TypeDirs missing key %q", k)
+			t.Errorf("catalog.TypeDirs missing key %q", k)
 		} else if got != v {
-			t.Errorf("TypeDirs[%q] = %q, want %q", k, got, v)
+			t.Errorf("catalog.TypeDirs[%q] = %q, want %q", k, got, v)
 		}
 	}
 }
@@ -597,7 +597,7 @@ func TestExtractEmbeddedBinariesFallsBackGracefully(t *testing.T) {
 }
 
 func TestDraftModelsAreInstalledSeparatelyWithoutChatActions(t *testing.T) {
-	if got := TypeDirs["gguf-mtp"]; got != "models/draft" {
+	if got := catalog.TypeDirs["gguf-mtp"]; got != "models/draft" {
 		t.Fatalf("draft directory = %q, want models/draft", got)
 	}
 	stubRuntimeBinarySources(t)

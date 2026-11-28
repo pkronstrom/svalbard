@@ -16,7 +16,6 @@ import (
 	"github.com/pkronstrom/svalbard/host-cli/internal/catalog"
 	"github.com/pkronstrom/svalbard/host-cli/internal/downloader"
 	"github.com/pkronstrom/svalbard/host-cli/internal/manifest"
-	"github.com/pkronstrom/svalbard/host-cli/internal/toolkit"
 )
 
 const (
@@ -73,7 +72,7 @@ func buildOSMExtract(root string, recipe catalog.Item, _ *catalog.Catalog, opts 
 	if _, err := runToolCommand(ctx, root, workdir, BaseToolsImage, "pmtiles", args); err != nil {
 		return nil, err
 	}
-	output := filepath.Join(root, toolkit.TypeDirs[recipe.Type], recipe.ID+".pmtiles")
+	output := filepath.Join(root, catalog.TypeDirs[recipe.Type], recipe.ID+".pmtiles")
 	if err := os.MkdirAll(filepath.Dir(output), 0o755); err != nil {
 		return nil, err
 	}
@@ -90,7 +89,7 @@ func buildOSMExtract(root string, recipe catalog.Item, _ *catalog.Catalog, opts 
 	checksum, _ := downloader.ComputeSHA256(output)
 	return []manifest.RealizedEntry{{
 		ID: recipe.ID, Type: recipe.Type, Filename: filepath.Base(output),
-		RelativePath: filepath.Join(toolkit.TypeDirs[recipe.Type], filepath.Base(output)),
+		RelativePath: filepath.Join(catalog.TypeDirs[recipe.Type], filepath.Base(output)),
 		SizeBytes:    info.Size(), ChecksumSHA256: checksum, SourceStrategy: "build",
 	}}, nil
 }

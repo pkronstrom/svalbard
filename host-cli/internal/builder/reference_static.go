@@ -14,7 +14,6 @@ import (
 	"github.com/pkronstrom/svalbard/host-cli/internal/catalog"
 	"github.com/pkronstrom/svalbard/host-cli/internal/downloader"
 	"github.com/pkronstrom/svalbard/host-cli/internal/manifest"
-	"github.com/pkronstrom/svalbard/host-cli/internal/toolkit"
 )
 
 type fimeaCode struct {
@@ -85,7 +84,7 @@ func buildReferenceStatic(root string, recipe catalog.Item, _ *catalog.Catalog, 
 	if err := xml.Unmarshal(data, &registry); err != nil {
 		return nil, fmt.Errorf("reference-static %s: parse XML: %w", recipe.ID, err)
 	}
-	output := filepath.Join(root, toolkit.TypeDirs[recipe.Type], recipe.ID+".sqlite")
+	output := filepath.Join(root, catalog.TypeDirs[recipe.Type], recipe.ID+".sqlite")
 	if err := os.MkdirAll(filepath.Dir(output), 0o755); err != nil {
 		return nil, err
 	}
@@ -99,7 +98,7 @@ func buildReferenceStatic(root string, recipe catalog.Item, _ *catalog.Catalog, 
 	checksum, _ := downloader.ComputeSHA256(output)
 	return []manifest.RealizedEntry{{
 		ID: recipe.ID, Type: recipe.Type, Filename: filepath.Base(output),
-		RelativePath: filepath.Join(toolkit.TypeDirs[recipe.Type], filepath.Base(output)),
+		RelativePath: filepath.Join(catalog.TypeDirs[recipe.Type], filepath.Base(output)),
 		SizeBytes:    info.Size(), ChecksumSHA256: checksum, SourceStrategy: "build",
 	}}, nil
 }

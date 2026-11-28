@@ -17,7 +17,6 @@ import (
 
 	"github.com/pkronstrom/svalbard/host-cli/internal/catalog"
 	"github.com/pkronstrom/svalbard/host-cli/internal/manifest"
-	"github.com/pkronstrom/svalbard/host-cli/internal/toolkit"
 )
 
 // mtkClasses names the topographic database's feature classes in Finnish
@@ -154,7 +153,7 @@ func joinTopoTiles(ctx context.Context, root string, recipe catalog.Item, workdi
 	if len(tiles) == 0 {
 		return nil, fmt.Errorf("mml-topo %s: no features in the area", recipe.ID)
 	}
-	output := filepath.Join(root, toolkit.TypeDirs[recipe.Type], recipe.ID+".pmtiles")
+	output := filepath.Join(root, catalog.TypeDirs[recipe.Type], recipe.ID+".pmtiles")
 	if err := os.MkdirAll(filepath.Dir(output), 0o755); err != nil {
 		return nil, err
 	}

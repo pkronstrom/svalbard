@@ -15,7 +15,6 @@ import (
 	"github.com/pkronstrom/svalbard/host-cli/internal/catalog"
 	"github.com/pkronstrom/svalbard/host-cli/internal/downloader"
 	"github.com/pkronstrom/svalbard/host-cli/internal/manifest"
-	"github.com/pkronstrom/svalbard/host-cli/internal/toolkit"
 )
 
 // buildPipeline executes a sequence of build steps defined in recipe.Build.Steps.
@@ -29,7 +28,7 @@ func buildPipeline(root string, recipe catalog.Item, _ *catalog.Catalog, opts Op
 		return nil, fmt.Errorf("pipeline %s: no build steps defined", recipe.ID)
 	}
 
-	typeDir := toolkit.TypeDirs[recipe.Type]
+	typeDir := catalog.TypeDirs[recipe.Type]
 
 	// Compute output path.
 	outputDir := filepath.Join(root, typeDir, recipe.ID)

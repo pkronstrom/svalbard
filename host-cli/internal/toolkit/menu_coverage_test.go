@@ -68,7 +68,7 @@ var supportOnlyRecipes = map[string][]string{
 // supported platform. Checksums are left out on purpose: with one, every
 // recipe would add the Verify Checksums row and pass the guard through it.
 func installedEntries(item catalog.Item) []manifest.RealizedEntry {
-	dir := TypeDirs[item.Type]
+	dir := catalog.TypeDirs[item.Type]
 	entry := func(rel string) manifest.RealizedEntry {
 		return manifest.RealizedEntry{ID: item.ID, Type: item.Type, Filename: path.Base(rel), RelativePath: filepath.FromSlash(rel)}
 	}

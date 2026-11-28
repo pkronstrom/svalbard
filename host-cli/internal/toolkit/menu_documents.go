@@ -99,7 +99,7 @@ func documentItems(entries []manifest.RealizedEntry, recipes map[string]catalog.
 			ids = append(ids, e.ID)
 		}
 		docs.count++
-		typeDir := TypeDirs[e.Type]
+		typeDir := catalog.TypeDirs[e.Type]
 		if rel, err := filepath.Rel(filepath.Join(typeDir, e.ID), e.RelativePath); err == nil && rel != "." && filepath.IsLocal(rel) {
 			docs.collection = true
 			docs.path = e.ID

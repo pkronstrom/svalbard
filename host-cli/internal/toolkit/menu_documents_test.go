@@ -98,8 +98,8 @@ func TestMenuListsEachDocumentRecipeOnceUnderDocuments(t *testing.T) {
 		"who-basic-emergency-care": {ID: "who-basic-emergency-care", Type: "pdf", Description: "WHO Basic Emergency Care — open-access triage",
 			Menu: &catalog.MenuSpec{Label: "WHO Basic Emergency Care"}},
 		"army-tm-9-8000": {ID: "army-tm-9-8000", Type: "pdf", Description: "US Army TM 9-8000 Principles of Automotive Vehicles (1985) — engines, fuel and brakes"},
-		"ifixit": {ID: "ifixit", Type: "zim", Description: "Repair guides"},
-		"wikem":  {ID: "wikem", Type: "zim", Description: "Emergency medicine wiki"},
+		"ifixit":         {ID: "ifixit", Type: "zim", Description: "Repair guides"},
+		"wikem":          {ID: "wikem", Type: "zim", Description: "Emergency medicine wiki"},
 	}
 	rows := generatedMenu(t, entries, recipes)
 

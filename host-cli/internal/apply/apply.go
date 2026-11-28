@@ -926,7 +926,7 @@ func fetchAndRecordForPlatform(ctx context.Context, root, id string, recipe cata
 }
 
 func fetchAndRecordAt(ctx context.Context, root, id string, recipe catalog.Item, dlURL, platform string, onProgress downloader.ProgressFunc) (manifest.RealizedEntry, error) {
-	typeDir := toolkit.TypeDirs[recipe.Type]
+	typeDir := catalog.TypeDirs[recipe.Type]
 	if isPlatformIORecipe(recipe) {
 		var err error
 		typeDir, err = platformIODestination(dlURL, platform)
@@ -951,6 +951,11 @@ func fetchAndRecordAt(ctx context.Context, root, id string, recipe catalog.Item,
 	}
 	if bareBinary {
 		filename = id
+	}
+	// A file goes inside its type's folder: never above the vault, and never
+	// beside manifest.yaml at its top.
+	if typeDir == "" || !filepath.IsLocal(filename) {
+		return manifest.RealizedEntry{}, fmt.Errorf("%s: %s of type %q would be stored outside its folder in the vault", id, filename, recipe.Type)
 	}
 	destPath := filepath.Join(root, typeDir, filename)
 
@@ -1047,7 +1052,7 @@ func isPlatformIORecipe(recipe catalog.Item) bool {
 
 func buildItem(ctx context.Context, root, id string, recipe catalog.Item) (manifest.RealizedEntry, error) {
 	family := recipe.Build.Family
-	typeDir := toolkit.TypeDirs[recipe.Type]
+	typeDir := catalog.TypeDirs[recipe.Type]
 	filename := recipe.Filename
 	if filename == "" && recipe.Build != nil {
 		filename = id + "." + recipe.Type

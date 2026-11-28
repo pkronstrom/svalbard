@@ -884,3 +884,30 @@ func TestPythonRepairJobsRebuildAVenvOfAnOlderLayout(t *testing.T) {
 		t.Errorf("a venv being removed queued: %v", jobs)
 	}
 }
+
+// The write site refuses a destination outside the vault or at its top
+// level, whatever the catalog let through.
+func TestFetchRefusesDestinationOutsideVault(t *testing.T) {
+	useMockHTTPResponses(t, map[string]string{"/a.bin": "payload"})
+	for name, recipe := range map[string]catalog.Item{
+		"parent filename":     {ID: "x", Type: "zim", URL: "https://h.example/a.bin", Filename: "../outside.bin"},
+		"type with no folder": {ID: "x", Type: "manifest", URL: "https://h.example/a.bin", Filename: "manifest.yaml"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			parent := t.TempDir()
+			root := filepath.Join(parent, "vault")
+			if err := os.MkdirAll(root, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			_, err := fetchAndRecord(context.Background(), root, recipe.ID, recipe, recipe.URL, nil)
+			if err == nil || !strings.Contains(err.Error(), "vault") {
+				t.Fatalf("err = %v, want a refusal naming the vault", err)
+			}
+			for _, p := range []string{filepath.Join(parent, "outside.bin"), filepath.Join(root, "outside.bin"), filepath.Join(root, "manifest.yaml")} {
+				if _, err := os.Stat(p); err == nil {
+					t.Errorf("%s was written", p)
+				}
+			}
+		})
+	}
+}

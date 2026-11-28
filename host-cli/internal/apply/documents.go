@@ -35,7 +35,7 @@ import (
 // documents that did arrive stay recorded, so the next apply fetches only the
 // rest.
 func assembleDocuments(ctx context.Context, root, id string, recipe catalog.Item, realized []manifest.RealizedEntry, onProgress downloader.ProgressFunc) ([]manifest.RealizedEntry, error) {
-	typeDir, ok := toolkit.TypeDirs[recipe.Type]
+	typeDir, ok := catalog.TypeDirs[recipe.Type]
 	if !ok {
 		return realized, fmt.Errorf("type %q has no directory for documents", recipe.Type)
 	}
@@ -296,7 +296,7 @@ func (d DocumentDiff) Any() bool {
 // DiffDocuments compares a collection's expected documents with its realized
 // entries. It reads neither the vault nor the network, so a plan can show it.
 func DiffDocuments(recipe catalog.Item, set catalog.DocumentSet, realized []manifest.RealizedEntry) DocumentDiff {
-	dir := filepath.Join(toolkit.TypeDirs[recipe.Type], recipe.ID)
+	dir := filepath.Join(catalog.TypeDirs[recipe.Type], recipe.ID)
 	have := make(map[string]manifest.RealizedEntry, len(realized))
 	for _, entry := range realized {
 		if rel, ok := collectionRelPath(dir, entry.RelativePath); ok {
@@ -340,7 +340,7 @@ func DiffDocuments(recipe catalog.Item, set catalog.DocumentSet, realized []mani
 // collection: a file recorded inside <type dir>/<id>/. It lets a vault be
 // read on a computer that does not have the collection's definition.
 func IsCollectionEntry(entry manifest.RealizedEntry) bool {
-	typeDir, ok := toolkit.TypeDirs[entry.Type]
+	typeDir, ok := catalog.TypeDirs[entry.Type]
 	if !ok {
 		return false
 	}
@@ -455,7 +455,7 @@ func removeCollectionDirs(root string, removed []manifest.RealizedEntry) {
 		if !IsCollectionEntry(entry) {
 			continue
 		}
-		os.RemoveAll(filepath.Join(root, toolkit.TypeDirs[entry.Type], entry.ID))
+		os.RemoveAll(filepath.Join(root, catalog.TypeDirs[entry.Type], entry.ID))
 		os.RemoveAll(filepath.Join(root, ".staging", "documents", entry.ID))
 		if err := removeRecipeCopy(root, entry.ID); err != nil {
 			slog.Warn("removing the vault's recipe copy", "id", entry.ID, "error", err)

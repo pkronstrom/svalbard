@@ -15,7 +15,6 @@ import (
 	"github.com/pkronstrom/svalbard/host-cli/internal/catalog"
 	"github.com/pkronstrom/svalbard/host-cli/internal/downloader"
 	"github.com/pkronstrom/svalbard/host-cli/internal/manifest"
-	"github.com/pkronstrom/svalbard/host-cli/internal/toolkit"
 )
 
 // The forest-habitats family classifies LUKE's multi-source national forest
@@ -125,7 +124,7 @@ func buildForestHabitats(root string, recipe catalog.Item, _ *catalog.Catalog, o
 		return nil, fmt.Errorf("forest-habitats %s: %w", recipe.ID, err)
 	}
 
-	output := filepath.Join(root, toolkit.TypeDirs[recipe.Type], recipe.ID+".pmtiles")
+	output := filepath.Join(root, catalog.TypeDirs[recipe.Type], recipe.ID+".pmtiles")
 	if err := os.MkdirAll(filepath.Dir(output), 0o755); err != nil {
 		return nil, err
 	}

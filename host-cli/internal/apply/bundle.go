@@ -23,7 +23,6 @@ import (
 	"github.com/pkronstrom/svalbard/host-cli/internal/catalog"
 	"github.com/pkronstrom/svalbard/host-cli/internal/downloader"
 	"github.com/pkronstrom/svalbard/host-cli/internal/manifest"
-	"github.com/pkronstrom/svalbard/host-cli/internal/toolkit"
 )
 
 // assembleBundle downloads each pinned source of a recipe's bundle, checks its
@@ -31,7 +30,7 @@ import (
 // files are copied as they are. The tree is assembled in staging and moved into
 // place only when every source succeeded; the downloads are deleted afterwards.
 func assembleBundle(ctx context.Context, root, id string, recipe catalog.Item, onProgress downloader.ProgressFunc) (manifest.RealizedEntry, error) {
-	typeDir, ok := toolkit.TypeDirs[recipe.Type]
+	typeDir, ok := catalog.TypeDirs[recipe.Type]
 	if !ok {
 		return manifest.RealizedEntry{}, fmt.Errorf("%s: type %q has no directory for a bundle", id, recipe.Type)
 	}

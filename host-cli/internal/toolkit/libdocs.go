@@ -41,7 +41,7 @@ func EmbeddedLibraryDocs() fs.FS { return libraryDocTree() }
 // libraryDocsDir is where a js-lib recipe's quickstarts go, beside its
 // archive: lib/js/<id>/docs/, the folder the drive's index reads.
 func libraryDocsDir(id string) string {
-	return path.Join(TypeDirs[catalog.LibraryType], id, "docs")
+	return path.Join(catalog.TypeDirs[catalog.LibraryType], id, "docs")
 }
 
 // writeLibraryDocs writes into lib/js/<id>/docs/ of each realized js-lib
@@ -73,7 +73,7 @@ func writeLibraryDocs(root string, entries []manifest.RealizedEntry, recipes map
 			return fmt.Errorf("library docs of %s: %w", entry.ID, err)
 		}
 	}
-	base := filepath.Join(root, filepath.FromSlash(TypeDirs[catalog.LibraryType]))
+	base := filepath.Join(root, filepath.FromSlash(catalog.TypeDirs[catalog.LibraryType]))
 	children, err := os.ReadDir(base)
 	if err != nil {
 		if os.IsNotExist(err) {

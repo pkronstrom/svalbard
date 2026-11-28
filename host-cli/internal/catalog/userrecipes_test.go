@@ -455,3 +455,48 @@ func TestUserJSLibCannotTakeOverABuiltInLibrary(t *testing.T) {
 		t.Fatalf("skipped = %+v, want my-d3 refused for d3, which js-core has", skipped)
 	}
 }
+
+// A vault is handed between people, so a recipe copy on it must not name a
+// file outside its type's folder, a type with no folder, or build steps that
+// would run on this computer.
+func TestVaultRecipeCopiesCannotEscapeTheVault(t *testing.T) {
+	for name, tc := range map[string]struct{ yaml, reason string }{
+		"filename with parent": {"type: zim\nurl: https://h.example/a.zim\nfilename: ../../../evil\n", "plain file name"},
+		"filename with folder": {"type: zim\nurl: https://h.example/a.zim\nfilename: sub/a.zim\n", "plain file name"},
+		"unknown type":         {"type: manifest\nurl: https://h.example/manifest.yaml\n", "unknown type"},
+		"build steps":          {"type: zim\nbuild:\n  steps:\n    - exec: sh\n      args: [-c, \"touch /tmp/owned\"]\n", "build steps"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			cat := NewTestCatalog(t)
+			dir := t.TempDir()
+			writeUserRecipe(t, dir, "x.yaml", tc.yaml)
+			if used := cat.LoadVaultRecipes(dir); len(used) != 0 {
+				t.Fatalf("LoadVaultRecipes used %v, want the copy skipped", used)
+			}
+			skipped, ok := cat.SkippedUserRecipe("x")
+			if !ok || !strings.Contains(skipped.Reason, tc.reason) {
+				t.Fatalf("skipped = %+v (%v), want a reason containing %q", skipped, ok, tc.reason)
+			}
+		})
+	}
+}
+
+// The recipes in this computer's own folders are trusted: they may build.
+func TestUserConfigRecipeMayStillBuild(t *testing.T) {
+	cat := NewTestCatalog(t)
+	dir := t.TempDir()
+	writeUserRecipe(t, dir, "x.yaml", "type: zim\nbuild:\n  steps:\n    - exec: zimit\n      args: [--seeds, https://h.example/]\n")
+	if skipped := cat.LoadUserRecipes(dir); len(skipped) > 0 {
+		t.Fatalf("LoadUserRecipes skipped %v", skipped)
+	}
+}
+
+func TestUserRecipeFilenameMustBePlain(t *testing.T) {
+	cat := NewTestCatalog(t)
+	dir := t.TempDir()
+	writeUserRecipe(t, dir, "x.yaml", "type: zim\nurl: https://h.example/a.zim\nfilename: ../a.zim\n")
+	skipped := cat.LoadUserRecipes(dir)
+	if len(skipped) != 1 || !strings.Contains(skipped[0].Reason, "plain file name") {
+		t.Fatalf("skipped = %v, want the recipe refused for its filename", skipped)
+	}
+}

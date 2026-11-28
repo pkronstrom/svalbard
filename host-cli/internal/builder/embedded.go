@@ -7,7 +7,6 @@ import (
 
 	"github.com/pkronstrom/svalbard/host-cli/internal/catalog"
 	"github.com/pkronstrom/svalbard/host-cli/internal/manifest"
-	"github.com/pkronstrom/svalbard/host-cli/internal/toolkit"
 )
 
 // embeddedMarker marks a directory whose contents host-cli writes from files
@@ -17,7 +16,7 @@ const embeddedMarker = ".svalbard-embedded"
 // buildEmbedded realizes a recipe whose contents ship inside host-cli: it
 // creates <type dir>/<id>/ with a marker and downloads nothing.
 func buildEmbedded(root string, recipe catalog.Item, _ *catalog.Catalog, _ Options) ([]manifest.RealizedEntry, error) {
-	typeDir, ok := toolkit.TypeDirs[recipe.Type]
+	typeDir, ok := catalog.TypeDirs[recipe.Type]
 	if !ok {
 		return nil, fmt.Errorf("embedded %s: type %q has no vault directory", recipe.ID, recipe.Type)
 	}

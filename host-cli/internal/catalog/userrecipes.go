@@ -221,7 +221,7 @@ func prepareUserRecipe(item *Item, baseDir string, resolve bool) string {
 		return prepareUserLibraries(item)
 	}
 	if len(item.Documents) == 0 {
-		return prepareUserDownload(item)
+		return prepareUserDownload(item, !resolve)
 	}
 	if item.URL != "" || item.URLPattern != "" || len(item.Platforms) > 0 || len(item.Bundle) > 0 || item.Build != nil {
 		return "a user recipe takes documents only, not url, url_pattern, platforms, bundle or build"
@@ -288,14 +288,28 @@ func prepareUserRecipe(item *Item, baseDir string, resolve bool) string {
 }
 
 // prepareUserDownload validates any other user recipe: it needs a type and
-// something to download, and is otherwise checked like a built-in one.
-func prepareUserDownload(item *Item) string {
+// something to download, and is otherwise checked like a built-in one. Its
+// file name must stay inside its type's folder. A copy from a vault was
+// written on another computer, so it must also name a type with a folder and
+// carry no build steps, which would run here.
+func prepareUserDownload(item *Item, vaultCopy bool) string {
 	if item.Type == "" {
 		return "no type: set type, or list documents for a collection"
 	}
 	if item.URL == "" && item.URLPattern == "" && len(item.Platforms) == 0 &&
 		len(item.Bundle) == 0 && item.Build == nil && len(item.Packages) == 0 {
 		return "nothing to download: set url, url_pattern, platforms, bundle, build or packages"
+	}
+	if item.Filename != "" && !portableName(item.Filename) {
+		return fmt.Sprintf("filename %q must be a plain file name", item.Filename)
+	}
+	if vaultCopy {
+		if _, ok := TypeDirs[item.Type]; !ok {
+			return fmt.Sprintf("unknown type %q for a recipe copied from a vault", item.Type)
+		}
+		if item.Build != nil {
+			return "a recipe copied from a vault cannot carry build steps"
+		}
 	}
 	return ""
 }

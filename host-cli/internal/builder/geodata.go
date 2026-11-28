@@ -12,7 +12,6 @@ import (
 	"github.com/pkronstrom/svalbard/host-cli/internal/catalog"
 	"github.com/pkronstrom/svalbard/host-cli/internal/downloader"
 	"github.com/pkronstrom/svalbard/host-cli/internal/manifest"
-	"github.com/pkronstrom/svalbard/host-cli/internal/toolkit"
 )
 
 func buildVectorStatic(root string, recipe catalog.Item, _ *catalog.Catalog, opts Options) ([]manifest.RealizedEntry, error) {
@@ -117,7 +116,7 @@ func wfsURL(endpoint string, layer catalog.BuildLayer, config map[string]string)
 }
 
 func buildPMTilesFromGeoJSON(ctx context.Context, root, workdir string, recipe catalog.Item, inputs []string) ([]manifest.RealizedEntry, error) {
-	output := filepath.Join(root, toolkit.TypeDirs[recipe.Type], recipe.ID+".pmtiles")
+	output := filepath.Join(root, catalog.TypeDirs[recipe.Type], recipe.ID+".pmtiles")
 	if err := os.MkdirAll(filepath.Dir(output), 0o755); err != nil {
 		return nil, err
 	}
@@ -146,7 +145,7 @@ func realizedPMTiles(recipe catalog.Item, output string) ([]manifest.RealizedEnt
 	checksum, _ := downloader.ComputeSHA256(output)
 	return []manifest.RealizedEntry{{
 		ID: recipe.ID, Type: recipe.Type, Filename: filepath.Base(output),
-		RelativePath: filepath.Join(toolkit.TypeDirs[recipe.Type], filepath.Base(output)),
+		RelativePath: filepath.Join(catalog.TypeDirs[recipe.Type], filepath.Base(output)),
 		SizeBytes:    info.Size(), ChecksumSHA256: checksum, SourceStrategy: "build",
 	}}, nil
 }

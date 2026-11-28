@@ -17,7 +17,6 @@ import (
 	"github.com/pkronstrom/svalbard/host-cli/internal/downloader"
 	"github.com/pkronstrom/svalbard/host-cli/internal/manifest"
 	"github.com/pkronstrom/svalbard/host-cli/internal/resolver"
-	"github.com/pkronstrom/svalbard/host-cli/internal/toolkit"
 )
 
 // isGeoPackageZip reports whether a recipe downloads a GeoPackage packed in a
@@ -49,7 +48,7 @@ func installGeoPackageZip(ctx context.Context, root, id string, recipe catalog.I
 	if zipName == "" {
 		zipName = filenameFromURL(dlURL)
 	}
-	typeDir := toolkit.TypeDirs[recipe.Type]
+	typeDir := catalog.TypeDirs[recipe.Type]
 	staging := filepath.Join(root, ".staging", "gpkg", id)
 	defer os.RemoveAll(staging)
 

@@ -56,27 +56,6 @@ func loadRuntimeBinaries() (map[string]string, error) {
 	return buildDriveRuntimeBinaries()
 }
 
-// TypeDirs maps content types to their destination subdirectories.
-var TypeDirs = map[string]string{
-	"zim":            "zim",
-	"pmtiles":        "maps",
-	"pdf":            "books",
-	"epub":           "books",
-	"gguf":           "models",
-	"gguf-embed":     "models/embed",
-	"gguf-mtp":       "models/draft",
-	"gguf-mmproj":    "models/vision",
-	"binary":         "bin",
-	"app":            "apps",
-	"dataset":        "data",
-	"sqlite":         "data",
-	"gpkg":           "data",
-	"python-venv":    "runtime/python",
-	"python-package": "runtime/python",
-	"skills":         "skills",
-	"js-lib":         "lib/js",
-}
-
 // runtimeConfig mirrors drive-runtime/internal/config.RuntimeConfig.
 // These types are duplicated because host-cli and drive-runtime are separate
 // Go modules. Keep in sync with drive-runtime/internal/config/config.go.

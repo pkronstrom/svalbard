@@ -31,7 +31,7 @@ func WriteDocumentsMetadata(root string, entries []manifest.RealizedEntry, recip
 	defined := make(map[string]map[string]catalog.Document)
 	out := make(map[string]DocumentMetadata)
 	for _, entry := range entries {
-		typeDir, ok := TypeDirs[entry.Type]
+		typeDir, ok := catalog.TypeDirs[entry.Type]
 		if !ok {
 			continue
 		}
