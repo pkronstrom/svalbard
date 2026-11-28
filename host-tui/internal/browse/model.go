@@ -27,6 +27,9 @@ type Config struct {
 	// ResolveDeps returns the dependencies a selection requires; nil skips
 	// dependency resolution.
 	ResolveDeps func(selectedIDs map[string]bool) (autoDeps map[string]bool, missingIDs []string)
+	// Companions returns the recipes that go with id; toggling id on
+	// pre-ticks them. Nil pre-ticks nothing.
+	Companions func(id string) []string
 }
 
 // PresetOption mirrors wizard.PresetOption for Browse's preset cycling.
@@ -44,6 +47,7 @@ type Model struct {
 	readOnly   bool
 	saveFunc   func(ids []string) error
 	resolve    func(map[string]bool) (map[string]bool, []string)
+	companions *tui.CompanionTicker
 
 	// Save prompt
 	showSavePrompt bool
@@ -80,6 +84,7 @@ func New(cfg Config) Model {
 		initialIDs: initialIDs,
 		readOnly:   cfg.SaveDesired == nil,
 		saveFunc:   cfg.SaveDesired,
+		companions: tui.NewCompanionTicker(cfg.Companions),
 		keys:       tui.DefaultKeyMap(),
 	}
 	if !m.readOnly {
@@ -124,8 +129,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 
 		// Let tree picker handle navigation/toggle first.
+		before := m.picker.UserSelection()
 		result := m.picker.UpdateWithResult(msg)
 		if result == tui.UpdateToggled {
+			m.companions.Apply(&m.picker, before)
 			m.recalcDeps()
 		}
 		if result != tui.UpdateNone {

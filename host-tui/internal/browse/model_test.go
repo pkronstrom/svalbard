@@ -371,3 +371,24 @@ func TestBrowseAddsAMissingDependencyWithoutAskingToSave(t *testing.T) {
 		t.Fatal("leaving without edits asked to save")
 	}
 }
+
+func TestBrowsePackTogglePreticksCompanion(t *testing.T) {
+	m := sizedBrowse(Config{
+		PackGroups:  samplePackGroups(),
+		FreeGB:      500,
+		SaveDesired: func([]string) error { return nil },
+		Companions: func(id string) []string {
+			if id == "osm-planet" {
+				return []string{"wiki-en"}
+			}
+			return nil
+		},
+	})
+	result, _ := m.Update(tea.KeyMsg{Type: tea.KeyDown}) // the "OpenStreetMap" pack
+	m = result.(Model)
+	result, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{' '}})
+	m = result.(Model)
+	if got := m.picker.UserSelection(); !got["osm-planet"] || !got["wiki-en"] {
+		t.Errorf("selection = %v, want osm-planet and its companion wiki-en", got)
+	}
+}

@@ -827,6 +827,7 @@ func buildWizardConfig(prefillPath string, warn io.Writer) (hosttui.WizardConfig
 		ResolveDeps: func(selectedIDs map[string]bool) (map[string]bool, []string) {
 			return cat.ResolveDepsChecked(selectedIDs)
 		},
+		Companions: cat.Companions,
 		ForPlatforms: func(platforms []string) ([]hosttui.PresetOption, []hosttui.PackGroup) {
 			return wizardCatalog(cat, platforms)
 		},
@@ -888,6 +889,7 @@ func wizardCatalog(cat *catalog.Catalog, platforms []string) ([]hosttui.PresetOp
 				Strategy:    item.Strategy,
 				Description: item.Description,
 				SizeGB:      item.SizeGBFor(platforms),
+				Notes:       commands.RelationLines(cat, item.ID),
 			})
 		}
 		pg.Packs = append(pg.Packs, pack)
@@ -915,6 +917,7 @@ func wizardCatalog(cat *catalog.Catalog, platforms []string) ([]hosttui.PresetOp
 			Strategy:    item.Strategy,
 			Description: item.Description,
 			SizeGB:      item.SizeGBFor(platforms),
+			Notes:       commands.RelationLines(cat, item.ID),
 		})
 	}
 	if len(loose) > 0 {
@@ -950,6 +953,7 @@ func buildDashboardDeps(vaultFlag string, wizConfig *hosttui.WizardConfig) *host
 		deps.PackGroups = wizConfig.PackGroups
 		deps.Presets = wizConfig.Presets
 		deps.ResolveDeps = wizConfig.ResolveDeps
+		deps.Companions = wizConfig.Companions
 		if wizConfig.ForPlatforms != nil {
 			// Browse estimates sizes for the open vault's platforms.
 			if root, err := ResolveVaultRoot(vaultFlag); err == nil {

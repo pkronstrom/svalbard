@@ -548,3 +548,22 @@ func TestPackPickerLiveViewportReservesWrappedValidation(t *testing.T) {
 		t.Fatal("repair did not restore ordinary visible-row budget")
 	}
 }
+
+func TestPackPickerPackToggleTicksCompanions(t *testing.T) {
+	m := newPackPicker(packPickerConfig{
+		groups: samplePackGroups(),
+		freeGB: 64,
+		companions: func(id string) []string {
+			if id == "wikiciv" {
+				return []string{"osm-finland"}
+			}
+			return nil
+		},
+	})
+	m.width, m.height = 80, 30
+	m = sendKey(m, "j") // the "core" pack
+	m = sendKey(m, " ")
+	if got := m.picker.UserSelection(); !got["wikiciv"] || !got["osm-finland"] {
+		t.Errorf("selection = %v, want wikiciv and its companion osm-finland", got)
+	}
+}

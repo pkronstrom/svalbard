@@ -139,6 +139,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			explicitIDs: m.explicitIDs,
 			freeGB:      m.freeGB,
 			resolveDeps: m.config.ResolveDeps,
+			companions:  m.config.Companions,
 		})
 		return m.sizeActiveModel()
 
@@ -201,6 +202,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			explicitIDs: m.explicitIDs,
 			freeGB:      m.freeGB,
 			resolveDeps: m.config.ResolveDeps,
+			companions:  m.config.Companions,
 		})
 		return m.sizeActiveModel()
 

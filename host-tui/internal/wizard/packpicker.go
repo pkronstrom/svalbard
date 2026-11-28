@@ -25,12 +25,14 @@ type packPickerConfig struct {
 	explicitIDs map[string]bool
 	freeGB      float64
 	resolveDeps DepResolver
+	companions  func(id string) []string
 }
 
 // packPickerModel is the Bubble Tea sub-model for the pack picker sub-screen.
 type packPickerModel struct {
 	picker      tui.TreePicker
 	resolveDeps DepResolver
+	companions  *tui.CompanionTicker
 	missingIDs  []string
 	width       int
 	height      int
@@ -48,6 +50,7 @@ func newPackPicker(cfg packPickerConfig) packPickerModel {
 	m := packPickerModel{
 		picker:      tp,
 		resolveDeps: cfg.resolveDeps,
+		companions:  tui.NewCompanionTicker(cfg.companions),
 	}
 	m.recalcDeps()
 	return m
@@ -86,8 +89,10 @@ func (m packPickerModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case tea.KeyMsg:
 		// Let the shared picker handle navigation/toggle.
+		before := m.picker.UserSelection()
 		result := m.picker.UpdateWithResult(msg)
 		if result == tui.UpdateToggled {
+			m.companions.Apply(&m.picker, before)
 			m.recalcDeps()
 		}
 		if result != tui.UpdateNone {
