@@ -46,8 +46,7 @@ func zimRecipe(name, sourceURL string) catalog.Item {
 			Output:    name + ".zim",
 			Steps: []catalog.BuildStep{
 				{
-					Exec:        "zimit",
-					DockerImage: "ghcr.io/openzim/zimit:latest",
+					Exec: "zimit",
 					Args: []string{
 						"--seeds", "{source_url}",
 						"--name", name,
@@ -61,6 +60,25 @@ func zimRecipe(name, sourceURL string) catalog.Item {
 			},
 		},
 	}
+}
+
+// zimNameFree refuses a crawl name that is a catalog recipe's id, or that an
+// installed item other than an earlier crawl of the same name holds: the
+// crawl would take over the id and leave that item's files unmanaged. cat may
+// be nil when no catalog is at hand.
+func zimNameFree(m manifest.Manifest, cat *catalog.Catalog, name string) error {
+	if cat != nil {
+		if _, ok := cat.RecipeByID(name); ok {
+			return fmt.Errorf("%q is a recipe in the catalog; pick another name with --name", name)
+		}
+	}
+	crawl := filepath.Join("zim", name+".zim")
+	for _, e := range m.Realized.Entries {
+		if e.ID == name && filepath.Clean(e.RelativePath) != crawl {
+			return fmt.Errorf("%q is already installed on this vault; pick another name with --name", name)
+		}
+	}
+	return nil
 }
 
 // ZimOptions tunes how a site is turned into a ZIM.
@@ -87,6 +105,19 @@ func BuildZim(ctx context.Context, vaultRoot, sourceURL string, opts ZimOptions,
 		}
 	}
 
+	mPath := filepath.Join(vaultRoot, "manifest.yaml")
+	m, err := manifest.Load(mPath)
+	if err != nil {
+		return "", err
+	}
+	cat, err := catalog.LoadCatalog()
+	if err != nil {
+		return "", err
+	}
+	if err := zimNameFree(m, cat, name); err != nil {
+		return "", err
+	}
+
 	var entries []manifest.RealizedEntry
 	if opts.Videos {
 		entries, err = buildWithVideos(ctx, vaultRoot, sourceURL, name, opts.Quality, onStatus)
@@ -99,9 +130,9 @@ func BuildZim(ctx context.Context, vaultRoot, sourceURL string, opts ZimOptions,
 		return "", err
 	}
 
-	mPath := filepath.Join(vaultRoot, "manifest.yaml")
-	m, err := manifest.Load(mPath)
-	if err != nil {
+	// Read again: the crawl took long, but the vault lock kept other
+	// changes out.
+	if m, err = manifest.Load(mPath); err != nil {
 		return "", err
 	}
 	_ = AddItems(&m, []string{name})

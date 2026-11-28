@@ -1,8 +1,12 @@
 package commands
 
 import (
+	"context"
+	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/pkronstrom/svalbard/host-cli/internal/manifest"
 )
 
 func TestDefaultZimName(t *testing.T) {
@@ -45,7 +49,9 @@ func TestZimRecipeShape(t *testing.T) {
 		t.Fatalf("expected 2 build steps, got %+v", item.Build)
 	}
 	exec := item.Build.Steps[0]
-	if exec.Exec != "zimit" || exec.DockerImage != "ghcr.io/openzim/zimit:latest" {
+	// No image of its own: the pipeline picks the browser tools image for
+	// zimit and refuses any other.
+	if exec.Exec != "zimit" || exec.DockerImage != "" {
 		t.Errorf("unexpected exec step: %+v", exec)
 	}
 	joined := strings.Join(exec.Args, " ")
@@ -60,5 +66,41 @@ func TestZimRecipeShape(t *testing.T) {
 	}
 	if item.Build.Output != "lowtech.zim" {
 		t.Errorf("Output = %q, want lowtech.zim", item.Build.Output)
+	}
+}
+
+// A crawl named like a catalog recipe, or like another installed item,
+// would take over that item's id and orphan its files.
+func TestBuildZimRefusesAnIDInUse(t *testing.T) {
+	for name, tc := range map[string]struct {
+		opts      ZimOptions
+		installed manifest.RealizedEntry
+	}{
+		"catalog recipe": {opts: ZimOptions{Name: "wikem"}},
+		"installed item": {opts: ZimOptions{Name: "mine"}, installed: manifest.RealizedEntry{ID: "mine", Type: "pdf", RelativePath: "books/mine.pdf"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			root := t.TempDir()
+			m := manifest.New("vault")
+			if tc.installed.ID != "" {
+				m.Realized.Entries = append(m.Realized.Entries, tc.installed)
+			}
+			if err := manifest.Save(filepath.Join(root, "manifest.yaml"), m); err != nil {
+				t.Fatal(err)
+			}
+			_, err := BuildZim(context.Background(), root, "https://wikem.org/", tc.opts, nil)
+			if err == nil || !strings.Contains(err.Error(), "--name") {
+				t.Fatalf("BuildZim = %v, want a refusal that suggests --name", err)
+			}
+		})
+	}
+}
+
+// Crawling the same site again replaces the earlier crawl.
+func TestZimNameMayRepeatAnEarlierCrawl(t *testing.T) {
+	m := manifest.New("vault")
+	m.Realized.Entries = append(m.Realized.Entries, manifest.RealizedEntry{ID: "mysite", Type: "zim", RelativePath: "zim/mysite.zim"})
+	if err := zimNameFree(m, nil, "mysite"); err != nil {
+		t.Fatalf("zimNameFree = %v, want an earlier crawl to be replaceable", err)
 	}
 }
