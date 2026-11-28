@@ -257,3 +257,24 @@ func TestAnItemForOtherPlatformsIsSkippedNotPending(t *testing.T) {
 		t.Errorf("plan on a Linux vault does not download toybox:\n%s", out)
 	}
 }
+
+func TestCatalogRelationLinesNameTheRecipe(t *testing.T) {
+	out, _, err := run(t, "catalog", "freesewing-docs")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "\n  freesewing-docs: Goes with: freesewing-editor") {
+		t.Errorf("relation lines should start with the recipe id:\n%s", out)
+	}
+}
+
+func TestInitAddPrintsSuggestions(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "vault")
+	out, _, err := run(t, "init", root, "--add", "freesewing-docs", "--platform", "macos-arm64")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "Goes with: freesewing-editor (svalbard add freesewing-editor)") {
+		t.Errorf("init --add should suggest the companion:\n%s", out)
+	}
+}

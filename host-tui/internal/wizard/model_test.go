@@ -605,3 +605,35 @@ func TestWizardReviewShowsStorageNoteForTheSelection(t *testing.T) {
 		t.Fatalf("review lacks the note:\n%s", view)
 	}
 }
+
+func TestWizardKeepsDeclinedCompanionAcrossSteps(t *testing.T) {
+	config := testConfig()
+	config.Companions = func(id string) []string {
+		if id == "wikiciv" {
+			return []string{"osm-finland"}
+		}
+		return nil
+	}
+	m := sizedModel(config)
+	updated, _ := m.Update(presetDoneMsg{preset: PresetOption{Name: "p", SourceIDs: []string{}}})
+	m = updated.(Model)
+	// Tick wikiciv (pre-ticks osm-finland), then untick osm-finland: declined.
+	before := m.packPicker.picker.UserSelection()
+	m.packPicker.picker.ReplaceUserSelection([]string{"wikiciv"})
+	m.packPicker.companions.Apply(&m.packPicker.picker, before)
+	before = m.packPicker.picker.UserSelection()
+	m.packPicker.picker.ReplaceUserSelection([]string{"wikiciv", "osm-finland"})
+	m.packPicker.companions.Apply(&m.packPicker.picker, before)
+	before = m.packPicker.picker.UserSelection()
+	m.packPicker.picker.ReplaceUserSelection([]string{"wikiciv"})
+	m.packPicker.companions.Apply(&m.packPicker.picker, before)
+
+	updated, _ = m.Update(reviewBackMsg{})
+	m = updated.(Model)
+	m.packPicker.picker.ReplaceUserSelection(nil)
+	before = m.packPicker.picker.UserSelection()
+	m.packPicker.picker.ReplaceUserSelection([]string{"wikiciv"})
+	if added := m.packPicker.companions.Apply(&m.packPicker.picker, before); len(added) != 0 {
+		t.Errorf("companion declined earlier was ticked again: %v", added)
+	}
+}

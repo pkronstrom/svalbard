@@ -26,6 +26,9 @@ type packPickerConfig struct {
 	freeGB      float64
 	resolveDeps DepResolver
 	companions  func(id string) []string
+	// ticker, when set, carries declined companions across rebuilds of the
+	// picker; otherwise a fresh one is made from companions.
+	ticker *tui.CompanionTicker
 }
 
 // packReservedLines is the height around the tree: shell chrome, the detail
@@ -52,10 +55,14 @@ func newPackPicker(cfg packPickerConfig) packPickerModel {
 		ShowAction: true,
 	})
 
+	ticker := cfg.ticker
+	if ticker == nil {
+		ticker = tui.NewCompanionTicker(cfg.companions)
+	}
 	m := packPickerModel{
 		picker:      tp,
 		resolveDeps: cfg.resolveDeps,
-		companions:  tui.NewCompanionTicker(cfg.companions),
+		companions:  ticker,
 	}
 	m.recalcDeps()
 	return m

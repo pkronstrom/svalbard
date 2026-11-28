@@ -1,6 +1,7 @@
 package catalog
 
 import (
+	"bytes"
 	"fmt"
 	"slices"
 	"sort"
@@ -24,7 +25,15 @@ func (o *OpenSpec) UnmarshalYAML(node *yaml.Node) error {
 	}
 	type plain OpenSpec
 	var p plain
-	if err := node.Decode(&p); err != nil {
+	// Decode through a decoder that rejects unknown keys, so a misspelled
+	// "launch" fails instead of silently opening at the item's root.
+	data, err := yaml.Marshal(node)
+	if err != nil {
+		return err
+	}
+	dec := yaml.NewDecoder(bytes.NewReader(data))
+	dec.KnownFields(true)
+	if err := dec.Decode(&p); err != nil {
 		return err
 	}
 	*o = OpenSpec(p)
@@ -43,7 +52,12 @@ func (c *Catalog) validateRelations() error {
 	sort.Strings(ids)
 	for _, id := range ids {
 		item := c.recipes[id]
+		seenTypes := make(map[string]bool)
 		for _, typ := range item.Serves {
+			if seenTypes[typ] {
+				return fmt.Errorf("recipe %s lists %s twice in serves", id, typ)
+			}
+			seenTypes[typ] = true
 			if other, ok := c.engines[typ]; ok {
 				return fmt.Errorf("recipes %s and %s both serve type %q; a type has one engine", other, id, typ)
 			}
