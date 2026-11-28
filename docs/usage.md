@@ -121,11 +121,13 @@ After `apply`, a vault typically contains:
 
 ### `svalbard launch [status|stop] [--no-open]`
 
-Opens the vault configurator in your browser: a local page for creating a drive, choosing and reading about its contents, and keeping it current. Start a new drive from a preset, or open a drive that is plugged in (or any vault folder), tick what you want, review what will be downloaded and removed, and apply. The page also updates installed items, imports your own files, changes which computers the drive runs on and sets up search.
+Opens the Assembly Room in your browser: a local page for creating a vault and keeping it current. **Create a new vault** chooses where it goes (or leaves that for later), an edition (Essentials for a 2 GB stick up to Repository for 2 TB, optionally with Finnish material), and, if you like, the recipes themselves; Review then shows exactly what will be downloaded and how much space is left before anything is written. **Open existing vault** shows what the vault holds and lets you add or remove recipes, stage updates, add your own files, change the computers it runs on and its search setup.
+
+Changes are staged in a draft kept on this computer, not on the drive: nothing is written until you review them and press Synchronize (or Create vault), and a draft survives closing the page or restarting the server. Each recipe says what will happen to it: installed, add, added for another recipe, remove or update. After writing, the page checks that nothing is left to download and that the search index is built, and on a Mac can eject the drive.
 
 The page's server keeps running after you close the terminal or the tab, so a download carries on; reopening the page picks up its progress. On a desktop a Svalbard icon in the menu bar or tray shows what is running and can stop it. `svalbard launch status` prints the page's address, and `svalbard launch stop` cancels any running work and stops the server; the next apply carries on where it stopped. Set `SVALBARD_NO_TRAY=1` to run without the tray icon.
 
-Only one change runs on a vault at a time. If the terminal, the TUI or the page is already changing a vault, the others say so instead of waiting. When the selection was changed somewhere else after you opened it, the page shows what changed and offers to keep both instead of overwriting it.
+Only one change runs on a vault at a time. If the terminal, the TUI or the page is already changing a vault, the others say so instead of waiting. When the vault's selection was changed somewhere else, such as with `svalbard add`, Synchronize stops, shows what changed and offers to keep both instead of overwriting it.
 
 ### `svalbard init [path]`
 
