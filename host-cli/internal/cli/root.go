@@ -9,7 +9,6 @@ import (
 	"os/signal"
 	"path/filepath"
 	"slices"
-	"sort"
 	"strings"
 	"syscall"
 
@@ -830,99 +829,30 @@ func buildWizardConfig(prefillPath string, warn io.Writer) (hosttui.WizardConfig
 // wizardCatalog lists the presets and pack groups the wizard and browse
 // screens offer, with sizes estimated for a vault that targets platforms.
 func wizardCatalog(cat *catalog.Catalog, platforms []string) ([]hosttui.PresetOption, []hosttui.PackGroup) {
-	// Build preset options for all regions
+	view := commands.BuildCatalogView(cat, nil, platforms)
 	var presetOpts []hosttui.PresetOption
-	for _, region := range cat.Regions() {
-		for _, p := range cat.PresetsForRegion(region) {
-			resolved, err := cat.ResolvePreset(p.Name)
-			if err != nil {
-				continue
-			}
-			presetOpts = append(presetOpts, hosttui.PresetOption{
-				Name:         p.Name,
-				Description:  p.Description,
-				ContentGB:    resolved.ContentSizeGB(platforms),
-				TargetSizeGB: p.TargetSizeGB,
-				Region:       p.Region,
-				SourceIDs:    resolved.Sources,
-				Custom:       p.IsUser(),
-			})
-		}
-	}
-
-	// Build pack groups
-	groupMap := make(map[string]*hosttui.PackGroup)
-	for _, p := range cat.Packs() {
-		resolved, err := cat.ResolvePreset(p.Name)
-		if err != nil {
-			continue
-		}
-		pg, ok := groupMap[p.DisplayGroup]
-		if !ok {
-			pg = &hosttui.PackGroup{Name: p.DisplayGroup}
-			groupMap[p.DisplayGroup] = pg
-		}
-		pack := hosttui.Pack{
-			Name:        p.Name,
-			Description: p.Description,
-		}
-		for _, item := range resolved.Items {
-			pack.Sources = append(pack.Sources, hosttui.PackSource{
-				ID:          item.ID,
-				Type:        item.Type,
-				Strategy:    item.Strategy,
-				Description: item.Description,
-				SizeGB:      item.SizeGBFor(platforms),
-			})
-		}
-		pg.Packs = append(pg.Packs, pack)
-	}
-
-	// Collect IDs that are in packs.
-	inPack := make(map[string]bool)
-	for _, pg := range groupMap {
-		for _, pack := range pg.Packs {
-			for _, src := range pack.Sources {
-				inPack[src.ID] = true
-			}
-		}
-	}
-
-	// Add individual recipes that aren't in any pack.
-	var loose []hosttui.PackSource
-	for _, item := range cat.AllRecipes() {
-		if inPack[item.ID] {
-			continue
-		}
-		loose = append(loose, hosttui.PackSource{
-			ID:          item.ID,
-			Type:        item.Type,
-			Strategy:    item.Strategy,
-			Description: item.Description,
-			SizeGB:      item.SizeGBFor(platforms),
+	for _, p := range view.Presets {
+		presetOpts = append(presetOpts, hosttui.PresetOption{
+			Name: p.Name, Description: p.Description, ContentGB: p.ContentGB,
+			TargetSizeGB: p.TargetGB, Region: p.Region, SourceIDs: p.Items, Custom: p.Custom,
 		})
 	}
-	if len(loose) > 0 {
-		pg, ok := groupMap["Other"]
-		if !ok {
-			pg = &hosttui.PackGroup{Name: "Other"}
-			groupMap["Other"] = pg
-		}
-		pg.Packs = append(pg.Packs, hosttui.Pack{
-			Name:        "individual-items",
-			Description: "Recipes not included in any pack",
-			Sources:     loose,
-		})
-	}
-
 	var packGroups []hosttui.PackGroup
-	for _, pg := range groupMap {
-		packGroups = append(packGroups, *pg)
+	for _, g := range view.Groups {
+		group := hosttui.PackGroup{Name: g.Name}
+		for _, p := range g.Packs {
+			pack := hosttui.Pack{Name: p.Name, Description: p.Description}
+			for _, id := range p.Items {
+				item := view.Items[id]
+				pack.Sources = append(pack.Sources, hosttui.PackSource{
+					ID: item.ID, Type: item.Type, Strategy: item.Strategy,
+					Description: item.Description, SizeGB: item.SizeGB,
+				})
+			}
+			group.Packs = append(group.Packs, pack)
+		}
+		packGroups = append(packGroups, group)
 	}
-	sort.Slice(packGroups, func(i, j int) bool {
-		return packGroups[i].Name < packGroups[j].Name
-	})
-
 	return presetOpts, packGroups
 }
 
