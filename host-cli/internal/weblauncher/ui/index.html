@@ -122,17 +122,26 @@
       </section>
 
       <section id="search-panel" class="page" aria-labelledby="search-title" hidden>
-        <header class="folio-heading welcome"><div><h1 id="search-title">Search the vault</h1><p class="leaf-subtitle">Indexed articles and documents</p></div><img class="chapter-plate" src="/engraving-telescope.webp" width="120" height="80" alt=""></header>
+        <header class="folio-heading welcome"><div><h1 id="search-title">Search the vault</h1><p class="leaf-subtitle">Everything on the drive, and the articles and documents inside it</p></div><img class="chapter-plate" src="/engraving-telescope.webp" width="120" height="80" alt=""></header>
         <div class="search-toolbar">
           <form id="search-form" class="search-form">
             <div class="search-controls">
-              <input id="query" aria-label="Search indexed articles and documents" type="search" maxlength="500" placeholder="Search the vault" required>
+              <input id="query" aria-label="Search the vault" type="search" maxlength="500" placeholder="Search the vault" required>
               <button class="button primary" type="submit">Search</button>
             </div>
           </form>
           <p id="search-status" class="quiet catalog-count" role="status" hidden></p>
         </div>
-        <ol id="search-results" class="results" hidden></ol>
+        <section id="search-items" class="search-section" aria-labelledby="search-items-title" hidden>
+          <h2 id="search-items-title" class="search-section-title">In this vault</h2>
+          <ul id="search-item-rows" class="overview-rows" role="list"></ul>
+        </section>
+        <section id="search-articles" class="search-section" aria-labelledby="search-articles-title" hidden>
+          <h2 id="search-articles-title" class="search-section-title">Inside articles and documents</h2>
+          <p id="search-meaning" class="quiet" hidden></p>
+          <p id="search-articles-status" class="quiet" role="status"></p>
+          <ol id="search-results" class="results" hidden></ol>
+        </section>
       </section>
 
       <section id="details" class="page detail-page" aria-labelledby="item-title" hidden>

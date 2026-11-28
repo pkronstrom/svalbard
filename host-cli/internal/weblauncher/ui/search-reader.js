@@ -67,6 +67,28 @@ async function stopSearchReader(stop) {
   }
 }
 
+// Meaning search starts an embedding model on the drive, which takes a few
+// seconds the first time and holds memory; it is asked for, not assumed.
+let searchMeaning = sessionStorage.getItem("svalbard-search-meaning") === "1";
+
+// itemMatches lists the drive's items whose words hold every term.
+function itemMatches(query) {
+  const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
+  return [...entries.values()].filter(item => terms.every(term => itemSearchText(item).includes(term)));
+}
+
+function meaningControl(available) {
+  const holder = byId("search-meaning");
+  holder.hidden = !available;
+  if (!available) return;
+  const toggle = button(searchMeaning ? "Keyword search only" : "Search by meaning too", "text-button", () => {
+    searchMeaning = !searchMeaning;
+    sessionStorage.setItem("svalbard-search-meaning", searchMeaning ? "1" : "");
+    runSearch();
+  });
+  holder.replaceChildren(searchMeaning ? "Also matching by meaning. " : "Matching words. Meaning search finds related articles; its first search takes a few seconds. ", toggle);
+}
+
 async function runSearch() {
   ++searchRead;
   const query = byId("query").value.trim();
@@ -78,21 +100,36 @@ async function runSearch() {
   const button = byId("search-form").querySelector("button");
   const results = byId("search-results");
   const status = byId("search-status");
-  button.disabled = true;
+  const articleStatus = byId("search-articles-status");
+  // The drive's own items match at once; articles follow from the index.
+  const items = itemMatches(query);
+  byId("search-item-rows").replaceChildren(...items.map(item => overviewRow(item, 3)));
+  byId("search-items").hidden = !items.length;
+  const itemCount = items.length + (items.length === 1 ? " item" : " items");
+  byId("search-articles").hidden = false;
   results.hidden = true;
-  note(status, "Searching…");
+  if (!inventory?.hasSearch) {
+    meaningControl(false);
+    note(articleStatus, "This drive has no search index, so articles and documents are not searched.");
+    note(status, items.length ? itemCount : "Nothing in the vault matches.");
+    return;
+  }
+  button.disabled = true;
+  note(articleStatus, searchMeaning ? "Searching by meaning… the first search starts the model and takes a few seconds." : "Searching…");
+  note(status, itemCount);
   try {
-    const data = await request("/api/search", {query});
+    const data = await request("/api/search", {query, meaning: searchMeaning});
     if (submitted !== searchRequest) return;
     results.replaceChildren(...data.hits.map(searchResult));
     results.hidden = !data.hits.length;
+    meaningControl(data.meaning);
     const count = data.hits.length;
-    const summary = count ? "Showing " + count + (count === 1 ? " result" : " results") : "No matching articles or documents.";
-    note(status, data.status || summary);
+    note(articleStatus, data.status || (count ? "" : "No matching articles or documents."));
+    note(status, itemCount + " · " + count + (count === 1 ? " article" : " articles"));
   } catch (error) {
     if (submitted === searchRequest) {
       shownQuery = "";
-      note(status, error.message, true);
+      note(articleStatus, error.message, true);
     }
   } finally {
     if (submitted === searchRequest) button.disabled = false;

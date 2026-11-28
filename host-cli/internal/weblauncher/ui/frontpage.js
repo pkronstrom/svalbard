@@ -199,7 +199,8 @@ function buildNavigation(data) {
   inventory = data;
   initIndex();
   byId("vault").textContent = data.drive + (data.preset ? " · " + data.preset : "");
-  byId("search-nav").hidden = !data.hasSearch;
+  // Search always finds the drive's items; its articles too when indexed.
+  byId("search-nav").hidden = false;
 
   data.groups.forEach((group, index) => {
     const items = group.items.filter(item => item.kind !== "search");
@@ -267,7 +268,8 @@ function renderHome() {
   const terms = byId("overview-filter").value.trim().toLowerCase().split(/\s+/);
   const query = byId("overview-filter").value.trim();
   const articles = byId("article-search");
-  articles.hidden = !inventory?.hasSearch || !query;
+  articles.hidden = !query;
+  articles.textContent = "Search everything for “" + query + "” →";
   articles.href = "#search?" + new URLSearchParams({q:query});
   const selected = byId("overview-type").value;
   const shown = availableCollections(items);
@@ -753,7 +755,7 @@ function renderRoute() {
   }
   selection = route === "terminal" ? shellItem : entries.get(route);
   articleOpen = Boolean((inventory.hasSearch || selection?.icon === "browse") && params.has("source") && params.has("path") && (route==="read" || (selection?.source===params.get("source") || (selection?.source?.endsWith(".zim") && params.get("source").startsWith(selection.source+"/")))));
-  const inSearch = inventory.hasSearch && (route === "search" || articleOpen);
+  const inSearch = route === "search" || (inventory.hasSearch && articleOpen);
   if (!selection && !inSearch && route !== "overview" && route !== "services") route = "cover";
   // Focus view belongs to a resource; the catalogue and search keep the shell.
   if (!selection && !articleOpen && document.body.classList.contains("reader-focus")) { document.body.classList.remove("reader-focus"); syncFocusLabels(); }
@@ -895,19 +897,18 @@ byId("catalogue-crumb").onclick=event=>{
   (link || byId("home-title")).focus({preventScroll:true});window.scrollTo(0,origin.returnState?.scroll||0);
 };
 function openGlobalSearch() {
-  const target = inventory?.hasSearch ? "search" : "overview";
-  if (route !== target) {
-    history.pushState(null, "", "#" + target);
+  if (route !== "search") {
+    history.pushState(null, "", "#search");
     renderRoute();
   }
-  byId(target === "search" ? "query" : "overview-filter").focus();
+  byId("query").focus();
 }
 matchMedia("(max-width:768px)").addEventListener("change",()=>toggleSidebar(false));
 byId("search-shortcut").textContent = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘ K" : "Ctrl K";
 byId("cover-search").addEventListener("submit", event => {
   event.preventDefault();
   const q = byId("cover-query").value.trim();
-  location.hash = q ? "overview?" + new URLSearchParams({q}) : "overview";
+  location.hash = q ? "search?" + new URLSearchParams({q}) : "search";
 });
 document.addEventListener("keydown", event => {
   if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === "k") {

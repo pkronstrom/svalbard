@@ -715,3 +715,7 @@ body.reader-focus :is(.spine, .sidebar, #crumbs) { display: none; }
 @media (prefers-reduced-motion: reduce) {
   * { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
 }
+/* One search: the drive's items first, then the articles inside them. */
+.search-section { margin-top: 26px; }
+.search-section-title { padding-bottom: 6px; border-bottom: 1px solid var(--ink); font: 500 1.35rem/1.1 var(--display); letter-spacing: .12em; text-transform: uppercase; }
+#search-meaning, #search-articles-status { margin-top: 10px; }
