@@ -2,6 +2,7 @@ package frontpage
 
 import (
 	"archive/zip"
+	"bufio"
 	"encoding/json"
 	"errors"
 	"io"
@@ -12,6 +13,7 @@ import (
 	"os"
 	"path"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 )
@@ -84,7 +86,7 @@ func sourceGroups(folder string) []group {
 		return nil
 	}
 	defer root.Close()
-	libraries := group{Label: "Libraries"}
+	libraries := group{ID: "libraries", Label: "Libraries"}
 	archives, _ := fs.Glob(root.FS(), "lib/js/*.zip")
 	for _, name := range archives {
 		f, archive, err := libraryArchive(root, name)
@@ -94,15 +96,16 @@ func sourceGroups(folder string) []group {
 		libraries.Items = append(libraries.Items, libraryEntries(archive, name, root)...)
 		f.Close()
 	}
-	skills := group{Label: "Skills"}
+	skills := group{ID: "skills", Label: "Skills"}
 	names, _ := fs.Glob(root.FS(), "skills/*/*/SKILL.md")
 	for _, name := range names {
 		f, err := openSourceFile(root, name)
 		if err != nil {
 			continue
 		}
+		meta := frontMatter(f)
 		f.Close()
-		e := entry{ID: name, Label: path.Base(path.Dir(name)), Kind: "source", Icon: "skill", Note: path.Dir(name), Parts: []sourcePart{{Label: "Procedure", Path: name}}}
+		e := entry{ID: name, Label: path.Base(path.Dir(name)), Description: meta["description"], Kind: "source", Icon: "skill", Format: "SKILL", Parts: []sourcePart{{Label: "Procedure", Path: name}}}
 		base := path.Dir(name)
 		for _, sub := range []string{"references", "scripts"} {
 			siblings, _ := fs.Glob(root.FS(), base+"/"+sub+"/*")
@@ -148,11 +151,17 @@ func libraryEntries(archive *zip.Reader, filename string, root *os.Root) []entry
 		if _, err := fs.Stat(archive, source); err != nil {
 			continue
 		}
-		e := entry{ID: filename + "/" + module, Label: module, Kind: "source", Icon: "library", Note: path.Base(filename), Download: filename}
+		pack := strings.TrimSuffix(path.Base(filename), ".zip")
+		e := entry{ID: filename + "/" + module, Label: module, Kind: "source", Icon: "library", Format: "LIB", Subheader: pack, Download: filename,
+			Actions: []entryAction{{Kind: "download", Label: "Download " + pack}}}
 		doc := strings.TrimSuffix(filename, ".zip") + "/docs/" + strings.ReplaceAll(module, "/", "__")
+		var summary string
 		for _, view := range []sourcePart{{Label: "Overview", Path: doc + ".md"}, {Label: "API", Path: doc + ".reference.md"}} {
 			f, err := openSourceFile(root, view.Path)
 			if err == nil {
+				if view.Label == "Overview" {
+					summary = frontMatter(f)["description"]
+				}
 				f.Close()
 				e.Parts = append(e.Parts, view)
 			}
@@ -167,7 +176,7 @@ func libraryEntries(archive *zip.Reader, filename string, root *os.Root) []entry
 			}
 			if json.NewDecoder(io.LimitReader(f, 256<<10)).Decode(&meta) == nil {
 				e.Description = meta.Description
-				e.Subheader = strings.Trim(strings.Join([]string{meta.Version, meta.License}, " · "), " ·")
+				e.Note = strings.Trim(strings.Join([]string{meta.Version, meta.License}, " · "), " ·")
 			}
 			f.Close()
 		}
@@ -192,9 +201,42 @@ func libraryEntries(archive *zip.Reader, filename string, root *os.Root) []entry
 				e.Parts = append(e.Parts, sourcePart{Label: "Examples/" + rel, Path: file.Name, Archive: filename})
 			}
 		}
+		// The drive's own overview says what the package is for; a package
+		// manifest's description is the fallback.
+		if summary != "" {
+			e.Description = summary
+		}
 		items = append(items, e)
 	}
 	return items
+}
+
+// frontMatter reads the single-line fields of a Markdown file's YAML front
+// matter, such as a skill's name and description.
+func frontMatter(r io.Reader) map[string]string {
+	fields := map[string]string{}
+	lines := bufio.NewScanner(io.LimitReader(r, 16<<10))
+	if !lines.Scan() || strings.TrimSpace(lines.Text()) != "---" {
+		return fields
+	}
+	for lines.Scan() {
+		line := lines.Text()
+		if strings.TrimSpace(line) == "---" {
+			break
+		}
+		key, value, ok := strings.Cut(line, ":")
+		if !ok || strings.HasPrefix(key, " ") {
+			continue
+		}
+		value = strings.TrimSpace(value)
+		if unquoted, err := strconv.Unquote(value); err == nil {
+			value = unquoted
+		} else if len(value) > 1 && value[0] == '\'' && value[len(value)-1] == '\'' {
+			value = strings.ReplaceAll(value[1:len(value)-1], "''", "'")
+		}
+		fields[strings.TrimSpace(key)] = value
+	}
+	return fields
 }
 
 func (d *dashboard) serveSource(w http.ResponseWriter, r *http.Request) {

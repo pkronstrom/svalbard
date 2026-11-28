@@ -50,7 +50,7 @@ function renderIndex(available,items) {
     const dest = byId(system ? "system-collections" : "margin-collections");
     dest.replaceChildren();
     for (const collection of available.filter(c => ["Tools","Settings"].includes(c.name) === system)) {
-      const children = items.filter(item => collection.types.includes(overviewType(item))).sort((a,b)=>nameOrder.compare(a.label,b.label));
+      const children = [...sectionsOf(collection, items).values()].flat();
       const line = node("li","index-collection");
       const link=node("a","collection-label");
       const position=available.indexOf(collection);

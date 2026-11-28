@@ -35,7 +35,8 @@ func datasetGroup(folder string, metadata mcp.DriveMetadata) group {
 			continue
 		}
 		ext := strings.ToUpper(strings.TrimPrefix(path.Ext(file), "."))
-		e := entry{ID: file, Label: path.Base(file), RecipeID: id, Format: ext, Bytes: info.Size(), Download: file, Kind: "dataset", Icon: "dataset"}
+		e := entry{ID: file, Label: path.Base(file), RecipeID: id, Format: ext, Bytes: info.Size(), Download: file, Kind: "dataset", Icon: "dataset",
+			Subheader: "Data", View: viewDataset, Actions: []entryAction{{Kind: "download", Label: "Download original"}}}
 		addRecipePreview(&e, id, metadata.Recipes)
 		g.Items = append(g.Items, e)
 	}

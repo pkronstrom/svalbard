@@ -62,7 +62,8 @@ async function renderSource(item, section, selectedPart) {
     if (/\.(m?js|json|cjs)$/.test(active.path)) highlightSource(body, data.text);
     else if (isMarkdown) {
       const {prose}=await import("/views.js");
-      const fragment=prose(data.text);
+      // Front matter is for the agents that read the file, not the page.
+      const fragment=prose(data.text.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, ""));
       const base=new URL("/"+active.path,"https://source.invalid");
       for(const link of fragment.querySelectorAll("a[href]")) {
         const address=new URL(link.getAttribute("href"),base);

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -212,7 +213,29 @@ func listTables(db *sql.DB, geoPackage bool) ([]TableSchema, error) {
 		}
 		tables = append(tables, ts)
 	}
-	return tables, rows.Err()
+	return withoutFTSShadows(tables), rows.Err()
+}
+
+// withoutFTSShadows drops the tables SQLite keeps behind a full-text index
+// (medicines_fts_data, _idx, _docsize, …). They hold the index's internals,
+// not rows a person or an agent would query; the index table itself stays.
+func withoutFTSShadows(tables []TableSchema) []TableSchema {
+	var indexes []string
+	for _, t := range tables {
+		if t.IsFTS {
+			indexes = append(indexes, t.Name+"_")
+		}
+	}
+	return slices.DeleteFunc(tables, func(t TableSchema) bool {
+		for _, prefix := range indexes {
+			switch strings.TrimPrefix(t.Name, prefix) {
+			case t.Name:
+			case "data", "idx", "content", "docsize", "config", "segments", "segdir", "stat":
+				return true
+			}
+		}
+		return false
+	})
 }
 
 // describeTable validates the table name against sqlite_master and returns

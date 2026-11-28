@@ -1,14 +1,17 @@
 "use strict";
 
 const byId = id => document.getElementById(id);
+// The atlas names the drive's menu groups. Which group an entry is in, its
+// format and what can be done with it all come from the inventory; legacy
+// lists the type names older catalogue links used.
 const collections = [
-  {name:"Reading room", types:["Archives", "Documents"], description:"Books, encyclopaedias & field guides"},
-  {name:"Atlas", types:["Maps"], description:"Maps, geography & the natural world"},
-  {name:"Instruments", types:["Apps", "Saved apps"], description:"Applications & saved work"},
-  {name:"Intelligence", types:["Local AI", "Skills"], description:"Local models, skills & procedures"},
-  {name:"Libraries", types:["Libraries","Datasets"], description:"Software, source & documentation"},
-  {name:"Tools", types:["Tools"], description:"Utilities & shell access"},
-  {name:"Settings", types:["Settings"], description:"Drive configuration"}
+  {name:"Reading room", types:["library"], legacy:["Archives", "Documents"], description:"Books, encyclopaedias & field guides"},
+  {name:"Atlas", types:["maps"], legacy:["Maps"], description:"Maps, geography & the natural world"},
+  {name:"Instruments", types:["apps", "Saved apps"], legacy:["Apps"], description:"Applications & saved work"},
+  {name:"Intelligence", types:["local-ai", "skills"], legacy:["Local AI", "Skills"], description:"Assistants, models & skills"},
+  {name:"Libraries", types:["libraries"], legacy:["Libraries"], description:"Software, source & documentation"},
+  {name:"Tools", types:["tools", "datasets"], legacy:["Tools", "Datasets"], description:"Utilities, data & shell access"},
+  {name:"Settings", types:["settings"], legacy:["Settings"], description:"Drive configuration"}
 ];
 const legacyRoutes = new Map();
 let indexCollapsed;
@@ -16,18 +19,12 @@ function collectionFilter(collection) {
   return "collection:" + collection.name;
 }
 function collectionOf(type) {
-  return collections.find(collection => collection.types.includes(type));
+  return collections.find(collection => collection.types.includes(type) || collection.legacy?.includes(type));
 }
 const romanNumerals = ["I","II","III","IV","V","VI","VII","VIII","IX","X"];
 function collectionURL(collection) {
   return "#overview?" + new URLSearchParams({type:collectionFilter(collection)});
 }
-const startLabels = {wiki: "Start Wiki", chat: "Start Open WebUI", settings: "Show details"};
-const readerKinds = new Set(["browse", "documents", "apps", "maps", "workspace"]);
-const itemTypes = {
-  browse: "Archives", documents: "Documents", maps: "Maps",
-  apps: "Apps", wiki: "Apps", chat: "Local AI"
-};
 const nameOrder = new Intl.Collator(undefined, {numeric: true, sensitivity: "base"});
 const serviceStatus = {
   starting: "Starting…", running: "Running", stopping: "Stopping…", failed: "Failed"
@@ -96,9 +93,22 @@ function itemSearchText(item) {
 }
 
 function overviewType(item) {
-  if (item.group === "Saved apps" || item.icon === "workspace") return "Saved apps";
-  if (item.group === "Local AI") return "Local AI";
-  return itemTypes[item.icon] || item.group;
+  return item.groupId || item.group;
+}
+function actionOf(item, kind) {
+  return item.actions?.find(action => action.kind === kind);
+}
+// A collection's rows under their menu subheadings, in the drive's menu
+// order: the first entry under a heading places the heading.
+function sectionsOf(collection, items) {
+  const sections = new Map();
+  for (const type of collection.types) for (const item of items) {
+    if (overviewType(item) !== type) continue;
+    const heading = item.subheader || item.group;
+    if (!sections.has(heading)) sections.set(heading, []);
+    sections.get(heading).push(item);
+  }
+  return sections;
 }
 
 function previewURL(item) {
@@ -131,8 +141,7 @@ function itemPreview(item, css) {
 }
 
 // One short code per row, as a bibliographic register would print it.
-const formats = {browse:"ZIM", documents:"DOC", apps:"HTML", workspace:"HTML", maps:"MAP", wiki:"WIKI", chat:"MODEL", library:"LIB", skill:"SKILL", dataset:"DATA", terminal:"TOOL", settings:"TOOL", share:"TOOL"};
-function formatOf(item) { return item.format || formats[item.icon] || "—"; }
+function formatOf(item) { return item.format || "—"; }
 // The label's remainder after a dash is a subtitle; installer boilerplate and
 // summaries that only repeat the title are not.
 function itemSubtitle(item) {
@@ -152,16 +161,17 @@ function sizeOf(item) {
   const power = Math.min(3, Math.floor(Math.log(item.bytes) / Math.log(1024)));
   return sizeNumber.format(item.bytes / 1024 ** power) + " " + ["B","KiB","MiB","GiB"][power];
 }
-function overviewRow(item, grouped) {
+function overviewRow(item, level) {
   const row = node("li", "overview-row");
   const link = node("a", "register-link");
   link.href = "#" + item.route;
-  const accession = item.id || item.savedPath?.replace(/\/index\.html?$/i, "") || "—";
+  // A library or skill's id is a path; its version says more.
+  const accession = item.kind === "source" ? item.note || "" : item.id || item.savedPath?.replace(/\/index\.html?$/i, "") || "—";
   const id = node("span", "register-id", accession.length>18 ? accession.slice(0,10)+"…"+accession.slice(-7) : accession);
   id.title = accession;
   const content = node("div", "overview-copy");
   const copy = node("div");
-  const title = node(grouped ? "h3" : "h2", "overview-name", displayTitle(item));
+  const title = node("h" + level, "overview-name", displayTitle(item));
   copy.append(title);
   const summary = itemSubtitle(item);
   if (summary) copy.append(node("p", "overview-summary", summary));
@@ -197,8 +207,7 @@ function buildNavigation(data) {
     items.forEach((item, position) => {
       const legacy = "item-" + index + "-" + position;
       const stable = "resource/" + encodeURIComponent(group.id || group.label) + "/" + encodeURIComponent(item.id || item.source || item.label);
-      const entry = {...item, group: group.label, route: entries.has(stable) ? legacy : stable,
-        terminal: item.terminal || (item.kind === "terminal" && Boolean(item.command))};
+      const entry = {...item, group: group.label, groupId: group.id || group.label, route: entries.has(stable) ? legacy : stable};
       legacyRoutes.set(legacy, entry.route);
       entries.set(entry.route, entry);
     });
@@ -270,7 +279,8 @@ function renderHome() {
     const description = query ? itemSearchText(item) : "";
     return terms.every(term => description.includes(term));
   });
-  visible.sort((a, b) => nameOrder.compare(a.label, b.label));
+  const byName = byId("overview-order").value === "name";
+  if (byName) visible.sort((a, b) => nameOrder.compare(a.label, b.label));
   const output = byId("home-links");
   output.replaceChildren();
   const resultCount = visible.length;
@@ -282,21 +292,30 @@ function renderHome() {
   const filtered = query || byId("overview-format").value || byId("overview-subject").value;
   note(byId("overview-results"), filtered && !resultCount ? "No matches. Try another term or clear a filter." : "");
 
-  const grouped = byId("overview-order").value === "grouped" && !collection;
-  for (const [position, group] of (grouped ? shown : [null]).entries()) {
-    const rows = group ? visible.filter(item => group.types.includes(overviewType(item))) : visible;
-    if (!rows.length) continue;
-    const section = group ? node("section", "register-group") : output;
-    if (group) {
-      const heading = node("h2", "overview-heading");
-      heading.append(node("span", "overview-numeral", (romanNumerals[position] || position + 1) + "."), group.name);
-      section.append(heading);
-      output.append(section);
-    }
+  let level = 2;
+  const register = rows => {
     const list = node("ul", "overview-rows");
     list.setAttribute("role", "list");
-    list.append(...rows.map(item => overviewRow(item, Boolean(group))));
-    section.append(list);
+    list.append(...rows.map(item => overviewRow(item, level)));
+    return list;
+  };
+  if (byName) { output.append(register(visible)); return; }
+  level = collection ? 3 : 4;
+  // By collection: each collection's rows under the drive's menu subheadings.
+  for (const [position, group] of (collection ? [collection] : shown).entries()) {
+    const sections = sectionsOf(group, visible);
+    if (!sections.size) continue;
+    const section = node("section", "register-group");
+    if (!collection) {
+      const heading = node("h2", "overview-heading");
+      heading.append(node("span", "overview-numeral", (romanNumerals[shown.indexOf(group)] || position + 1) + "."), group.name);
+      section.append(heading);
+    }
+    for (const [title, rows] of sections) {
+      if (sections.size > 1) section.append(node(collection ? "h2" : "h3", "overview-subheading", title));
+      section.append(register(rows));
+    }
+    output.append(section);
   }
 }
 
@@ -329,24 +348,37 @@ function updateServiceMark(mark, state) {
   mark.setAttribute("aria-label", label);
 }
 
+// Focus view keeps the content in the window and hides everything else but
+// one toolbar; the corner icon puts the content alone into fullscreen.
+const fullscreenIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>';
 function focusControl() {
-  const el=button("Focus view","quiet-button",async()=>{
-    if(document.fullscreenElement) await document.exitFullscreen();
-    else if(document.body.classList.contains("reader-focus"))document.body.classList.remove("reader-focus");
-    else if(document.fullscreenEnabled) {
-      try {await byId("viewport").requestFullscreen();} catch {document.body.classList.add("reader-focus");}
-    } else document.body.classList.add("reader-focus");
+  const focus=button("Focus view","quiet-button",()=>{
+    document.body.classList.toggle("reader-focus");
     syncFocusLabels();
   });
-  el.dataset.focusView="";
-  el.textContent=document.fullscreenElement || document.body.classList.contains("reader-focus") ? "Exit focus view":"Focus view";
-  return el;
+  focus.dataset.focusView="";
+  const controls=document.createDocumentFragment();
+  controls.append(focus);
+  if(document.fullscreenEnabled){
+    const full=button("","quiet-button icon-button",async()=>{
+      if(document.fullscreenElement) return document.exitFullscreen();
+      const reader=byId("reader");
+      await (reader.hidden ? byId("source-view") : reader).requestFullscreen().catch(()=>{});
+    });
+    full.innerHTML=fullscreenIcon;
+    full.dataset.fullscreen="";
+    controls.append(full);
+  }
+  syncFocusLabels(controls);
+  return controls;
 }
-function syncFocusLabels() {
-  for(const el of document.querySelectorAll("[data-focus-view]"))el.textContent=document.fullscreenElement || document.body.classList.contains("reader-focus") ? "Exit focus view":"Focus view";
+function syncFocusLabels(root=document) {
+  const focused=document.body.classList.contains("reader-focus"), full=Boolean(document.fullscreenElement);
+  for(const el of root.querySelectorAll("[data-focus-view]")){el.textContent=focused?"Exit focus view":"Focus view";el.setAttribute("aria-pressed",String(focused));}
+  for(const el of root.querySelectorAll("[data-fullscreen]")){el.title=full?"Exit full screen":"Full screen";el.setAttribute("aria-label",el.title);}
 }
-document.addEventListener("fullscreenchange",syncFocusLabels);
-document.addEventListener("keydown",event=>{if(event.key==="Escape" && document.body.classList.contains("reader-focus")){document.body.classList.remove("reader-focus");syncFocusLabels();}});
+document.addEventListener("fullscreenchange",()=>syncFocusLabels());
+document.addEventListener("keydown",event=>{if(event.key==="Escape" && !document.fullscreenElement && document.body.classList.contains("reader-focus")){document.body.classList.remove("reader-focus");syncFocusLabels();}});
 function serviceDisclosure(container, id, state, stop) {
   const panel = node("div", "service-panel");
   panel.id = id;
@@ -437,7 +469,7 @@ async function act(item, stop = false) {
   }
   let result;
   try {
-    const data = model && item.icon === "chat" && !stop ? {model} : {};
+    const data = model && actionOf(item, "serve")?.chooseModel && !stop ? {model} : {};
     result = await request("/api/services/" + item.service + (stop ? "/stop" : ""), data);
   } catch (error) {
     if (item === selection) {
@@ -448,6 +480,16 @@ async function act(item, stop = false) {
     activeRequests.delete(item.service);
   }
   if (result) { showState(item.service, result); schedulePoll(250); }
+}
+
+// An open action shows the entry that owns the service, such as Open WebUI
+// for a model or SQLiteViz for a database, and starts it there.
+let pendingOpen;
+function openWith(action) {
+  const owner = [...entries.values()].find(entry => entry.service === action.service && actionOf(entry, "serve"));
+  if (!owner) return;
+  pendingOpen = action;
+  location.hash = "#" + owner.route;
 }
 
 function closeReader() {
@@ -527,7 +569,11 @@ function archiveToolbar(item, frame, fromSearch) {
   field.placeholder = "Search " + displayTitle(item) + "…"; field.setAttribute("aria-label", "Search this archive");
   const submit = node("button", "button secondary", "Search");
   submit.type = "submit";
-  tools.append(home, field, submit);
+  // A back step beside the page, for readers far from the browser's own; it
+  // also steps back inside an archive's original layout.
+  const back = button("←", "quiet-button icon-button archive-back", () => history.back());
+  back.title = "Back"; back.setAttribute("aria-label", "Back");
+  tools.append(back, home, field, submit);
   const results = node("div", "archive-results");
   results.id = "archive-results";
   (fromSearch ? byId("article-tools") : byId("reader-tools")).append(tools);
@@ -584,20 +630,18 @@ function renderItem() {
   note(status, "");
   note(output, "");
   if (item.missing) { serviceDisclosure(controls,"item-inspector-panel"); note(status,"The installed file is missing. Restore it from the host, then reopen the drive.",true);return; }
-  if (item.icon === "library" || item.kind === "dataset" || ["EPUB","MD","PDF"].includes(item.format)) {
-    const original=node("a","button secondary", item.icon === "library" ? "Download library archive" : "Download original");
-    original.href="/api/download?"+new URLSearchParams({id:item.id});original.download="";controls.append(original);
-  }
-  if (["EPUB","MD"].includes(item.format)) {controls.append(focusControl());serviceDisclosure(controls,"item-inspector-panel");return;}
-  if (!item.service) {
-    if (item.parts?.length || item.kind==="dataset")controls.append(focusControl());
-    serviceDisclosure(controls,"item-inspector-panel");
-    if (item.terminal) {
-      renderTerminal();
-    } else if (item.command) {
-      note(status, "Run this action from the drive’s terminal.");
-      note(output, item.command);
+  for (const action of item.actions || []) {
+    if (action.kind === "open") controls.append(button(action.label, "secondary", () => openWith(action)));
+    if (action.kind === "download") {
+      const original=node("a","button secondary", action.label);
+      original.href="/api/download?"+new URLSearchParams({id:item.id});original.download="";controls.append(original);
     }
+  }
+  const serve = actionOf(item, "serve");
+  if (!serve) {
+    if (item.parts?.length || ["ebook","dataset"].includes(item.view))controls.append(focusControl());
+    serviceDisclosure(controls,"item-inspector-panel");
+    if (item.terminal) renderTerminal();
     return;
   }
 
@@ -605,7 +649,7 @@ function renderItem() {
   byId("item-kind").textContent=[formatOf(item),item.bytes && sizeOf(item),serviceUnknown?"Service unknown":state.status==="running"?"● Served":""].filter(Boolean).join(" · ");
   const active = ["starting", "running", "stopping"].includes(state.status);
   if (!active) {
-    if (item.icon === "chat" && inventory.models?.length > 1) {
+    if (serve.chooseModel && inventory.models?.length > 1) {
       const select = node("select");
       select.setAttribute("aria-label", "Model for Open WebUI");
       select.append(new Option("Drive default model", ""));
@@ -614,10 +658,7 @@ function renderItem() {
       select.addEventListener("change", () => { model = select.value; });
       controls.append(select);
     }
-    let start = item.id === "share-files" ? "Share drive" : startLabels[item.icon] || "Start service";
-    if (readerKinds.has(item.icon)) start = "Serve & open";
-    if (state.status === "failed") start = "Retry";
-    controls.append(button(start, "primary", () => act(item)));
+    controls.append(button(state.status === "failed" ? "Retry" : serve.label, "primary", () => act(item)));
   }
   let reading = false;
   if (state.status === "running") {
@@ -628,7 +669,7 @@ function renderItem() {
         continue;
       }
       const address = item.savedPath ? savedAddress(item, link.url) : link.url;
-      if (!reading && readerKinds.has(item.icon)) reading = showReader(item.label, address, item.icon);
+      if (!reading && item.view === "reader") reading = showReader(item.label, address, item.icon);
       const label = reading ? "New tab" : link.label;
       controls.append(externalLink(label, address));
     }
@@ -646,7 +687,7 @@ function renderItem() {
     if(reading) controls.append(focusControl());
 
     serviceDisclosure(controls, "item-inspector-panel", state, stop);
-    if (!reading) note(status, state.status==="starting" && item.icon==="browse" ? "Opening archive…" : serviceStatus[state.status]);
+    if (!reading) note(status, state.status==="starting" && item.view==="reader" ? "Opening…" : serviceStatus[state.status]);
   }
   if (!active) serviceDisclosure(controls,"item-inspector-panel",state);
   if (state.status === "failed") note(status, state.text, true);
@@ -714,6 +755,8 @@ function renderRoute() {
   articleOpen = Boolean((inventory.hasSearch || selection?.icon === "browse") && params.has("source") && params.has("path") && (route==="read" || (selection?.source===params.get("source") || (selection?.source?.endsWith(".zim") && params.get("source").startsWith(selection.source+"/")))));
   const inSearch = inventory.hasSearch && (route === "search" || articleOpen);
   if (!selection && !inSearch && route !== "overview" && route !== "services") route = "cover";
+  // Focus view belongs to a resource; the catalogue and search keep the shell.
+  if (!selection && !articleOpen && document.body.classList.contains("reader-focus")) { document.body.classList.remove("reader-focus"); syncFocusLabels(); }
   updateRail(route === "cover" || (indexCollapsed ?? false));
   byId("cover").hidden = route !== "cover";
   byId("crumbs").hidden = route === "cover";
@@ -726,7 +769,9 @@ function renderRoute() {
   byId("source-view").hidden = true;
 
   ++searchRead;
-  model = "";
+  const opening = pendingOpen && pendingOpen.service === selection?.service ? pendingOpen : undefined;
+  pendingOpen = undefined;
+  model = opening?.model || "";
   if (queuedLaunch !== selection) queuedLaunch = undefined;
   closeReader();
   const details = byId("details");
@@ -734,7 +779,7 @@ function renderRoute() {
   details.classList.toggle("terminal-page", Boolean(selection?.terminal));
   // Readers open into a compact running header straight away, so the page
   // does not jump when the service becomes ready.
-  details.classList.toggle("reader-item", Boolean(selection && (["EPUB","MD"].includes(selection.format) || (selection.service && readerKinds.has(selection.icon)))));
+  details.classList.toggle("reader-item", Boolean(selection && (selection.view === "ebook" || selection.format === "MD" || (selection.service && selection.view === "reader"))));
   byId("overview").hidden = route !== "overview";
   byId("services-panel").hidden = route !== "services";
   if (route === "services") { renderServices(); schedulePoll(0); }
@@ -777,7 +822,7 @@ function renderRoute() {
     if (!preview.hidden) preview.replaceChildren(itemPreview(selection, "detail-preview"));
     renderItem();
     const item = selection;
-    if (previousRoute !== route && !item.missing && !["EPUB","MD"].includes(item.format) && item.service && readerKinds.has(item.icon)) {
+    if (previousRoute !== route && !item.missing && item.service && (item.view === "reader" || opening)) {
       const status=states.get(item.service)?.status;
       if(status==="stopping")queuedLaunch=item;
       else if(status!=="running" && status!=="starting")act(item);
@@ -785,7 +830,7 @@ function renderRoute() {
     const panel=byId("source-view");
     if (item.parts?.length) renderSource(item);
     else {
-      const adapter = item.format === "EPUB" ? "ebook" : item.kind === "dataset" ? "dataset" : item.command === "./run settings" ? "preferences" : "";
+      const adapter = ["ebook","dataset","preferences"].includes(item.view) ? item.view : "";
       if (adapter) {
         panel.hidden=false;panel.replaceChildren();
         import("/views.js").then(views => {
@@ -808,6 +853,7 @@ async function refreshPages(event) {
       const entry = {
         route: "saved/" + encodeURIComponent(page.path), label: page.name.charAt(0).toUpperCase() + page.name.slice(1), note: page.path,
         group: "Saved apps", icon: "workspace", kind: "launch", service: inventory.workspace,
+        format: "APP", view: "reader", actions: [{kind: "serve", label: "Open", service: inventory.workspace}],
         savedPath: page.path
       };
       entries.set(entry.route, entry);

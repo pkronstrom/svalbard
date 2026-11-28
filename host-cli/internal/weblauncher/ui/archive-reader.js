@@ -45,7 +45,9 @@ async function adaptArchive(item, frame, url) {
   const modes=node("label","archive-style");
   const toggle=node("input");toggle.type="checkbox";toggle.setAttribute("role","switch");
   toggle.disabled=true;
-  modes.append(toggle,document.createTextNode("Original layout"));tools.prepend(modes);
+  modes.append(toggle,document.createTextNode("Original layout"));
+  const back=tools.querySelector(".archive-back");
+  if(back)back.after(modes);else tools.prepend(modes);
   const preference="svalbard-original:"+inventory.drive+":"+item.source;
   let preferOriginal=false;
   try {preferOriginal=sessionStorage.getItem(preference)==="1";} catch {}
