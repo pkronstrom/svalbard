@@ -4,7 +4,7 @@ display_group: maps
 tags: [basemap, topo, vector]
 depth: comprehensive
 size_gb: 0.41
-description: "Topographic map of all Finland at 1:100 000 detail: roads, contours, water, mires, rock, farmland, built-up and protected areas, railways and place names (MML)"
+description: "Topographic map of all Finland at 1:100 000 — roads, contours, water, mires, rock, farmland, built-up and protected areas, railways and place names (MML)"
 strategy: build
 
 # The National Land Survey's 1:100 000 topographic map series as vectors:

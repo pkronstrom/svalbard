@@ -4,7 +4,7 @@ display_group: maps
 tags: [basemap, topo, vector]
 depth: comprehensive
 size_gb: 0.73
-description: "Topographic map of Uusimaa: roads and paths, contours, mires, rock, farmland, water, buildings, springs, fireplaces and place names (MML)"
+description: "Topographic map of Uusimaa — roads and paths, contours, mires, rock, farmland, water, buildings, springs, fireplaces and place names (MML)"
 strategy: build
 
 # The National Land Survey's topographic database for the area, read from the
