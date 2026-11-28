@@ -340,6 +340,7 @@ func NewRootCommand() *cobra.Command {
 		newUpdateCommand(),
 		newSkillCommand(),
 		indexCmd,
+		newLaunchCommand(),
 	)
 
 	return root

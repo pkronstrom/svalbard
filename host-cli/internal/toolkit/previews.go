@@ -78,6 +78,13 @@ func prepareRecipePreview(ctx context.Context, dir string, recipe catalog.Item, 
 	return result
 }
 
+// FetchPreview downloads the image at source and stores its normalized
+// thumbnail in dir, as apply does for the drive, unless dir already holds
+// it. It returns the thumbnail's file name within dir.
+func FetchPreview(ctx context.Context, dir, source string) (string, error) {
+	return prepareThumbnail(ctx, dir, strings.TrimSpace(source))
+}
+
 func prepareThumbnail(ctx context.Context, dir, source string) (string, error) {
 	hash := sha256.Sum256([]byte(previewTransform + "\x00" + source))
 	name := hex.EncodeToString(hash[:]) + ".jpg"
