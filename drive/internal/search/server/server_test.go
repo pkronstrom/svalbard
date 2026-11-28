@@ -99,9 +99,10 @@ func TestStartEmbeddingRetainsHealthyChildAfterRequestCancellation(t *testing.T)
 func TestEmbeddingTimeoutReapsChild(t *testing.T) {
 	oldTimeout, oldInterval := embeddingStartupTimeout, healthPollInterval
 	// Long enough for the child to start and write its pid on a loaded
-	// machine; it never becomes healthy, so the timeout still fires.
-	embeddingStartupTimeout = time.Second
-	healthPollInterval = time.Millisecond
+	// machine; it never becomes healthy, so the timeout still fires. A
+	// gentle poll: a tight one for that long starved other packages' tests.
+	embeddingStartupTimeout = 500 * time.Millisecond
+	healthPollInterval = 25 * time.Millisecond
 	t.Cleanup(func() {
 		embeddingStartupTimeout = oldTimeout
 		healthPollInterval = oldInterval
