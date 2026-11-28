@@ -16,6 +16,8 @@ type entryAction struct {
 	Model   string `json:"model,omitempty"`
 	// ChooseModel offers the drive's chat models before serving.
 	ChooseModel bool `json:"chooseModel,omitempty"`
+	// LaunchPath opens the service's app at this path, as entry.LaunchPath.
+	LaunchPath string `json:"launchPath,omitempty"`
 }
 
 // Page bodies the web page knows how to draw for an entry.

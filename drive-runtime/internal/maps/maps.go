@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/pkronstrom/svalbard/drive-runtime/internal/apps"
 	"github.com/pkronstrom/svalbard/drive-runtime/internal/browser"
 	"github.com/pkronstrom/svalbard/drive-runtime/internal/netutil"
 )
@@ -23,7 +24,7 @@ func Run(ctx context.Context, stdout io.Writer, driveRoot string, opener func(st
 	}
 	defer listener.Close()
 
-	server := &http.Server{Handler: http.FileServer(http.Dir(driveRoot))}
+	server := &http.Server{Handler: apps.Handler(driveRoot, port)}
 	defer server.Close()
 
 	errCh := make(chan error, 1)

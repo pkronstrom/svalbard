@@ -65,7 +65,7 @@ var nativeActionSpecs = []nativeActionSpec{
 	{actionID: "verify", subcommand: NativeVerifySubcommand},
 	{actionID: "share", subcommand: NativeShareSubcommand},
 	{actionID: "browse", subcommand: NativeBrowseSubcommand, args: []nativeArgument{{name: "zim"}}},
-	{actionID: "apps", subcommand: NativeAppsSubcommand, args: []nativeArgument{{name: "app", required: true}}},
+	{actionID: "apps", subcommand: NativeAppsSubcommand, args: []nativeArgument{{name: "app", required: true}, {name: "path"}}},
 	{actionID: "maps", subcommand: NativeMapsSubcommand},
 	{actionID: "chat", subcommand: NativeChatSubcommand, args: []nativeArgument{{name: "model"}}},
 	{actionID: "web", subcommand: NativeWebSubcommand},

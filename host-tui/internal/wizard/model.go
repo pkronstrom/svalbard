@@ -53,6 +53,7 @@ type Model struct {
 	platformPicker platformPickerModel
 	presetPicker   presetPickerModel
 	packPicker     packPickerModel
+	companions     *tui.CompanionTicker // lives here so declined companions survive stepping back
 	review         reviewModel
 	applyModel     wizardApplyModel
 	indexModel     wizardIndexModel
@@ -78,6 +79,7 @@ func New(config WizardConfig) Model {
 		keys:         tui.DefaultKeyMap(),
 		explicitIDs:  make(map[string]bool),
 		effectiveIDs: make(map[string]bool),
+		companions:   tui.NewCompanionTicker(config.Companions),
 	}
 
 	// Always start at path picker — every wizard run needs a vault path
@@ -129,6 +131,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.explicitIDs = idsToSet(msg.preset.SourceIDs)
 			m.effectiveIDs = make(map[string]bool)
 			m.missingIDs = nil
+			m.companions = tui.NewCompanionTicker(m.config.Companions)
 		}
 		m.presetName = msg.preset.Name
 		m.region = msg.preset.Region
@@ -139,7 +142,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			explicitIDs: m.explicitIDs,
 			freeGB:      m.freeGB,
 			resolveDeps: m.config.ResolveDeps,
-			companions:  m.config.Companions,
+			ticker:      m.companions,
 		})
 		return m.sizeActiveModel()
 
@@ -202,7 +205,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			explicitIDs: m.explicitIDs,
 			freeGB:      m.freeGB,
 			resolveDeps: m.config.ResolveDeps,
-			companions:  m.config.Companions,
+			ticker:      m.companions,
 		})
 		return m.sizeActiveModel()
 

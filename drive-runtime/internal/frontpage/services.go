@@ -75,7 +75,7 @@ func (d *dashboard) runService(ctx context.Context, spec serviceSpec, model stri
 		if !isFileName(spec.target) {
 			return "", fmt.Errorf("invalid app: %s", spec.target)
 		}
-		return "", apps.Run(ctx, io.Discard, root, spec.target, opener("Open app"))
+		return "", apps.Run(ctx, io.Discard, root, spec.target, "", opener("Open app"))
 	case "documents":
 		return "", folder.DocumentsForDashboard(ctx, io.Discard, root, spec.target, d.port, opener("Open documents"))
 	case "maps":

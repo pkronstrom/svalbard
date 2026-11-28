@@ -19,6 +19,27 @@ type RecipeMeta struct {
 	Viewer      map[string]any `json:"viewer,omitempty"`
 	Build       map[string]any `json:"build,omitempty"`
 	Preview     *RecipePreview `json:"preview,omitempty"`
+	// Relations links the recipe to the other realized recipes, as the
+	// host resolved them at apply. A vault applied before relations has none.
+	Relations *Relations `json:"relations,omitempty"`
+}
+
+// Relations mirrors host-cli's catalog.Relations in recipes.json: each list
+// names other realized recipes by id.
+type Relations struct {
+	Needs      []string   `json:"needs"`
+	Serves     []string   `json:"serves"`
+	Opens      []OpenSpec `json:"opens"`
+	ServedBy   []string   `json:"served_by"`
+	OpenedBy   []string   `json:"opened_by"`
+	Companions []string   `json:"companions"`
+}
+
+// OpenSpec is one type a tool opens. Launch, when set, is the path and
+// query the tool opens at.
+type OpenSpec struct {
+	Type   string `json:"type"`
+	Launch string `json:"launch,omitempty"`
 }
 
 // RecipePreview describes the display metadata an apply publishes with a

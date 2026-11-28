@@ -24,6 +24,7 @@ func addRecipePreview(view *entry, id string, recipes map[string]mcp.RecipeMeta)
 	}
 	view.RecipeID = id
 	view.Tags = recipe.Tags
+	view.Relations = recipe.Relations
 	if view.Description == "" {
 		view.Description = recipe.Description
 	}

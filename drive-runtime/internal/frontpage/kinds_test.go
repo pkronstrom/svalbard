@@ -98,3 +98,64 @@ func TestFrontMatterReadsQuotedFields(t *testing.T) {
 		t.Fatal("read fields from a file without front matter")
 	}
 }
+
+// Datasets opened in one app at their own launch paths share the app's
+// service, so one server and one origin serve them all. Each open action
+// carries its launch path and names the app, not another dataset's row.
+func TestAppLaunchPathsShareTheAppService(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, root, "manifest.yaml", "realized:\n  - id: fimea\n    relative_path: data/fimea.sqlite\n  - id: other\n    relative_path: data/other.sqlite\n")
+	writeFile(t, root, ".svalbard/recipes.json", `{"fimea": {"id": "fimea", "type": "sqlite"}, "other": {"id": "other", "type": "sqlite"}}`)
+	writeFile(t, root, "data/fimea.sqlite", "")
+	writeFile(t, root, "data/other.sqlite", "")
+	inv, specs := buildInventory(root, twoDatasetsMenu())
+	viewer := findEntry(t, inv, "sqliteviz")
+	for rel, launch := range map[string]string{"data/fimea.sqlite": fimeaLaunch, "data/other.sqlite": otherLaunch} {
+		data := findEntry(t, inv, rel)
+		if len(data.Actions) == 0 || data.Actions[0].Label != "Open in SQLiteViz" {
+			t.Errorf("%s actions = %+v", rel, data.Actions)
+			continue
+		}
+		if open := data.Actions[0]; open.Service != viewer.Service || open.LaunchPath != launch {
+			t.Errorf("%s opens service %s at %q; want %s at %q", rel, open.Service, open.LaunchPath, viewer.Service, launch)
+		}
+	}
+	if spec := specs[viewer.Service]; spec != (serviceSpec{name: "apps", target: "sqliteviz"}) {
+		t.Errorf("spec = %+v", spec)
+	}
+}
+
+// A launch row that is not folded into a dataset keeps its launch path; one
+// that could leave the app is dropped and opens the app itself.
+func TestAppLaunchRowKeepsOnlyASafePath(t *testing.T) {
+	cfg := config.RuntimeConfig{Groups: []config.MenuGroup{{ID: "tools", Label: "Tools", Items: []config.MenuItem{
+		{ID: "a@sqliteviz", Label: "A", Action: config.BuiltinAction("apps", map[string]string{"app": "sqliteviz", "path": fimeaLaunch})},
+		{ID: "b@sqliteviz", Label: "B", Action: config.BuiltinAction("apps", map[string]string{"app": "sqliteviz", "path": "../../.svalbard/recipes.json"})},
+	}}}}
+	inv, _ := buildInventory(t.TempDir(), cfg)
+	if a := findEntry(t, inv, "a@sqliteviz"); a.LaunchPath != fimeaLaunch {
+		t.Errorf("a launch path = %q", a.LaunchPath)
+	}
+	if b := findEntry(t, inv, "b@sqliteviz"); b.LaunchPath != "" {
+		t.Errorf("b launch path = %q; want none", b.LaunchPath)
+	}
+}
+
+const (
+	fimeaLaunch = "index.html#/load?data_url=%2Fdata%2Ffimea.sqlite&data_format=sqlite"
+	otherLaunch = "index.html#/load?data_url=%2Fdata%2Fother.sqlite&data_format=sqlite"
+)
+
+// twoDatasetsMenu lists the datasets before the app, so a dataset's row is
+// still in the menu while the other dataset is labelled.
+func twoDatasetsMenu() config.RuntimeConfig {
+	return config.RuntimeConfig{Groups: []config.MenuGroup{
+		{ID: "data", Label: "Data", Items: []config.MenuItem{
+			{ID: "fimea", Label: "Fimea", Action: config.BuiltinAction("apps", map[string]string{"app": "sqliteviz", "path": fimeaLaunch})},
+			{ID: "other", Label: "Other", Action: config.BuiltinAction("apps", map[string]string{"app": "sqliteviz", "path": otherLaunch})},
+		}},
+		{ID: "tools", Label: "Tools", Items: []config.MenuItem{
+			{ID: "sqliteviz", Label: "SQLiteViz", Action: config.BuiltinAction("apps", map[string]string{"app": "sqliteviz"})},
+		}},
+	}}
+}
