@@ -5,7 +5,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -284,4 +286,117 @@ func TestRunnerCancelAllStopsEveryJob(t *testing.T) {
 	}
 	waitState(t, r, a, "cancelled")
 	waitState(t, r, b, "cancelled")
+}
+
+func TestRefusedApplyReleasesTheVaultLock(t *testing.T) {
+	vaults := vaultWith("zim-wikem")
+	deps := testDeps(vaults)
+	released := make(chan struct{}, 1)
+	deps.Lock = func(ctx context.Context, root string) (context.Context, func(), error) {
+		return ctx, func() { released <- struct{}{} }, nil
+	}
+	deps.ApplyAndIndex = func(context.Context, string, apply.ProgressFunc, commands.IndexReport) error { return nil }
+	c := newTestServer(t, deps)
+	var d DraftView
+	c.do("POST", "/api/vaults/open", `{"root":"/v"}`, &d)
+	// Another job claims the vault in this server between the check and Start.
+	srv := c.srv
+	hold := make(chan struct{})
+	defer close(hold)
+	run, err := srv.prepareJob(httptest.NewRequest("POST", "/", nil), "/v", jobRequest{Kind: "apply", Rev: d.Rev})
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv.jobs.Start("index", "/v", func(context.Context, func(Event)) error { <-hold; return nil })
+	if _, err := srv.startPrepared("apply", "/v", run); !errors.Is(err, ErrJobRunning) {
+		t.Fatalf("got %v, want ErrJobRunning", err)
+	}
+	select {
+	case <-released:
+	case <-time.After(time.Second):
+		t.Fatal("the vault lock taken for the refused job was never released")
+	}
+}
+
+func TestRunnerStopsWhenTheVaultIsReplacedDuringIndexing(t *testing.T) {
+	r := NewRunner()
+	parent := t.TempDir()
+	root := filepath.Join(parent, "stick")
+	os.Mkdir(root, 0o755)
+	replaced := make(chan struct{})
+	r.Start("index", root, func(ctx context.Context, emit func(Event)) error {
+		<-replaced
+		for ctx.Err() == nil {
+			emit(Event{Kind: "index", ID: "a.zim", Status: "extracting"})
+			time.Sleep(10 * time.Millisecond)
+		}
+		return context.Cause(ctx)
+	})
+	os.Rename(root, filepath.Join(parent, "unplugged"))
+	os.Mkdir(root, 0o755)
+	close(replaced)
+	if job := waitState(t, r, root, "failed"); job.Err != ErrVaultReplaced.Error() {
+		t.Fatalf("error %q", job.Err)
+	}
+}
+
+func TestAJobOnAVaultSwappedSinceItOpenedIsRefused(t *testing.T) {
+	parent := t.TempDir()
+	root := filepath.Join(parent, "stick")
+	os.Mkdir(root, 0o755)
+	vaults := vaultWith()
+	vaults.manifests[root] = vaults.manifests["/v"]
+	deps := testDeps(vaults)
+	deps.Update = func(context.Context, string, []string, bool, apply.ProgressFunc, commands.IndexReport) error {
+		t.Error("an update ran on the swapped disk")
+		return nil
+	}
+	c := newTestServer(t, deps)
+	var d DraftView
+	c.do("POST", "/api/vaults/open", `{"root":"`+root+`"}`, &d)
+	os.Rename(root, filepath.Join(parent, "stick-a"))
+	os.Mkdir(root, 0o755) // stick B, same label
+	if code := c.do("POST", "/api/jobs", `{"root":"`+root+`","kind":"update","ids":["x"]}`, nil); code != 409 {
+		t.Fatalf("job on a swapped disk: got %d, want 409", code)
+	}
+	if code := c.do("GET", "/api/draft?root="+root, "", nil); code != 404 {
+		t.Fatalf("the swapped disk's draft stayed open: %d", code)
+	}
+}
+
+func TestReplayKeepsEveryItemsLatestState(t *testing.T) {
+	r := NewRunner()
+	root := t.TempDir()
+	r.Start("apply", root, func(_ context.Context, emit func(Event)) error {
+		// Thirty small items finish first; ten large ones report for long after.
+		for i := 0; i < 30; i++ {
+			emit(Event{Kind: "progress", ID: fmt.Sprintf("small-%02d", i), Status: "done"})
+		}
+		for step := 0; step < 300; step++ {
+			for i := 0; i < 10; i++ {
+				emit(Event{Kind: "progress", ID: fmt.Sprintf("large-%d", i), Status: "active"})
+			}
+		}
+		return nil
+	})
+	waitState(t, r, root, "done")
+	events, _, _ := r.Events(root, 0)
+	latest := map[string]string{}
+	for _, ev := range events {
+		if ev.Kind == "progress" {
+			latest[ev.ID] = ev.Status
+		}
+	}
+	done := 0
+	for _, status := range latest {
+		if status == "done" {
+			done++
+		}
+	}
+	if len(latest) != 40 || done != 30 {
+		t.Fatalf("replay has %d items, %d done; want 40 items, 30 done", len(latest), done)
+	}
+	if got := r.Summary(); got != "Nothing running" {
+		t.Fatalf("summary after: %q", got)
+	}
 }

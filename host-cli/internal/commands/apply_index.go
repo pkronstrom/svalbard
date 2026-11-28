@@ -39,6 +39,24 @@ func ApplyAndIndex(ctx context.Context, root string, cat *catalog.Catalog, onApp
 	return IndexAfter(ctx, root, "Apply", idx)
 }
 
+// UpdateAndIndex acquires the installed items ids again and then runs the
+// vault's configured indexing, holding the vault's change lock across both.
+func UpdateAndIndex(ctx context.Context, root string, cat *catalog.Catalog, ids []string, replace bool, onApply apply.ProgressFunc, idx IndexReport) error {
+	ctx, release, err := LockVault(ctx, root)
+	if err != nil {
+		return err
+	}
+	defer release()
+	var progress []apply.ProgressFunc
+	if onApply != nil {
+		progress = append(progress, onApply)
+	}
+	if err := updateVault(ctx, root, cat, ids, replace, progress...); err != nil {
+		return err
+	}
+	return IndexAfter(ctx, root, "Update", idx)
+}
+
 // IndexAfter runs the vault's configured indexing after a completed apply or
 // update, named by what, and reports the whole operation done.
 func IndexAfter(ctx context.Context, root, what string, idx IndexReport) error {

@@ -13,8 +13,8 @@ import (
 	"time"
 )
 
-// eventLimit bounds the events kept for one job; a reopened tab replays at
-// most this many.
+// eventLimit bounds the log and index events kept for one job. Progress is
+// kept as each item's latest event instead, so a reopened tab sees every item.
 const eventLimit = 2000
 
 var (
@@ -50,7 +50,8 @@ type JobView struct {
 
 type job struct {
 	view   JobView
-	events []Event
+	events []Event          // log, index and job events, the latest eventLimit
+	items  map[string]Event // each item's latest progress event
 	cancel context.CancelCauseFunc
 	done   chan struct{}
 }
@@ -81,7 +82,7 @@ func (r *Runner) Start(kind, root string, run func(ctx context.Context, emit fun
 	}
 	r.nextID++
 	ctx, cancel := context.WithCancelCause(context.Background())
-	j := &job{view: JobView{ID: r.nextID, Kind: kind, Root: root, State: "running"}, cancel: cancel, done: make(chan struct{})}
+	j := &job{view: JobView{ID: r.nextID, Kind: kind, Root: root, State: "running"}, items: map[string]Event{}, cancel: cancel, done: make(chan struct{})}
 	r.jobs[root] = j
 	r.broadcastLocked()
 	started := j.view
@@ -93,7 +94,9 @@ func (r *Runner) Start(kind, root string, run func(ctx context.Context, emit fun
 	emit := func(ev Event) {
 		checkMu.Lock()
 		defer checkMu.Unlock()
-		if ev.Kind == "progress" && time.Since(lastCheck) > 200*time.Millisecond {
+		// Every kind of event is a point between steps: downloads report
+		// progress, indexing reports files, and both write to the vault.
+		if time.Since(lastCheck) > 200*time.Millisecond {
 			lastCheck = time.Now()
 			now, ok := identityOf(root)
 			switch {
@@ -139,9 +142,13 @@ func (r *Runner) append(j *job, ev Event) {
 func (r *Runner) appendLocked(j *job, ev Event) {
 	r.seq++
 	ev.Seq = r.seq
-	j.events = append(j.events, ev)
-	if len(j.events) > eventLimit {
-		j.events = j.events[len(j.events)-eventLimit:]
+	if ev.Kind == "progress" && ev.ID != "" {
+		j.items[ev.ID] = ev
+	} else {
+		j.events = append(j.events, ev)
+		if len(j.events) > eventLimit {
+			j.events = j.events[len(j.events)-eventLimit:]
+		}
 	}
 	r.broadcastLocked()
 }
@@ -166,6 +173,12 @@ func (r *Runner) Events(root string, since int) ([]Event, *JobView, <-chan struc
 			events = append(events, ev)
 		}
 	}
+	for _, ev := range j.items {
+		if ev.Seq > since {
+			events = append(events, ev)
+		}
+	}
+	sort.Slice(events, func(a, b int) bool { return events[a].Seq < events[b].Seq })
 	view := j.view
 	return events, &view, r.changed
 }
@@ -249,15 +262,10 @@ func (r *Runner) Summary() string {
 		if j.view.State != "running" {
 			continue
 		}
-		items := map[string]string{}
-		for _, ev := range j.events {
-			if ev.Kind == "progress" && ev.ID != "" {
-				items[ev.ID] = ev.Status
-			}
-		}
+		items := j.items
 		done := 0
-		for _, status := range items {
-			if status == "done" || status == "skip" {
+		for _, ev := range items {
+			if ev.Status == "done" || ev.Status == "skip" {
 				done++
 			}
 		}

@@ -2,6 +2,7 @@ package commands
 
 import (
 	"context"
+	"errors"
 	"slices"
 
 	"github.com/pkronstrom/svalbard/host-cli/internal/apply"
@@ -46,15 +47,21 @@ func PlatformUpdates(cat *catalog.Catalog, m manifest.Manifest, platforms []stri
 	var ids []string
 	for _, id := range m.Desired.Items {
 		recipe, ok := cat.RecipeByID(id)
-		if ok && recipe.PerPlatform() && len(installed[id]) > 0 {
-			ids = append(ids, id)
+		if !ok || !recipe.PerPlatform() || len(installed[id]) == 0 {
+			continue
 		}
+		// An item with nothing for any of the new platforms cannot be
+		// acquired again; apply skips it as made for other platforms.
+		if len(recipe.Platforms) > 0 && !slices.ContainsFunc(platforms, recipe.SupportsPlatform) {
+			continue
+		}
+		ids = append(ids, id)
 	}
 	return ids
 }
 
-// platformUpdate is UpdateVault, replaceable in tests.
-var platformUpdate = UpdateVault
+// updateVault is UpdateVault, replaceable in tests.
+var updateVault = UpdateVault
 
 // SetPlatforms saves the vault's target platforms and acquires again every
 // installed item whose payload depends on them, under one change lock. When
@@ -66,10 +73,11 @@ func SetPlatforms(ctx context.Context, root string, cat *catalog.Catalog, platfo
 		return err
 	}
 	defer release()
-	var ids []string
+	var ids, previous []string
 	replace := false
 	if _, err := EditDesired(ctx, root, func(m *manifest.Manifest) error {
 		ids = PlatformUpdates(cat, *m, platforms)
+		previous = slices.Clone(m.Desired.Options.HostPlatforms)
 		for _, p := range vaultPlatforms(*m) {
 			replace = replace || !slices.Contains(platforms, p)
 		}
@@ -85,5 +93,16 @@ func SetPlatforms(ctx context.Context, root string, cat *catalog.Catalog, platfo
 	if onProgress != nil {
 		progress = append(progress, onProgress)
 	}
-	return platformUpdate(ctx, root, cat, ids, replace, progress...)
+	if err := updateVault(ctx, root, cat, ids, replace, progress...); err != nil {
+		// Put the previous platforms back, so the change is still pending
+		// and running it again acquires the items once more.
+		if _, restoreErr := EditDesired(ctx, root, func(m *manifest.Manifest) error {
+			m.Desired.Options.HostPlatforms = previous
+			return nil
+		}); restoreErr != nil {
+			return errors.Join(err, restoreErr)
+		}
+		return err
+	}
+	return nil
 }

@@ -79,6 +79,7 @@ func testDeps(f *fakeVaults) Deps {
 type testClient struct {
 	t      *testing.T
 	server *httptest.Server
+	srv    *Server
 }
 
 func newTestServer(t *testing.T, deps Deps) *testClient {
@@ -88,7 +89,7 @@ func newTestServer(t *testing.T, deps Deps) *testClient {
 	ts.Config.Handler = s.Handler(ts.Listener.Addr().String())
 	ts.Start()
 	t.Cleanup(ts.Close)
-	return &testClient{t, ts}
+	return &testClient{t, ts, s}
 }
 
 // do sends a same-origin request with the session key unless headers
@@ -247,5 +248,28 @@ func TestNewVaultDraftWritesNothing(t *testing.T) {
 	}
 	if code := c.do("POST", "/api/draft/save", `{"root":"/new","rev":2}`, nil); code != 409 {
 		t.Fatalf("saving a vault that does not exist yet: got %d, want 409", code)
+	}
+}
+
+func TestReopeningAVaultPicksUpOutsideChanges(t *testing.T) {
+	vaults := vaultWith("zim-wikem")
+	c := newTestServer(t, testDeps(vaults))
+	var d DraftView
+	c.do("POST", "/api/vaults/open", `{"root":"/v"}`, &d)
+	vaults.edit(context.Background(), "/v", func(m *manifest.Manifest) error {
+		m.Desired.Items = append(m.Desired.Items, "cli-added")
+		return nil
+	})
+	c.do("POST", "/api/vaults/open", `{"root":"/v"}`, &d)
+	if !slices.Contains(d.Items, "cli-added") || d.Unsaved {
+		t.Fatalf("reopened draft %v (unsaved %v), want the terminal's addition and nothing unsaved", d.Items, d.Unsaved)
+	}
+	vaults.edit(context.Background(), "/v", func(m *manifest.Manifest) error {
+		m.Desired.Items = append(m.Desired.Items, "cli-second")
+		return nil
+	})
+	c.do("GET", "/api/draft?root=/v", "", &d)
+	if !slices.Contains(d.Items, "cli-second") {
+		t.Fatalf("reloaded draft %v lacks the second addition", d.Items)
 	}
 }

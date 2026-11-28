@@ -96,15 +96,15 @@ func TestSetPlatformsRemovalReplaces(t *testing.T) {
 	root, cat := platformVault(t, "macos-arm64", "linux-x86_64")
 	var gotIDs []string
 	var gotReplace bool
-	old := platformUpdate
-	platformUpdate = func(ctx context.Context, root string, cat *catalog.Catalog, ids []string, replace bool, _ ...apply.ProgressFunc) error {
+	old := updateVault
+	updateVault = func(ctx context.Context, root string, cat *catalog.Catalog, ids []string, replace bool, _ ...apply.ProgressFunc) error {
 		gotIDs, gotReplace = ids, replace
 		if _, _, err := LockVault(context.Background(), root); err == nil {
 			t.Error("update ran outside the platform change's lock span")
 		}
 		return nil
 	}
-	t.Cleanup(func() { platformUpdate = old })
+	t.Cleanup(func() { updateVault = old })
 	if err := SetPlatforms(context.Background(), root, cat, []string{"macos-arm64"}, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -114,5 +114,43 @@ func TestSetPlatformsRemovalReplaces(t *testing.T) {
 	}
 	if !slices.Equal(gotIDs, []string{"kiwix-serve"}) || !gotReplace {
 		t.Fatalf("update %v replace=%v, want [kiwix-serve] replace=true", gotIDs, gotReplace)
+	}
+}
+
+func TestPlatformUpdatesSkipItemsWithNothingForTheNewPlatforms(t *testing.T) {
+	root, cat := platformVault(t, "macos-arm64", "linux-x86_64")
+	_, err := EditDesired(context.Background(), root, func(m *manifest.Manifest) error {
+		m.Desired.Items = append(m.Desired.Items, "nmap-static")
+		m.Realized.Entries = append(m.Realized.Entries, manifest.RealizedEntry{ID: "nmap-static", RelativePath: "bin/linux-x86_64/nmap"})
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, _ := manifest.Load(filepath.Join(root, "manifest.yaml"))
+	if got := PlatformUpdates(cat, m, []string{"macos-arm64"}); !slices.Equal(got, []string{"kiwix-serve"}) {
+		t.Fatalf("dropping Linux: got %v, want [kiwix-serve] without the Linux-only nmap-static", got)
+	}
+}
+
+func TestSetPlatformsRestoresThePlatformsWhenTheUpdateFails(t *testing.T) {
+	root, cat := platformVault(t, "macos-arm64")
+	calls := 0
+	old := updateVault
+	updateVault = func(context.Context, string, *catalog.Catalog, []string, bool, ...apply.ProgressFunc) error {
+		calls++
+		return context.Canceled
+	}
+	t.Cleanup(func() { updateVault = old })
+	if err := SetPlatforms(context.Background(), root, cat, []string{"macos-arm64", "linux-arm64"}, nil); err == nil {
+		t.Fatal("a failed update reported success")
+	}
+	m, _ := manifest.Load(filepath.Join(root, "manifest.yaml"))
+	if !slices.Equal(m.Desired.Options.HostPlatforms, []string{"macos-arm64"}) {
+		t.Fatalf("platforms after a failed change: %v, want the previous ones", m.Desired.Options.HostPlatforms)
+	}
+	SetPlatforms(context.Background(), root, cat, []string{"macos-arm64", "linux-arm64"}, nil)
+	if calls != 2 {
+		t.Fatalf("retry ran the update %d times in total, want 2", calls)
 	}
 }

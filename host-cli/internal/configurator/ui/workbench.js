@@ -229,11 +229,24 @@ function renderPanel(name) {
   if (name === "platforms") {
     const chosen = new Set(d.platforms || []);
     const names = { "macos-arm64": "Mac, Apple silicon", "macos-x86_64": "Mac, Intel", "linux-x86_64": "Linux, x86-64", "linux-arm64": "Linux, ARM" };
+    // The programs a platform change downloads again, as the server picks them.
+    const programs = d.items.map((id) => app.catalog.Items[id]).filter((it) => it && it.PerPlatform);
+    const affected = el("p", { class: "note" });
+    const apply = el("button", { class: "btn" }, "Apply");
+    const refresh = () => {
+      const same = chosen.size === (d.platforms || []).length && (d.platforms || []).every((p) => chosen.has(p));
+      apply.disabled = same || !chosen.size;
+      affected.textContent = same ? "Tick or untick a computer to change what the drive carries."
+        : programs.length ? "This downloads again: " + programs.map((it) => it.ID).join(", ") + " (about " + gb(programs.reduce((sum, it) => sum + it.SizeGB, 0) * chosen.size / Math.max(1, (d.platforms || []).length)) + "), then refreshes the search index."
+        : "No installed program depends on the computer it runs on; only the setting changes.";
+    };
+    apply.addEventListener("click", () => startJob("platforms", { platforms: [...chosen] }));
+    refresh();
     return [el("div", { class: "detail" }, close, el("h2", {}, "Computers this drive runs on"),
       el("p", { class: "muted" }, "Changing this downloads the programs for the computers you add, and removes those for the ones you drop."),
       el("div", { class: "platforms" }, Object.entries(names).map(([id, label]) => el("label", {},
-        el("input", { type: "checkbox", checked: chosen.has(id), onchange: (e) => { e.target.checked ? chosen.add(id) : chosen.delete(id); } }), label))),
-      el("button", { class: "btn", onclick: () => chosen.size ? startJob("platforms", { platforms: [...chosen] }) : banner("Choose at least one kind of computer.", "error") }, "Apply"))];
+        el("input", { type: "checkbox", checked: chosen.has(id), onchange: (e) => { e.target.checked ? chosen.add(id) : chosen.delete(id); refresh(); } }), label))),
+      affected, apply)];
   }
   const index = app.vault?.index || {};
   const strategy = app.vault?.summary?.IndexStrategy || "keyword";

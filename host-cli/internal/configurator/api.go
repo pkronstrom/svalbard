@@ -137,15 +137,20 @@ func (s *Server) openVault(w http.ResponseWriter, r *http.Request) {
 	root := filepath.Clean(req.Root)
 	s.mu.Lock()
 	d, ok := s.drafts[root]
+	isNew := ok && d.New
 	s.mu.Unlock()
-	if !ok || d.New {
+	if ok && !isNew {
+		s.refreshDraft(root)
+	}
+	if !ok || isNew {
 		m, err := s.deps.Load(root)
 		if err != nil {
 			writeError(w, err)
 			return
 		}
+		identity, _ := identityOf(root)
 		d = &draft{
-			Root: root, Rev: 1, Base: slices.Clone(m.Desired.Items),
+			Root: root, Rev: 1, Base: slices.Clone(m.Desired.Items), Identity: identity,
 			Explicit:  splitSaved(m.Desired.Items, s.deps.Resolve),
 			Platforms: m.Desired.Options.HostPlatforms, Region: m.Desired.Options.Region,
 		}
@@ -191,8 +196,10 @@ func (s *Server) newVault(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) getDraft(w http.ResponseWriter, r *http.Request) {
+	root := filepath.Clean(r.URL.Query().Get("root"))
+	s.refreshDraft(root)
 	s.mu.Lock()
-	d, ok := s.drafts[filepath.Clean(r.URL.Query().Get("root"))]
+	d, ok := s.drafts[root]
 	s.mu.Unlock()
 	if !ok {
 		writeError(w, errNoDraft)
@@ -248,6 +255,7 @@ func (s *Server) changeDraft(w http.ResponseWriter, r *http.Request) {
 			d.Platforms = req.Platforms
 		}
 		d.resolve(s.deps.Resolve)
+		d.Edited = true
 		return nil
 	})
 	if err != nil {
@@ -281,6 +289,7 @@ func (s *Server) saveDraft(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		d.Base = items
+		d.Edited = false
 		return nil
 	})
 	if err != nil {
@@ -303,6 +312,7 @@ func (s *Server) rebaseDraft(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		d.rebase(m.Desired.Items)
+		d.Edited = true
 		d.Explicit = splitSaved(sortedKeys(d.Explicit), s.deps.Resolve)
 		d.resolve(s.deps.Resolve)
 		return nil
@@ -375,7 +385,7 @@ func (s *Server) reply(w http.ResponseWriter, d *draft) {
 			view.Auto = append(view.Auto, id)
 		}
 	}
-	view.Unsaved = !d.New && !sameSet(view.Items, d.Base)
+	view.Unsaved = !d.New && d.Edited
 	s.mu.Unlock()
 	if s.deps.Draft != nil {
 		var m manifest.Manifest

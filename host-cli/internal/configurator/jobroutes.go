@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -47,8 +48,29 @@ func (s *Server) startJob(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	view, err := s.jobs.Start(req.Kind, root, func(ctx context.Context, emit func(Event)) error {
-		err := run(ctx, emit)
+	view, err := s.startPrepared(req.Kind, root, run)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, 200, view)
+}
+
+// preparedJob is a job ready to start and what to undo if it never does,
+// such as the vault lock Apply and Create take up front.
+type preparedJob struct {
+	run     func(context.Context, func(Event)) error
+	release func()
+}
+
+// startPrepared starts job, or releases what preparing it took when the
+// runner refuses it.
+func (s *Server) startPrepared(kind, root string, job preparedJob) (JobView, error) {
+	view, err := s.jobs.Start(kind, root, func(ctx context.Context, emit func(Event)) error {
+		if job.release != nil {
+			defer job.release()
+		}
+		err := job.run(ctx, emit)
 		if errors.Is(context.Cause(ctx), ErrVaultReplaced) {
 			// The draft described a disk that is gone.
 			s.mu.Lock()
@@ -57,21 +79,23 @@ func (s *Server) startJob(w http.ResponseWriter, r *http.Request) {
 		}
 		return err
 	})
-	if err != nil {
-		writeError(w, err)
-		return
+	if err != nil && job.release != nil {
+		job.release()
 	}
-	writeJSON(w, 200, view)
+	return view, err
 }
 
-func (s *Server) prepareJob(r *http.Request, root string, req jobRequest) (func(context.Context, func(Event)) error, error) {
+func (s *Server) prepareJob(r *http.Request, root string, req jobRequest) (preparedJob, error) {
 	if s.jobs.Running(root) {
-		return nil, ErrJobRunning
+		return preparedJob{}, ErrJobRunning
+	}
+	if err := s.checkIdentity(root); err != nil {
+		return preparedJob{}, err
 	}
 	switch req.Kind {
 	case "apply", "create":
 		if s.deps.ApplyAndIndex == nil || s.deps.Lock == nil {
-			return nil, errUnsupported
+			return preparedJob{}, errUnsupported
 		}
 		s.mu.Lock()
 		d, ok := s.drafts[root]
@@ -83,83 +107,98 @@ func (s *Server) prepareJob(r *http.Request, root string, req jobRequest) (func(
 		}
 		s.mu.Unlock()
 		if !ok {
-			return nil, errNoDraft
+			return preparedJob{}, errNoDraft
 		}
 		// The page reviewed a revision; changes since then were not reviewed.
 		if stale {
-			return nil, errStaleDraft
+			return preparedJob{}, errStaleDraft
 		}
 		if req.Kind == "create" {
 			if !d.New {
-				return nil, errors.New("this vault already exists; apply its selection instead")
+				return preparedJob{}, errors.New("this vault already exists; apply its selection instead")
 			}
 			if err := os.MkdirAll(root, 0o755); err != nil {
-				return nil, err
+				return preparedJob{}, err
 			}
 		}
 		locked, release, err := s.deps.Lock(context.Background(), root)
 		if err != nil {
-			return nil, err
+			return preparedJob{}, err
 		}
 		if req.Kind == "create" {
 			if err := s.deps.Init(locked, root, items, d.Preset, d.Region, d.Platforms); err != nil {
 				release()
-				return nil, err
+				return preparedJob{}, err
 			}
 			s.mu.Lock()
-			d.New, d.Base = false, items
+			d.New, d.Base, d.Edited = false, items, false
 			d.Rev++
 			s.mu.Unlock()
 		} else if _, err := s.withDraft(draftRequest{Root: root, Rev: req.Rev}, func(d *draft) error {
 			return s.saveLocked(locked, d)
 		}); err != nil {
 			release()
-			return nil, err
+			return preparedJob{}, err
 		}
-		return func(ctx context.Context, emit func(Event)) error {
-			defer release()
+		return preparedJob{func(ctx context.Context, emit func(Event)) error {
 			return s.deps.ApplyAndIndex(joinContexts(ctx, locked), root, applyEvents(emit), indexEvents(emit))
-		}, nil
+		}, release}, nil
 	case "update":
 		if s.deps.Update == nil {
-			return nil, errUnsupported
+			return preparedJob{}, errUnsupported
 		}
-		return func(ctx context.Context, emit func(Event)) error {
-			return s.deps.Update(ctx, root, req.IDs, req.Replace, applyEvents(emit))
-		}, nil
+		return preparedJob{run: func(ctx context.Context, emit func(Event)) error {
+			return s.deps.Update(ctx, root, req.IDs, req.Replace, applyEvents(emit), indexEvents(emit))
+		}}, nil
 	case "import":
 		if s.deps.Import == nil {
-			return nil, errUnsupported
+			return preparedJob{}, errUnsupported
 		}
 		if !filepath.IsAbs(req.Source) {
-			return nil, errors.New("choose the full path of the file to import")
+			return preparedJob{}, errors.New("choose the full path of the file to import")
 		}
-		return func(ctx context.Context, emit func(Event)) error {
+		return preparedJob{run: func(ctx context.Context, emit func(Event)) error {
 			id, err := s.deps.Import(ctx, root, req.Source)
 			if err == nil {
 				emit(Event{Kind: "log", Message: "Imported " + id})
 				s.refreshDraft(root)
 			}
 			return err
-		}, nil
+		}}, nil
 	case "index":
 		if s.deps.Index == nil {
-			return nil, errUnsupported
+			return preparedJob{}, errUnsupported
 		}
-		return func(ctx context.Context, emit func(Event)) error {
+		return preparedJob{run: func(ctx context.Context, emit func(Event)) error {
 			return s.deps.Index(ctx, root, indexEvents(emit))
-		}, nil
+		}}, nil
 	case "platforms":
 		if s.deps.SetPlatforms == nil {
-			return nil, errUnsupported
+			return preparedJob{}, errUnsupported
 		}
-		return func(ctx context.Context, emit func(Event)) error {
-			err := s.deps.SetPlatforms(ctx, root, req.Platforms, applyEvents(emit))
+		return preparedJob{run: func(ctx context.Context, emit func(Event)) error {
+			err := s.deps.SetPlatforms(ctx, root, req.Platforms, applyEvents(emit), indexEvents(emit))
 			s.refreshDraft(root)
 			return err
-		}, nil
+		}}, nil
 	}
-	return nil, fmt.Errorf("unknown job %q", req.Kind)
+	return preparedJob{}, fmt.Errorf("unknown job %q", req.Kind)
+}
+
+// checkIdentity closes root's draft and refuses work when the directory is
+// no longer the one the draft opened, such as another disk at the same path.
+func (s *Server) checkIdentity(root string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	d, ok := s.drafts[root]
+	if !ok || d.New || d.Identity == (vaultID{}) {
+		return nil
+	}
+	if now, ok := identityOf(root); !ok || now != d.Identity {
+		delete(s.drafts, root)
+		return ErrVaultReplaced
+	}
+	return nil
 }
 
 // saveLocked saves d under the change lock ctx holds; the caller holds s.mu.
@@ -178,6 +217,7 @@ func (s *Server) saveLocked(ctx context.Context, d *draft) error {
 	})
 	if err == nil {
 		d.Base = items
+		d.Edited = false
 	}
 	return err
 }
@@ -196,8 +236,11 @@ func (s *Server) refreshDraft(root string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	d, ok := s.drafts[root]
-	if !ok || !sameSet(d.items(), d.Base) {
+	if !ok || d.New || d.Edited {
 		return
+	}
+	if sameSet(m.Desired.Items, d.Base) && slices.Equal(m.Desired.Options.HostPlatforms, d.Platforms) {
+		return // nothing changed; keep the revision
 	}
 	d.Base = m.Desired.Items
 	d.Explicit = splitSaved(m.Desired.Items, s.deps.Resolve)

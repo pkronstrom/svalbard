@@ -87,7 +87,7 @@ func writeError(w http.ResponseWriter, err error) {
 	case errors.As(err, &conflict):
 		writeJSON(w, http.StatusConflict, map[string]any{"error": err.Error(), "outside": conflict.Outside})
 		return
-	case errors.Is(err, errStaleDraft), errors.Is(err, errNotCreated), errors.Is(err, ErrJobRunning), errors.Is(err, commands.ErrVaultBusy):
+	case errors.Is(err, errStaleDraft), errors.Is(err, errNotCreated), errors.Is(err, ErrJobRunning), errors.Is(err, commands.ErrVaultBusy), errors.Is(err, ErrVaultReplaced):
 		status = http.StatusConflict
 	case errors.Is(err, errNoDraft), errors.Is(err, errNoPreview):
 		status = http.StatusNotFound

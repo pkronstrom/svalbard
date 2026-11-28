@@ -22,6 +22,11 @@ type draft struct {
 	Platforms []string
 	Region    string
 	Preset    string
+	// Identity is the vault directory's device and inode when it opened;
+	// zero for a vault Create has not made yet.
+	Identity vaultID
+	// Edited is set by a person's changes and cleared when they are saved.
+	Edited bool
 }
 
 // items returns the effective selection, sorted.

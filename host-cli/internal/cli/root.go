@@ -576,10 +576,7 @@ func newUpdateCommand() *cobra.Command {
 					return nil
 				}
 			}
-			if err := commands.UpdateVault(ctx, vaultRoot, cat, ids, replace, applyLines(out)); err != nil {
-				return err
-			}
-			return commands.IndexAfter(ctx, vaultRoot, "Update", commands.IndexReport{Out: out})
+			return commands.UpdateAndIndex(ctx, vaultRoot, cat, ids, replace, applyLines(out), commands.IndexReport{Out: out})
 		},
 	}
 	cmd.Flags().Bool("all", false, "update every item that has an update available")

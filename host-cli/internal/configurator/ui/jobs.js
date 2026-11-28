@@ -2,7 +2,10 @@
 // replays the job's recent events and carries on live.
 import { app, $, el, gb, api, banner, fail, render, startJob, loadVault } from "/app.js";
 
-const job = { root: "", items: new Map(), log: [], state: "", error: "", kind: "", since: 0, streaming: false };
+const job = { root: "", items: new Map(), log: [], state: "", error: "", kind: "", since: 0 };
+// The one open event stream, for job.root. Watching another vault aborts it,
+// so one vault's events never fill in another's view.
+let stream = null;
 
 function badge() {
   const node = $("#jobs-badge");
@@ -33,17 +36,20 @@ function apply(ev) {
 // watchJob follows root's job; fresh resets what was shown for a new job.
 export async function watchJob(root, fresh) {
   if (job.root !== root || fresh) Object.assign(job, { root, items: new Map(), log: [], state: fresh ? "running" : "", error: "", since: 0 });
-  if (job.streaming) return;
-  job.streaming = true;
+  if (stream && stream.root === root) return;
+  if (stream) stream.controller.abort();
+  const mine = { root, controller: new AbortController() };
+  stream = mine;
   try {
-    const response = await fetch("/api/events?root=" + encodeURIComponent(root) + "&since=" + job.since,
-      { headers: { "X-Svalbard-Key": sessionStorage.getItem("svalbard-configurator-key") } });
+    const response = await fetch("/api/events?root=" + encodeURIComponent(root) + "&since=" + job.since, {
+      headers: { "X-Svalbard-Key": sessionStorage.getItem("svalbard-configurator-key") }, signal: mine.controller.signal });
+    if (response.status === 401) return render();
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
     let buffer = "";
     for (;;) {
       const { value, done } = await reader.read();
-      if (done) break;
+      if (done || stream !== mine) break;
       buffer += decoder.decode(value, { stream: true });
       const frames = buffer.split("\n\n");
       buffer = frames.pop();
@@ -55,10 +61,11 @@ export async function watchJob(root, fresh) {
       if (location.hash === "#downloads") paint();
     }
   } catch (error) {
-    banner("Lost contact with the configurator. Is svalbard launch still running?", "error");
+    if (error.name !== "AbortError") banner("Lost contact with the configurator. Is svalbard launch still running?", "error");
   } finally {
-    job.streaming = false;
+    if (stream === mine) stream = null;
   }
+  if (stream !== null || job.root !== root) return; // another vault's stream took over
   badge();
   if (job.state && job.state !== "running") {
     if (job.state === "done") {
@@ -117,5 +124,5 @@ export function renderDownloads(main) {
         try { await api("POST", "/api/jobs/cancel", { root: job.root }); } catch (error) { fail(error); }
       } }, "Stop"))));
   paint();
-  if (job.root && !job.streaming && job.state === "running") watchJob(job.root, false);
+  if (job.root && !stream && job.state === "running") watchJob(job.root, false);
 }

@@ -28,10 +28,10 @@ type Deps struct {
 	Lock             func(ctx context.Context, root string) (context.Context, func(), error)
 	Init             func(ctx context.Context, path string, items []string, preset, region string, platforms []string) error
 	ApplyAndIndex    func(ctx context.Context, root string, onApply apply.ProgressFunc, idx commands.IndexReport) error
-	Update           func(ctx context.Context, root string, ids []string, replace bool, onApply apply.ProgressFunc) error
+	Update           func(ctx context.Context, root string, ids []string, replace bool, onApply apply.ProgressFunc, idx commands.IndexReport) error
 	Updates          func(root string) ([]commands.PlanItem, error)
 	Import           func(ctx context.Context, root, source string) (string, error)
-	SetPlatforms     func(ctx context.Context, root string, platforms []string, onApply apply.ProgressFunc) error
+	SetPlatforms     func(ctx context.Context, root string, platforms []string, onApply apply.ProgressFunc, idx commands.IndexReport) error
 	SetIndexStrategy func(ctx context.Context, root, strategy string) error
 	Index            func(ctx context.Context, root string, idx commands.IndexReport) error
 	IndexState       func(root string) (commands.IndexState, error)
@@ -54,12 +54,6 @@ func NewDeps() (Deps, error) {
 			return cat
 		}
 		return base
-	}
-	progress := func(onApply apply.ProgressFunc) []apply.ProgressFunc {
-		if onApply == nil {
-			return nil
-		}
-		return []apply.ProgressFunc{onApply}
 	}
 	return Deps{
 		Catalog: func(platforms []string) (commands.CatalogView, error) {
@@ -90,12 +84,12 @@ func NewDeps() (Deps, error) {
 			}
 			return commands.ApplyAndIndex(ctx, root, cat, onApply, idx)
 		},
-		Update: func(ctx context.Context, root string, ids []string, replace bool, onApply apply.ProgressFunc) error {
+		Update: func(ctx context.Context, root string, ids []string, replace bool, onApply apply.ProgressFunc, idx commands.IndexReport) error {
 			cat, err := vaultCatalog(root)
 			if err != nil {
 				return err
 			}
-			return commands.UpdateVault(ctx, root, cat, ids, replace, progress(onApply)...)
+			return commands.UpdateAndIndex(ctx, root, cat, ids, replace, onApply, idx)
 		},
 		Updates: func(root string) ([]commands.PlanItem, error) {
 			cat, err := vaultCatalog(root)
@@ -111,12 +105,20 @@ func NewDeps() (Deps, error) {
 		Import: func(ctx context.Context, root, source string) (string, error) {
 			return commands.ImportAndMaybeAdd(ctx, root, source, "", true, root)
 		},
-		SetPlatforms: func(ctx context.Context, root string, platforms []string, onApply apply.ProgressFunc) error {
+		SetPlatforms: func(ctx context.Context, root string, platforms []string, onApply apply.ProgressFunc, idx commands.IndexReport) error {
 			cat, err := vaultCatalog(root)
 			if err != nil {
 				return err
 			}
-			return commands.SetPlatforms(ctx, root, cat, platforms, onApply)
+			ctx, release, err := commands.LockVault(ctx, root)
+			if err != nil {
+				return err
+			}
+			defer release()
+			if err := commands.SetPlatforms(ctx, root, cat, platforms, onApply); err != nil {
+				return err
+			}
+			return commands.IndexAfter(ctx, root, "Update", idx)
 		},
 		SetIndexStrategy: commands.SetIndexStrategy,
 		Index: func(ctx context.Context, root string, idx commands.IndexReport) error {

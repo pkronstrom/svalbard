@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/pkronstrom/svalbard/host-cli/internal/apply"
 	"github.com/pkronstrom/svalbard/host-cli/internal/catalog"
 	"github.com/pkronstrom/svalbard/host-cli/internal/manifest"
 )
@@ -68,5 +69,30 @@ func TestIndexAfterNamesTheOperationOnFailure(t *testing.T) {
 	err := IndexAfter(context.Background(), root, "Update", IndexReport{Out: io.Discard})
 	if err == nil || !strings.HasPrefix(err.Error(), "update completed but indexing failed") {
 		t.Fatalf("got %v", err)
+	}
+}
+
+func TestUpdateAndIndexHoldsOneLockSpan(t *testing.T) {
+	root, cat := platformVault(t, "macos-arm64")
+	m, _ := manifest.Load(filepath.Join(root, "manifest.yaml"))
+	m.Desired.Options.IndexStrategy = "keyword"
+	manifest.Save(filepath.Join(root, "manifest.yaml"), m)
+	os.MkdirAll(filepath.Join(root, "zim"), 0o755)
+	old := updateVault
+	updateVault = func(context.Context, string, *catalog.Catalog, []string, bool, ...apply.ProgressFunc) error { return nil }
+	t.Cleanup(func() { updateVault = old })
+	probed := false
+	withConfiguredIndexSeams(t, func(ctx context.Context, root string, _ bool, _ io.Writer, _ func(IndexProgress)) error {
+		probed = true
+		if _, _, err := LockVault(context.Background(), root); !errors.Is(err, ErrVaultBusy) {
+			t.Errorf("indexing after an update ran without the vault lock: %v", err)
+		}
+		return nil
+	}, nil)
+	if err := UpdateAndIndex(context.Background(), root, cat, []string{"kiwix-serve"}, false, nil, IndexReport{}); err != nil {
+		t.Fatal(err)
+	}
+	if !probed {
+		t.Fatal("no indexing after the update")
 	}
 }
