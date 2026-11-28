@@ -48,6 +48,13 @@ func main() {
 }
 
 func run() error {
+	if len(os.Args) > 1 && (os.Args[1] == "help" || os.Args[1] == "--help" || os.Args[1] == "-h") {
+		driveRoot, err := resolveDriveRoot()
+		if err != nil {
+			return err
+		}
+		return printHelp(os.Stdout, driveRoot, os.Args[2:])
+	}
 	// MCP subcommand: intercept before config.Load() so it works without actions.json.
 	if len(os.Args) > 1 && os.Args[1] == "mcp" {
 		drive := ""
