@@ -54,16 +54,35 @@ func DocumentFile(filename string, page int) string {
 // of the entry path is escaped: nautilus files are named like
 // "Emergency Preparedness (10).pdf".
 func embeddedURL(base, filename string, page int) string {
-	archive, entry, _ := engine.EmbeddedArchive(filename)
+	archive, _, _ := engine.EmbeddedArchive(filename)
+	return embeddedBookURL(base, strings.TrimSuffix(archive, path.Ext(archive)), filename, page)
+}
+
+func embeddedBookURL(base, book, filename string, page int) string {
+	_, entry, _ := engine.EmbeddedArchive(filename)
 	segments := strings.Split(entry, "/")
 	for i, segment := range segments {
 		segments[i] = url.PathEscape(segment)
 	}
-	address := base + "/content/" + url.PathEscape(strings.TrimSuffix(archive, ".zim")) + "/" + strings.Join(segments, "/")
+	address := base + "/content/" + url.PathEscape(book) + "/" + strings.Join(segments, "/")
 	if page > 0 && strings.EqualFold(path.Ext(entry), ".pdf") {
 		address += fmt.Sprintf("#page=%d", page)
 	}
 	return address
+}
+
+// VideoURL opens the original archived media at a transcript passage.
+func VideoURL(base, filename, articlePath string) (string, bool) {
+	ms, ok := engine.VideoTime(articlePath)
+	if !ok || !engine.IsEmbeddedSource(filename) {
+		return "", false
+	}
+	return embeddedURL(base, filename, 0) + videoFragment(ms), true
+}
+
+// videoFragment is the media fragment that starts playback at ms.
+func videoFragment(ms int64) string {
+	return fmt.Sprintf("#t=%d.%03d", ms/1000, ms%1000)
 }
 
 // documentServer serves books/ on 127.0.0.1 until it is closed.
@@ -74,12 +93,12 @@ type documentServer struct {
 	done   chan struct{}
 }
 
-func startDocumentServer(driveRoot string) (*documentServer, error) {
+func startDocumentServer(driveRoot string, dashboardPort int) (*documentServer, error) {
 	dir := filepath.Join(driveRoot, engine.DocumentsDir)
 	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
 		return nil, fmt.Errorf("the drive has no %s folder", engine.DocumentsDir)
 	}
-	folder, err := workspace.OpenWith(dir, workspace.Options{Serves: engine.IsDocumentFile})
+	folder, err := workspace.OpenWith(dir, workspace.Options{Serves: engine.IsDocumentFile, DashboardPort: dashboardPort})
 	if err != nil {
 		return nil, err
 	}

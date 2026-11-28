@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/pkronstrom/svalbard/host-cli/internal/weblauncher"
 	"gopkg.in/yaml.v3"
 )
 
@@ -41,6 +42,7 @@ type Item struct {
 	License        *LicenseSpec      `yaml:"license,omitempty"`
 	Tags           []string          `yaml:"tags,omitempty"`
 	Menu           *MenuSpec         `yaml:"menu,omitempty"`
+	Preview        *PreviewSpec      `yaml:"preview,omitempty"`
 	Env            map[string]string `yaml:"env,omitempty"`
 
 	// Settings are the choices the recipe lets the user make on the drive,
@@ -170,6 +172,19 @@ type MenuSpec struct {
 	Order       int      `yaml:"order"`
 }
 
+// PreviewSpec supplies optional presentation for the drive's browser overview.
+type PreviewSpec struct {
+	Summary string        `yaml:"summary,omitempty"`
+	Image   *PreviewImage `yaml:"image,omitempty"`
+}
+
+// PreviewImage is fetched and normalized during apply. The drive serves the
+// resulting thumbnail locally.
+type PreviewImage struct {
+	URL string `yaml:"url"`
+	Alt string `yaml:"alt,omitempty"`
+}
+
 // Preset represents a named collection of source references.
 type Preset struct {
 	Name         string   `yaml:"name"`
@@ -229,6 +244,12 @@ func LoadFromFS(recipesFS fs.FS, presetsFS fs.FS) (*Catalog, error) {
 		if item.ID == "" {
 			base := filepath.Base(path)
 			item.ID = strings.TrimSuffix(base, ".yaml")
+		}
+		if item.ID == "web-launcher" && item.Build != nil && item.Build.Family == "web-launcher" {
+			if item.Build.Config == nil {
+				item.Build.Config = map[string]string{}
+			}
+			item.Build.Config["package_sha256"] = weblauncher.Fingerprint()
 		}
 		c.recipes[item.ID] = item
 		return nil

@@ -407,14 +407,13 @@ func TestGenerateToolsAlwaysPresent(t *testing.T) {
 	if cfg.Groups[1].ID != "settings" {
 		t.Errorf("expected settings group, got %q", cfg.Groups[1].ID)
 	}
-	// With no entries: activate-shell, mcp-serve, inspect are always present.
-	// verify-checksums is conditional (needs checksums), serve/share conditional (needs services).
-	if len(cfg.Groups[0].Items) != 3 {
-		var ids []string
-		for _, it := range cfg.Groups[0].Items {
-			ids = append(ids, it.ID)
-		}
-		t.Errorf("tools items = %d (%v), want 3", len(cfg.Groups[0].Items), ids)
+	var ids []string
+	for _, it := range cfg.Groups[0].Items {
+		ids = append(ids, it.ID)
+	}
+	want := []string{"mcp-serve", "inspect-drive", "activate-shell"}
+	if strings.Join(ids, ",") != strings.Join(want, ",") {
+		t.Errorf("tools items = %v, want %v", ids, want)
 	}
 }
 
@@ -681,6 +680,43 @@ func TestGenerateOffersOpenWebUIOnlyWhenInstalled(t *testing.T) {
 	}
 	if item.Action.Type != "builtin" || action.Name != "open-webui" || len(action.Args) != 0 {
 		t.Errorf("action = %s %+v, want builtin open-webui without args", item.Action.Type, action)
+	}
+}
+
+// Local AI lists the clients first, then the default Chat and the models,
+// whatever the models are called, so neither heading is split in two.
+func TestGenerateListsAIClientsBeforeChatModels(t *testing.T) {
+	stubRuntimeBinarySources(t)
+	root := t.TempDir()
+	entries := []manifest.RealizedEntry{
+		{ID: "aaa-model", Type: "gguf", Filename: "aaa.gguf"},
+		{ID: "qwen-4b", Type: "gguf", Filename: "qwen.gguf"},
+		{ID: "open-webui", Type: "python-package", RelativePath: "runtime/python/macos-arm64/tools/open-webui"},
+	}
+	if err := Generate(root, entries, "test"); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(root, ".svalbard", "actions.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cfg testRuntimeConfig
+	if err := json.Unmarshal(data, &cfg); err != nil {
+		t.Fatal(err)
+	}
+	var ids []string
+	for _, group := range cfg.Groups {
+		if group.ID != "local-ai" {
+			continue
+		}
+		items := slices.Clone(group.Items)
+		slices.SortStableFunc(items, func(a, b testMenuItem) int { return a.Order - b.Order })
+		for _, item := range items {
+			ids = append(ids, item.ID)
+		}
+	}
+	if want := []string{"open-webui", "chat-default", "aaa-model", "qwen-4b"}; !slices.Equal(ids, want) {
+		t.Fatalf("Local AI order = %v, want %v", ids, want)
 	}
 }
 

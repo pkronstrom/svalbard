@@ -2,6 +2,7 @@ package toolkit
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -45,7 +46,7 @@ func TestRecipesMetadataIncludesRelations(t *testing.T) {
 		"docs":        {ID: "docs", Type: "zim", Description: "Docs", Tags: []string{"sewing"}},
 		"kiwix-serve": {ID: "kiwix-serve", Type: "binary", Serves: []string{"zim"}},
 	}
-	if err := writeRecipesMetadata(root, entries, recipes); err != nil {
+	if err := writeRecipesMetadata(context.Background(), root, entries, recipes, nil); err != nil {
 		t.Fatal(err)
 	}
 	got := readRecipesJSON(t, root)
@@ -67,7 +68,7 @@ func TestRecipesMetadataRelationsAreEmptyListsNotNull(t *testing.T) {
 		t.Fatal(err)
 	}
 	entries := []manifest.RealizedEntry{{ID: "docs", Type: "zim"}}
-	if err := writeRecipesMetadata(root, entries, map[string]catalog.Item{"docs": {ID: "docs", Type: "zim"}}); err != nil {
+	if err := writeRecipesMetadata(context.Background(), root, entries, map[string]catalog.Item{"docs": {ID: "docs", Type: "zim"}}, nil); err != nil {
 		t.Fatal(err)
 	}
 	raw := compactJSON(t, readRecipesJSON(t, root)["docs"]["relations"])

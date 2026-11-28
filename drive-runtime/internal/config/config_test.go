@@ -117,4 +117,7 @@ func TestFindItemByAlias(t *testing.T) {
 	if item.ID != "search-all-content" {
 		t.Fatalf("item.ID = %q, want %q", item.ID, "search-all-content")
 	}
+	if item, ok := cfg.FindItemByAlias("Search-All-Content"); !ok || item.ID != "search-all-content" {
+		t.Fatalf("FindItemByAlias(id) = %q, %v; want the item by its id", item.ID, ok)
+	}
 }

@@ -1,6 +1,7 @@
 package toolkit
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -162,6 +163,9 @@ type GenerateOpts struct {
 	// to .svalbard/settings.schema.json.
 	Recipes map[string]catalog.Item
 
+	// PreviewContext controls thumbnail fetching during apply.
+	PreviewContext context.Context
+
 	// Notice receives what the user should hear about once, such as local
 	// edits to a Svalbard skill that were replaced.
 	Notice func(string)
@@ -182,7 +186,13 @@ func Generate(root string, entries []manifest.RealizedEntry, presetName string, 
 	var recipes map[string]catalog.Item
 	var platformIORecipes map[string]catalog.Item
 	var platformIOPlatforms []string
+	previewContext := context.Background()
+	var notice func(string)
 	if len(opts) > 0 {
+		if opts[0].PreviewContext != nil {
+			previewContext = opts[0].PreviewContext
+		}
+		notice = opts[0].Notice
 		recipes = opts[0].Recipes
 		platformIORecipes = opts[0].PlatformIORecipes
 		platformIOPlatforms = opts[0].PlatformIOPlatforms
@@ -203,15 +213,15 @@ func Generate(root string, entries []manifest.RealizedEntry, presetName string, 
 	if err != nil {
 		return err
 	}
-	if len(opts) > 0 && opts[0].Notice != nil {
-		for _, notice := range skillNoticesFor(report) {
-			opts[0].Notice(notice)
+	if notice != nil {
+		for _, message := range skillNoticesFor(report) {
+			notice(message)
 		}
 	}
 	if err := writeLibraryDocs(root, entries, recipes, libraryDocTree()); err != nil {
 		return err
 	}
-	if err := writeRecipesMetadata(root, entries, recipes); err != nil {
+	if err := writeRecipesMetadata(previewContext, root, entries, recipes, notice); err != nil {
 		return err
 	}
 	if err := writeSettingsSchema(root, entries, recipes); err != nil {
@@ -277,13 +287,14 @@ var typeDefaults = map[string]typeDefault{
 
 // driveState captures what content is on the drive for capability conditions.
 type driveState struct {
-	HasLibrary   bool
-	HasMaps      bool
-	HasChat      bool
-	HasToolchain bool
-	HasChecksums bool
-	HasOpenWebUI bool
-	HasWiki      bool
+	HasLibrary     bool
+	HasMaps        bool
+	HasChat        bool
+	HasToolchain   bool
+	HasChecksums   bool
+	HasOpenWebUI   bool
+	HasWiki        bool
+	HasWebLauncher bool
 }
 
 // wikiRecipeID is the recipe that installs the wiki's server. Keep in sync
@@ -304,16 +315,23 @@ type builtinCapability struct {
 	Condition   func(driveState) bool
 }
 
+// chatModelsOrder places the Chat Models heading after the AI Clients in
+// Local AI; the default Chat entry leads it.
+const chatModelsOrder = 100000
+
 var builtinCapabilities = []builtinCapability{
+	{ID: "drive-frontpage", Group: "tools", Subheader: "Drive", Label: "Open Browser Dashboard",
+		Description: "Browse and launch installed content from the browser.", Order: 490, ActionID: "web",
+		Aliases: []string{"web"}, Condition: func(s driveState) bool { return s.HasWebLauncher }},
 	// Search
 	{ID: "search-all", Group: "search", Label: "Search all content",
 		Description: "Query the on-drive search index.", Order: 100, ActionID: "search",
 		Aliases:   []string{"search"},
 		Condition: func(s driveState) bool { return s.HasLibrary }},
 	// Local AI. The label is fixed here, not taken from the recipe: the Open
-	// WebUI License forbids renaming it.
+	// WebUI License forbids renaming it. The browser client comes first.
 	{ID: "open-webui", Group: "local-ai", Subheader: "AI Clients", Label: "Open WebUI",
-		Description: "Chat with the local model and the vault's tools in the browser.", Order: 260, ActionID: "open-webui",
+		Description: "Chat with the local model and the vault's tools in the browser.", Order: 150, ActionID: "open-webui",
 		Aliases:   []string{"open-webui"},
 		Condition: func(s driveState) bool { return s.HasOpenWebUI }},
 	// The wiki is named for what it is to the user, not for the server
@@ -329,25 +347,25 @@ var builtinCapabilities = []builtinCapability{
 		Aliases:   []string{"workspace"},
 		Condition: func(s driveState) bool { return s.HasOpenWebUI }},
 	// Sharing
-	{ID: "serve-all", Group: "tools", Subheader: "Sharing", Label: "Serve Everything",
+	{ID: "serve-all", Group: "tools", Subheader: "Sharing", Label: "Serve everything",
 		Description: "Start all services at once.", Order: 300, ActionID: "serve-all",
 		Condition: func(s driveState) bool { return s.HasLibrary || s.HasMaps || s.HasChat }},
-	{ID: "share-files", Group: "tools", Subheader: "Sharing", Label: "Share on Local Network",
+	{ID: "share-files", Group: "tools", Subheader: "Sharing", Label: "Share on local network",
 		Description: "Share drive files on the local network.", Order: 310, ActionID: "share",
 		Condition: func(s driveState) bool { return s.HasLibrary || s.HasMaps || s.HasChat }},
 	{ID: "mcp-serve", Group: "tools", Subheader: "Sharing", Label: "Serve MCP",
 		Description: "Start the MCP server so AI tools can access the vault.", Order: 320, ActionID: "mcp-serve"},
 	// Development
-	{ID: "activate-shell", Group: "tools", Subheader: "Development", Label: "Activate sb Shell",
+	{ID: "activate-shell", Group: "tools", Subheader: "Development", Label: "Activate sb shell",
 		Description: "Open a temporary shell with drive commands available.", Order: 690, ActionID: "activate-shell"},
-	{ID: "embedded-shell", Group: "tools", Subheader: "Development", Label: "Embedded Dev Shell",
+	{ID: "embedded-shell", Group: "tools", Subheader: "Development", Label: "Embedded dev shell",
 		Description: "Drop into the bundled embedded development shell.", Order: 700, ActionID: "embedded-shell",
 		Aliases:   []string{"embedded"},
 		Condition: func(s driveState) bool { return s.HasToolchain }},
 	// Drive
-	{ID: "inspect-drive", Group: "tools", Subheader: "Drive", Label: "Inspect Drive",
+	{ID: "inspect-drive", Group: "tools", Subheader: "Drive", Label: "Inspect drive",
 		Description: "Show a terminal summary of the drive contents.", Order: 500, ActionID: "inspect"},
-	{ID: "verify-checksums", Group: "tools", Subheader: "Drive", Label: "Verify Checksums",
+	{ID: "verify-checksums", Group: "tools", Subheader: "Drive", Label: "Verify checksums",
 		Description: "Verify file integrity using checksums.", Order: 510, ActionID: "verify",
 		Condition: func(s driveState) bool { return s.HasChecksums }},
 	// Settings. A screen of the menu itself; `./run settings` is the command.
@@ -397,6 +415,8 @@ func writeActionsConfig(root string, entries []manifest.RealizedEntry, presetNam
 			state.HasChecksums = true
 		}
 		switch e.Type {
+		case "web-launcher":
+			state.HasWebLauncher = true
 		case "zim", "pdf":
 			state.HasLibrary = true
 		case "pmtiles":
@@ -463,6 +483,11 @@ func writeActionsConfig(root string, entries []manifest.RealizedEntry, presetNam
 		if e.Type == "binary" && group == "local-ai" {
 			actionID = "agent"
 		}
+		// Chat models follow the AI clients and the default Chat entry, in
+		// name order, whatever their names.
+		if actionID == "chat" && order < chatModelsOrder {
+			order += chatModelsOrder
+		}
 		// Nothing to run means no row: a command-line tool or a server that
 		// another entry starts.
 		if actionID == "" {
@@ -516,13 +541,15 @@ func writeActionsConfig(root string, entries []manifest.RealizedEntry, presetNam
 	}
 
 	// Add default "Chat" item (no model arg, auto-selects) when chat models exist.
+	// It leads the chat models, after the AI clients, so neither heading is
+	// split in two.
 	if hasChatModels {
 		grouped["local-ai"] = append([]menuItem{{
 			ID:          "chat-default",
 			Label:       "Chat",
 			Description: "Start chat with the default local model.",
 			Subheader:   "Chat Models",
-			Order:       50,
+			Order:       chatModelsOrder,
 			Action:      builtinAction("chat", nil),
 		}}, grouped["local-ai"]...)
 	}
@@ -664,10 +691,10 @@ func copyFile(sourcePath, destPath string, mode os.FileMode) error {
 }
 
 func runScriptContents() string {
-	return `#!/usr/bin/env bash
-set -euo pipefail
+	return `#!/bin/sh
+set -eu
 
-DRIVE_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+DRIVE_ROOT=$(CDPATH= cd -P -- "$(dirname -- "$0")" && pwd -P)
 
 case "$(uname -s)" in
     Darwin*) os="macos" ;;

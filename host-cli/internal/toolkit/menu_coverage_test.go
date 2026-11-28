@@ -25,7 +25,8 @@ import (
 // reachedThrough names the built-in row that stands for every recipe of a
 // type, by row id.
 var reachedThrough = map[string]string{
-	"toolchain": "embedded-shell",
+	"toolchain":    "embedded-shell",
+	"web-launcher": "drive-frontpage",
 }
 
 // noEntryYet marks what a user would want to reach and cannot yet: a gap,
@@ -267,6 +268,7 @@ func TestFullCatalogMenuHasNoDeadRowsAndUniqueRunNames(t *testing.T) {
 
 	// The names this work promises.
 	for name, id := range map[string]string{
+		"web":                      "drive-frontpage",
 		"workspace":                "workspace",
 		"who-basic-emergency-care": "who-basic-emergency-care",
 		"wiki":                     wikiRecipeID,

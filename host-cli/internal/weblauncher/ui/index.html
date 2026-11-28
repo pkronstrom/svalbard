@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f7f2">
+  <title>Svalbard Drive</title>
+  <link rel="icon" href="/survey.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/vendor/xterm/xterm.css">
+  <link rel="stylesheet" href="/style.css">
+  <script src="/archive-reader.js" defer></script>
+  <script src="/service-register.js" defer></script>
+  <script src="/collection-index.js" defer></script>
+  <script src="/source-reader.js" defer></script>
+  <script src="/search-reader.js" defer></script>
+  <script src="/reading.js" defer></script>
+  <script src="/frontpage.js" defer></script>
+  <script src="/shell-panel.js" defer></script>
+</head>
+<body class="rail">
+  <a class="skip" href="#main">Skip to workspace</a>
+  <aside class="spine" aria-label="Drive navigation">
+      <button id="rail-toggle" type="button" title="Expand catalogue margin" aria-label="Expand catalogue margin" aria-controls="sidebar" aria-expanded="false"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="7"/><path d="M16 1v30M1 16h30"/></svg></button>
+    <nav class="work-nav" id="work-nav" aria-label="Workspace">
+      <a href="#overview" class="work-tab top-home" aria-current="page" aria-label="Catalogue">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h2m3 0h9M5 12h2m3 0h9M5 19h2m3 0h9"/></svg>
+        <span class="tab-label" aria-hidden="true">Catalogue</span>
+      </a>
+      <a href="#search" class="work-tab" id="search-nav" hidden aria-label="Search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
+        <span class="tab-label" aria-hidden="true">Search</span>
+      </a>
+      <a href="#terminal" class="work-tab" aria-label="Terminal">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4" width="19" height="16" rx="2"/><path d="m6 9 3 3-3 3m6 0h4"/></svg>
+        <span class="tab-label" aria-hidden="true">Terminal</span>
+      </a>
+
+    </nav>
+      <button type="button" aria-haspopup="dialog" class="work-tab" id="services-nav" aria-label="Services">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="6" rx="1"/><rect x="3" y="14" width="18" height="6" rx="1"/><path d="M6 7h2m-2 10h2"/></svg>
+        <span id="rail-count" hidden></span><span class="tab-label" aria-hidden="true">Services</span>
+      </button>
+    <a class="spine-title" href="#cover" aria-label="Return to the cover">Svalbard · Vol. I</a>
+  </aside>
+  <aside class="sidebar" id="sidebar" aria-label="Collection index">
+    <a class="brand" href="#cover"><img src="/survey.svg" alt="" width="34" height="34"><strong>Svalbard</strong><small id="vault">Drive</small></a>
+    <nav id="nav" aria-labelledby="margin-heading">
+      <h2 id="margin-heading">Collections</h2><ol class="index-groups" id="margin-collections"></ol><h2 id="system-heading">System</h2><ul class="index-groups" id="system-collections"></ul>
+      <a class="all-collections" href="#overview">Full catalogue →</a>
+    </nav>
+    <footer class="margin-foot"><a href="#services" id="service-summary">Services</a><span id="connection" class="local"><i aria-hidden="true"></i><span>Local session</span></span></footer>
+    <div id="index-resize" role="separator" tabindex="0" aria-label="Index width" aria-orientation="vertical" aria-valuemin="220" aria-valuemax="340" aria-valuenow="232"></div>
+  </aside>
+  <button type="button" id="dismiss-sidebar" class="sidebar-scrim" aria-label="Close drive index" tabindex="-1"></button>
+
+  <dialog id="service-drawer" aria-labelledby="drawer-title"><header><h2 id="drawer-title">Service activity</h2><button class="button quiet-button" id="drawer-close" type="button">Close</button></header>
+    <p id="drawer-status" role="status"></p><ul id="drawer-services"></ul>
+    <footer><a id="full-register" href="#services">Full register →</a><button class="button quiet-button" data-bulk="stop-all">Stop all</button></footer><p id="drawer-feedback" role="status" hidden></p>
+  </dialog>
+  <main id="main" class="main" tabindex="-1">
+    <nav id="crumbs" class="leaf-running" aria-label="Breadcrumb" hidden>
+      <div class="cover-running"><a href="#cover" title="Return to the cover">Svalbard</a><span class="leaf-path"><a id="catalogue-crumb" href="#overview">Catalogue</a><a id="crumb-leaf" hidden></a></span></div>
+    </nav>
+    <div id="viewport" class="viewport">
+      <section id="cover" class="cover" aria-labelledby="masthead">
+        <header class="cover-running"><span>Archivum Svalbardense — Vol. I</span><span>Tab. 01</span></header>
+        <div class="cover-head">
+          <div class="coordinates"><span>78° 13′ N</span><span>15° 38′ E</span><small>Longyearbyen</small></div>
+          <hgroup><h1 id="masthead">Svalbard</h1><p>An Atlas of Human Capability</p></hgroup>
+          <img src="/survey.svg" width="160" height="160" alt="" class="survey-mark">
+        </div>
+        <div class="cover-body">
+          <nav class="collection-index" aria-labelledby="collections-heading">
+            <h2 id="collections-heading">Index</h2><p class="index-subtitle">(Collections)</p>
+            <ol id="collections"></ol><a class="all-collections" href="#overview">Full catalogue <span aria-hidden="true">→</span></a>
+          </nav>
+          <figure class="map-plate"><img src="/svalbard-plate.svg" alt="Topographic map of the Svalbard archipelago with Longyearbyen marked on Spitsbergen." width="760" height="438">
+            <figcaption><span>Fig. 01 · Topography</span><a href="/plate-sources.txt" target="_blank" rel="noopener">100 m contours · Sources ↗</a></figcaption>
+          </figure>
+        </div>
+        <footer class="cover-foot">
+          <form id="cover-search" role="search"><span class="lens" aria-hidden="true"></span><input id="cover-query" type="search" placeholder="Search the collection…" aria-label="Search the collection"><kbd id="search-shortcut">Ctrl K</kbd></form>
+          <span id="cover-total" role="status">Reading drive contents…</span>
+          <span class="cover-imprint">Offline knowledge vault</span>
+        </footer>
+      </section>
+      <section id="overview" hidden class="page overview" aria-labelledby="home-title">
+        <header class="folio-heading welcome">
+          <div><h1 id="home-title" tabindex="-1">Drive catalogue</h1><p id="collection-description" class="leaf-subtitle" hidden></p></div>
+          <p id="inventory-summary" class="catalog-count" role="status">Loading drive contents…</p>
+        </header>
+        <div id="home-content" class="catalog-controls" role="group" aria-label="Catalog filters" hidden>
+          <input id="overview-filter" class="catalog-filter" type="search" aria-label="Filter catalog by name, description, or tag" placeholder="Find an entry…">
+          <select id="overview-type" aria-label="Collection"><option value="">All collections</option></select>
+          <select id="overview-subject" aria-label="Subject"><option value="">All subjects</option></select>
+          <select id="overview-format" aria-label="Format"><option value="">All formats</option></select>
+          <select id="overview-order" aria-label="Catalog order">
+            <option value="grouped">By collection</option>
+            <option value="name">A–Z</option>
+          </select>
+        </div>
+        <div class="catalog-notes">
+          <p id="overview-results" class="catalog-count" role="status" hidden></p>
+          <button type="button" id="clear-filters" class="text-button" hidden>Clear filters</button>
+          <button type="button" class="text-button" id="refresh" disabled>Refresh saved apps</button>
+          <p id="workspace-status" class="catalog-count" role="status" hidden></p>
+        </div>
+        <a id="article-search" class="all-collections" href="#search" hidden>Search inside articles and documents →</a>
+        <div class="register-labels" aria-hidden="true"><span>Accession</span><span>Title</span><span>Format</span><span>Size</span></div>
+        <div id="home-links" class="overview-list"></div>
+        <noscript><p>Enable JavaScript to browse this dashboard, or open <code>./run</code> in a terminal.</p></noscript>
+      </section>
+
+      <section id="services-panel" class="page" aria-labelledby="services-title" hidden>
+        <header class="folio-heading welcome"><h1 id="services-title" tabindex="-1">Services</h1></header>
+        <p id="services-status" role="status">Checking services…</p>
+        <ul id="services-list"></ul>
+        <div class="service-actions"><button class="button quiet-button" data-bulk="stop-all">Stop all</button>
+        <button class="button quiet-button" data-bulk="prepare">Prepare for removal</button><button class="button quiet-button" data-bulk="resume" hidden>Resume launches</button></div>
+        <button class="text-button" type="button" id="drive-users-check">Check other processes using the drive</button>
+        <p id="drive-users" role="status" hidden></p><p id="service-feedback" role="status" hidden></p>
+      </section>
+
+      <section id="search-panel" class="page" aria-labelledby="search-title" hidden>
+        <header class="folio-heading welcome"><div><h1 id="search-title">Search the vault</h1><p class="leaf-subtitle">Indexed articles and documents</p></div><img class="chapter-plate" src="/engraving-telescope.webp" width="120" height="80" alt=""></header>
+        <div class="search-toolbar">
+          <form id="search-form" class="search-form">
+            <div class="search-controls">
+              <input id="query" aria-label="Search indexed articles and documents" type="search" maxlength="500" placeholder="Search the vault" required>
+              <button class="button primary" type="submit">Search</button>
+            </div>
+          </form>
+          <p id="search-status" class="quiet catalog-count" role="status" hidden></p>
+        </div>
+        <ol id="search-results" class="results" hidden></ol>
+      </section>
+
+      <section id="details" class="page detail-page" aria-labelledby="item-title" hidden>
+        <header class="folio-heading item-heading">
+          <div id="item-preview" class="item-preview"></div>
+          <div class="item-copy">
+            <p id="item-kind" class="quiet"></p>
+            <h1 id="item-title" tabindex="-1"></h1>
+            <p id="item-description" class="quiet"></p>
+            <p id="item-recipe" class="item-recipe quiet" hidden></p>
+          </div>
+        </header>
+        <div class="resource-toolbar"><div id="reader-tools"></div><div id="item-controls"></div></div>
+        <section id="source-view" hidden aria-label="Source reader"></section>
+        <p id="item-status" role="status" hidden></p>
+        <pre id="item-output" hidden></pre>
+        <section id="terminal-panel" class="terminal" aria-label="Drive terminal" hidden>
+          <form id="terminal-unlock" class="unlock-form" hidden>
+            <label for="launch-link">Private launch link</label>
+            <p id="unlock-help">Paste the link printed by <code>./run web</code> to use your local shell in this tab.</p>
+            <input id="launch-link" type="password" autocomplete="off" spellcheck="false" required aria-describedby="unlock-help">
+            <button class="button secondary" type="submit">Unlock terminal</button>
+            <span id="unlock-error" role="status" hidden></span>
+          </form>
+          <div class="terminal-toolbar">
+            <div class="terminal-actions">
+              <code id="terminal-command" hidden></code>
+              <button id="terminal-start" class="button primary" type="button">Start terminal</button>
+              <button id="terminal-paste" class="button secondary" type="button" hidden>Paste settings command</button>
+              <button id="terminal-stop" class="button quiet-button" type="button" hidden>Disconnect</button>
+            </div>
+            <p id="terminal-status" class="quiet" role="status" hidden></p>
+          </div>
+          <div id="terminal-screens"></div>
+        </section>
+      </section>
+
+      <section id="reader" class="reader" aria-label="Content viewer" hidden>
+        <div class="reader-bar" id="reader-bar" hidden>
+          <button type="button" id="back-to-search" class="text-button">← Results</button>
+          <h1 id="reader-title" tabindex="-1"></h1>
+          <div class="resource-toolbar">
+            <div id="article-tools"></div>
+            <div class="reader-actions">
+              <a id="reader-link" class="button secondary" target="_blank" rel="noopener noreferrer">New tab ↗</a>
+              <span id="search-disclosure"></span>
+            </div>
+          </div>
+          <p id="reader-status" role="status" hidden></p>
+        </div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

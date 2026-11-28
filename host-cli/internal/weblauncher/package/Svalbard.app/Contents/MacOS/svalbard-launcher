@@ -1,0 +1,42 @@
+#!/bin/sh
+# Finder can start this script under Rosetta. Give the drive's run script
+# the architecture of its available runtime.
+root=$(CDPATH= cd -P -- "$(dirname -- "$0")/../../.." && pwd -P) || exit 1
+arch=x86_64
+runtime="$root/.svalbard/runtime"
+if [ "$(/usr/sbin/sysctl -in hw.optional.arm64)" = "1" ] ||
+   [ "$(/usr/sbin/sysctl -in sysctl.proc_translated)" = "1" ] ||
+   [ "$(/usr/bin/uname -m)" = "arm64" ]; then
+    if [ -x "$runtime/macos-arm64/svalbard-drive" ]; then
+        arch=arm64
+    fi
+fi
+launch() (
+    cd "$root" || exit 1
+    exec /usr/bin/arch "-$arch" /bin/sh -c 'exec ./run launch'
+)
+open_tray() {
+    [ "${SVALBARD_NO_TRAY:-}" != 1 ] || return 0
+    tray="$root/.svalbard/tray/macos-$arch/svalbard-tray"
+    if [ -x "$tray" ]; then
+        "$tray" -root "$root" -runtime "$runtime/macos-$arch/svalbard-drive" >/dev/null 2>&1 || :
+    fi
+}
+if [ -x "$root/run" ]; then
+    if message=$(launch 2>&1); then
+        open_tray
+        exit 0
+    fi
+    case "$message" in
+        *"unknown command: launch"*) message="This drive has an older runtime. Try ./run web from the vault folder, or update the drive runtime and apply the web-launcher recipe with the Svalbard host." ;;
+        *"/svalbard-drive:"*) message="The Mac drive runtime could not run. Apply the web-launcher recipe for this Mac. $message" ;;
+    esac
+else
+    message="Keep Svalbard.app beside the existing vault’s executable run file and apply the web-launcher recipe. If macOS isolated the app, use a trusted local copy of the complete vault."
+fi
+/usr/bin/osascript - "$message" <<'APPLESCRIPT'
+on run argv
+    display alert "Svalbard could not open" message (item 1 of argv) as critical
+end run
+APPLESCRIPT
+exit 1

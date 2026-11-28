@@ -17,6 +17,7 @@ import (
 	"github.com/pkronstrom/svalbard/drive-runtime/internal/netutil"
 	"github.com/pkronstrom/svalbard/drive-runtime/internal/search/engine"
 	"github.com/pkronstrom/svalbard/drive-runtime/internal/search/server"
+	"github.com/pkronstrom/svalbard/drive-runtime/internal/workspace"
 )
 
 type SessionInfo struct {
@@ -35,12 +36,13 @@ type SearchResponse struct {
 }
 
 type Session struct {
-	driveRoot string
-	db        *sql.DB
-	eng       *engine.Engine
-	caps      Capabilities
-	info      SessionInfo
-	opener    func(string) error
+	driveRoot     string
+	db            *sql.DB
+	eng           *engine.Engine
+	caps          Capabilities
+	info          SessionInfo
+	opener        func(string) error
+	dashboardPort int
 
 	mu           sync.Mutex
 	embedBackend *SemanticBackend
@@ -115,6 +117,17 @@ func newSession(ctx context.Context, driveRoot string, opener func(string) error
 		embedBackend: NewSemanticBackend(driveRoot),
 		kiwixPort:    8080,
 	}, nil
+}
+
+// NewBrowserSession opens a search session whose document server can be
+// framed by the dashboard.
+func NewBrowserSession(ctx context.Context, driveRoot string, dashboardPort int) (*Session, error) {
+	session, err := newSession(ctx, driveRoot, nil)
+	if err != nil {
+		return nil, err
+	}
+	session.dashboardPort = dashboardPort
+	return session, nil
 }
 
 func (s *Session) Info() SessionInfo {
@@ -213,40 +226,73 @@ func (s *Session) Search(ctx context.Context, mode Mode, query string, limit int
 }
 
 func (s *Session) OpenResult(result Result) error {
+	address, err := s.ResultURL(context.Background(), result)
+	if err != nil {
+		return err
+	}
+	return s.opener(address)
+}
+
+// ResultURL starts the appropriate reader if needed and returns the URL for a
+// result. Its servers stay available until the session closes.
+func (s *Session) ResultURL(ctx context.Context, result Result) (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	// A document inside an archive is served by kiwix-serve, as the
-	// archive's pages are, and opens at the page of the hit.
-	if engine.IsEmbeddedSource(result.Filename) {
-		if err := s.ensureKiwix(context.Background()); err != nil {
-			return err
-		}
-		page, _ := engine.PageNumber(result.Path)
-		return s.opener(embeddedURL(fmt.Sprintf("http://localhost:%d", s.kiwixPort), result.Filename, page))
-	}
-
 	// A document opens in the browser's own PDF viewer at the page of the
 	// hit; kiwix-serve only knows ZIM archives.
-	if IsDocumentSource(result.Filename) {
+	if IsDocumentSource(result.Filename) && !engine.IsEmbeddedSource(result.Filename) {
 		if s.documents == nil {
-			server, err := startDocumentServer(s.driveRoot)
+			server, err := startDocumentServer(s.driveRoot, s.dashboardPort)
 			if err != nil {
-				return fmt.Errorf("serving documents: %w", err)
+				return "", fmt.Errorf("serving documents: %w", err)
 			}
 			s.documents = server
 		}
 		page, _ := engine.PageNumber(result.Path)
-		return s.opener(s.documents.pageURL(result.Filename, page))
+		return s.documents.pageURL(result.Filename, page), nil
 	}
 
-	if err := s.ensureKiwix(context.Background()); err != nil {
-		return err
+	if err := s.ensureKiwix(ctx); err != nil {
+		return "", err
 	}
-	book := strings.TrimSuffix(result.Filename, ".zim")
-	path := strings.TrimLeft(result.Path, "/")
-	url := fmt.Sprintf("http://localhost:%d/content/%s/%s", s.kiwixPort, book, path)
-	return s.opener(url)
+	return ArchiveResultURL(fmt.Sprintf("http://localhost:%d", s.kiwixPort), "", result), nil
+}
+
+// ArchiveSource returns the ZIM that holds a search source, including a
+// document embedded in an archive. For a standalone document it is empty.
+func ArchiveSource(filename string) string {
+	if archive, _, ok := engine.EmbeddedArchive(filename); ok {
+		return archive
+	}
+	if strings.ContainsAny(filename, "/\\") || !strings.EqualFold(filepath.Ext(filename), ".zim") {
+		return ""
+	}
+	return filename
+}
+
+// ArchiveResultURL gives the article address on a Kiwix server that already
+// serves the archive. book is Kiwix's catalog alias, when available.
+func ArchiveResultURL(base, book string, result Result) string {
+	if engine.IsEmbeddedSource(result.Filename) {
+		// A video transcript hit opens the video at the spoken time.
+		if ms, ok := engine.VideoTime(result.Path); ok {
+			if book == "" {
+				return embeddedURL(base, result.Filename, 0) + videoFragment(ms)
+			}
+			return embeddedBookURL(base, book, result.Filename, 0) + videoFragment(ms)
+		}
+		page, _ := engine.PageNumber(result.Path)
+		if book == "" {
+			return embeddedURL(base, result.Filename, page)
+		}
+		return embeddedBookURL(base, book, result.Filename, page)
+	}
+	if book == "" {
+		book = strings.TrimSuffix(result.Filename, filepath.Ext(result.Filename))
+	}
+	article := strings.TrimLeft(result.Path, "/")
+	return workspace.URL(base+"/content", book+"/"+article)
 }
 
 func (s *Session) Close() error {
