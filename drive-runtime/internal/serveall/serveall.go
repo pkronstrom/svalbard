@@ -9,7 +9,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strings"
 	"sync"
 	"time"
 
@@ -142,7 +141,7 @@ func run(ctx context.Context, stdout io.Writer, driveRoot, bind string, ready fu
 	}
 
 	if binaries["llama-server"] != "" {
-		model, err := firstChatModel(driveRoot)
+		model, ctxSize, err := chatModel(driveRoot)
 		if err == nil {
 			port, release, err := childPort(8082)
 			if err != nil {
@@ -150,7 +149,7 @@ func run(ctx context.Context, stdout io.Writer, driveRoot, bind string, ready fu
 			}
 			releasePorts = append(releasePorts, release)
 			llamaArgs := []string{"-m", model, "--port", fmt.Sprintf("%d", port), "--host", bind}
-			llamaArgs = append(llamaArgs, llamaserve.ExtraFlags(model, llamaserve.ContextForHost())...)
+			llamaArgs = append(llamaArgs, llamaserve.ExtraFlags(model, ctxSize)...)
 			url := fmt.Sprintf("http://%s:%d", bind, port)
 			if err := start(exec.CommandContext(ctx, binaries["llama-server"], llamaArgs...), "Model server", url, "/health"); err != nil {
 				return err
@@ -284,21 +283,19 @@ func hasMatchingFiles(root, ext string) bool {
 }
 
 func hasChatModel(driveRoot string) bool {
-	_, err := firstChatModel(driveRoot)
+	_, _, err := chatModel(driveRoot)
 	return err == nil
 }
 
-func firstChatModel(driveRoot string) (string, error) {
-	models, err := filepath.Glob(filepath.Join(driveRoot, "models", "*.gguf"))
+// chatModel is the model and context Chat would start: the ones chosen under
+// Settings, else the drive's first model at the host's context. Serve
+// everything runs unattended, so a setting of "ask" takes that default.
+func chatModel(driveRoot string) (string, int, error) {
+	prefs := settings.OpenForAction(driveRoot, io.Discard)
+	model, err := prefs.ResolveModel(io.Discard, "")
 	if err != nil {
-		return "", err
+		return "", 0, err
 	}
-	for _, model := range models {
-		base := filepath.Base(model)
-		if strings.HasPrefix(base, "._") {
-			continue
-		}
-		return model, nil
-	}
-	return "", fmt.Errorf("no chat model found")
+	ctxSize := prefs.ContextSize(llamaserve.ContextForHost(), func(auto int) int { return auto })
+	return model, llamaserve.ContextForModel(model, ctxSize), nil
 }
