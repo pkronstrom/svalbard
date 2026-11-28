@@ -119,6 +119,14 @@ After `apply`, a vault typically contains:
 
 ## Commands
 
+### `svalbard launch [status|stop] [--no-open]`
+
+Opens the vault configurator in your browser: a local page for creating a drive, choosing and reading about its contents, and keeping it current. Start a new drive from a preset, or open a drive that is plugged in (or any vault folder), tick what you want, review what will be downloaded and removed, and apply. The page also updates installed items, imports your own files, changes which computers the drive runs on and sets up search.
+
+The page's server keeps running after you close the terminal or the tab, so a download carries on; reopening the page picks up its progress. On a desktop a Svalbard icon in the menu bar or tray shows what is running and can stop it. `svalbard launch status` prints the page's address, and `svalbard launch stop` cancels any running work and stops the server; the next apply carries on where it stopped. Set `SVALBARD_NO_TRAY=1` to run without the tray icon.
+
+Only one change runs on a vault at a time. If the terminal, the TUI or the page is already changing a vault, the others say so instead of waiting. When the selection was changed somewhere else after you opened it, the page shows what changed and offers to keep both instead of overwriting it.
+
 ### `svalbard init [path]`
 
 Without flags, open the guided setup wizard. The wizard handles preset selection, vault directory creation, manifest seeding, and the initial download/apply in one flow. The optional `path` argument pre-fills the destination so you don't have to type it in the wizard.

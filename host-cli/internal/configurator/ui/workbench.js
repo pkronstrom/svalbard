@@ -211,6 +211,7 @@ function renderDetail(id, sel) {
       (item.Requires || []).length ? [el("dt", {}, "Needs"), el("dd", {}, item.Requires.join(", "))] : null,
       (item.InPresets || []).length ? [el("dt", {}, "In presets"), el("dd", {}, item.InPresets.length + "")] : null),
     (item.Tags || []).length ? el("div", { class: "tags" }, item.Tags.map((t) => el("span", { class: "tag" }, t))) : null,
+    (item.Relations || []).length ? el("ul", { class: "relations" }, item.Relations.map((line) => el("li", {}, line))) : null,
     state === "auto" ? el("p", { class: "note" }, "Added automatically because a selected item needs it.")
       : el("button", { class: state ? "ghost" : "btn", onclick: () => changeDraft([id], !state) }, state ? "Remove from drive" : "Add to drive"))];
 }

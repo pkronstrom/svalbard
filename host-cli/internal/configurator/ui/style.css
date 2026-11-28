@@ -160,6 +160,7 @@ fieldset.field legend { padding: 0; margin-bottom: 6px; }
 .detail h2 { font: 400 1.625rem/1.15 var(--serif); }
 .detail p { font-size: .9375rem; max-width: 60ch; }
 .detail .muted { color: var(--muted); font-size: .875rem; }
+.relations { margin: 0; padding-left: 18px; font-size: .875rem; color: var(--muted); display: grid; gap: 4px; }
 .tags { display: flex; flex-wrap: wrap; gap: 6px; }
 .tag { font-size: .75rem; padding: 3px 9px; border-radius: 999px; background: var(--tint); color: var(--accent); }
 .panel { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--line); border-radius: 4px; background: var(--index); }
