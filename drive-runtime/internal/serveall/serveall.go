@@ -15,6 +15,7 @@ import (
 
 	"github.com/pkronstrom/svalbard/drive-runtime/internal/binary"
 	"github.com/pkronstrom/svalbard/drive-runtime/internal/browse"
+	"github.com/pkronstrom/svalbard/drive-runtime/internal/driveserve"
 	"github.com/pkronstrom/svalbard/drive-runtime/internal/llamaserve"
 	"github.com/pkronstrom/svalbard/drive-runtime/internal/netutil"
 	searchserver "github.com/pkronstrom/svalbard/drive-runtime/internal/search/server"
@@ -163,7 +164,13 @@ func run(ctx context.Context, stdout io.Writer, driveRoot, bind string, ready fu
 		return err
 	}
 	defer listener.Close()
-	server := &http.Server{Handler: http.FileServer(http.Dir(driveRoot))}
+	// On loopback the files answer only to this computer's own names; on
+	// the local network any host may ask, as with Share.
+	var fileHosts []string
+	if bind == "127.0.0.1" {
+		fileHosts = []string{fmt.Sprintf("127.0.0.1:%d", filePort), fmt.Sprintf("localhost:%d", filePort)}
+	}
+	server := &http.Server{Handler: driveserve.Handler(driveRoot, fileHosts)}
 	defer server.Close()
 	go func() {
 		_ = server.Serve(listener)

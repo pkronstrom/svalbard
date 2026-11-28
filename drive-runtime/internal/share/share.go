@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 
+	"github.com/pkronstrom/svalbard/drive-runtime/internal/driveserve"
 	"github.com/pkronstrom/svalbard/drive-runtime/internal/netutil"
 )
 
@@ -55,8 +56,10 @@ func RunWithURL(ctx context.Context, stdout io.Writer, driveRoot string, ready f
 	}
 }
 
+// Handler serves the drive to the local network, without its private
+// folders.
 func Handler(driveRoot string) http.Handler {
-	return http.FileServer(http.Dir(driveRoot))
+	return driveserve.Handler(driveRoot, nil)
 }
 
 func lanIP() string {

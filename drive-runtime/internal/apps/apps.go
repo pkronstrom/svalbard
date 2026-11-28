@@ -2,10 +2,8 @@ package apps
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"net/http"
 	"net/url"
 	"os"
@@ -13,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/pkronstrom/svalbard/drive-runtime/internal/browser"
+	"github.com/pkronstrom/svalbard/drive-runtime/internal/driveserve"
 	"github.com/pkronstrom/svalbard/drive-runtime/internal/netutil"
 )
 
@@ -115,47 +114,8 @@ func LaunchURL(base, appID, launch string) (string, error) {
 
 // Handler serves the drive to apps on this computer. It answers GET and HEAD
 // sent to localhost or 127.0.0.1 at port, so a web page that rebinds its own
-// name to this address can't read the drive. Hidden files and folders, any
-// segment starting with ".", are not found, and files are read through an
-// os.Root, so a symlink that leaves the drive is not found either.
+// name to this address can't read the drive; driveserve hides the private
+// folders and reads files through an os.Root.
 func Handler(driveRoot string, port int) http.Handler {
-	hosts := []string{fmt.Sprintf("localhost:%d", port), fmt.Sprintf("127.0.0.1:%d", port)}
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodGet && r.Method != http.MethodHead {
-			w.Header().Set("Allow", "GET, HEAD")
-			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-			return
-		}
-		if !strings.EqualFold(r.Host, hosts[0]) && r.Host != hosts[1] {
-			http.Error(w, "unknown host", http.StatusMisdirectedRequest)
-			return
-		}
-		for _, segment := range strings.Split(r.URL.Path, "/") {
-			if strings.HasPrefix(segment, ".") || strings.Contains(segment, `\`) {
-				http.NotFound(w, r)
-				return
-			}
-		}
-		// A root per request: Run starts a server per launch, and a
-		// handler has no Close to release a root held for its lifetime.
-		root, err := os.OpenRoot(driveRoot)
-		if err != nil {
-			http.Error(w, "the drive can't be read", http.StatusServiceUnavailable)
-			return
-		}
-		defer root.Close()
-		http.FileServerFS(confined{root.FS()}).ServeHTTP(w, r)
-	})
-}
-
-// confined reports any name the root refuses, such as a symlink out of the
-// drive, as not found, so the server answers 404 instead of 500.
-type confined struct{ fs.FS }
-
-func (c confined) Open(name string) (fs.File, error) {
-	f, err := c.FS.Open(name)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrNotExist}
-	}
-	return f, err
+	return driveserve.Handler(driveRoot, []string{fmt.Sprintf("localhost:%d", port), fmt.Sprintf("127.0.0.1:%d", port)})
 }
