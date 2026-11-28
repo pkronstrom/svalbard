@@ -1,0 +1,37 @@
+id: freesewing-editor
+type: app
+companions: [freesewing-docs]
+display_group: tools
+tags: [textiles, fabrication]
+depth: reference-only
+size_gb: 0.007
+description: FreeSewing pattern editor — draft made-to-measure sewing patterns from typed measurements and export them as printable PDFs
+menu:
+  group: apps
+  subheader: Apps
+  label: FreeSewing pattern editor
+  description: Draft sewing patterns to your measurements and print them
+  aliases: [freesewing, sewing patterns]
+  order: 250
+strategy: build
+
+# Bundles @freesewing/react's Editor with every design from the pinned
+# lockfile in recipes/builders/freesewing-editor/ (see its README). The
+# backend is off, so measurements are typed by hand; the design picker shows
+# line drawings because the example photos live on a CDN.
+build:
+  family: app-bundle
+  builder: freesewing-editor
+  network: true
+  steps:
+    - exec: npm
+      args: [ci, --prefix, "{builder}", --no-audit, --no-fund]
+    - exec: node
+      args: ["{builder}/build.mjs", "{output_dir}"]
+    - verify: "{output_dir}"
+      not_empty: true
+
+license:
+  id: MIT
+  attribution: Joost De Cock and FreeSewing contributors
+  url: https://codeberg.org/freesewing/freesewing

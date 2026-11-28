@@ -1,0 +1,34 @@
+{
+  "name": "svalbard-freesewing-editor",
+  "private": true,
+  "description": "Builds the FreeSewing pattern editor as an offline Svalbard app",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs dist"
+  },
+  "overrides": {
+    "@uiw/codemirror-themes-all": "4.25.12"
+  },
+  "dependencies": {
+    "@freesewing/bonny": "4.10.2",
+    "@freesewing/collection": "4.10.2",
+    "@freesewing/config": "4.10.2",
+    "@freesewing/i18n": "4.10.2",
+    "@freesewing/plugin-i18n": "4.10.2",
+    "@freesewing/plugin-svgattr": "4.10.2",
+    "@freesewing/plugin-theme": "4.10.2",
+    "@freesewing/plugin-timing": "4.10.2",
+    "@freesewing/plugin-transform": "4.10.2",
+    "@freesewing/react": "4.10.2",
+    "@freesewing/utils": "4.10.2",
+    "@tailwindcss/cli": "4.3.5",
+    "daisyui": "5.8.3",
+    "esbuild": "0.28.2",
+    "he": "1.2.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-markdown": "10.1.0",
+    "tailwindcss": "4.3.5"
+  }
+}
