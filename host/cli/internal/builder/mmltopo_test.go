@@ -72,7 +72,7 @@ func TestRouteSheetSortsFeaturesByClass(t *testing.T) {
 		`{"type":"Feature","properties":{"LUOKKA":35412},"geometry":`+square+`}`,
 		`{"type":"Feature","properties":{"LUOKKA":99999},"geometry":`+square+`}`)
 	write("k_L4111L_v.geojsonl", `{"type":"Feature","properties":{"LUOKKA":52100,"KORARV":40.0},"geometry":`+line+`}`)
-	write("n_L4111L_t.geojsonl", `{"type":"Feature","properties":{"LUOKKA":48111,"TEKSTI":"Nuuksio"},"geometry":{"type":"Point","coordinates":[24.5,60.3]}}`)
+	write("m_L4111L_t.geojsonl", `{"type":"Feature","properties":{"LUOKKA":48111,"TEKSTI":"Nuuksio"},"geometry":{"type":"Point","coordinates":[24.5,60.3]}}`)
 	classes := map[string]struct{ FI, EN string }{"52100": {"Korkeuskäyrä", "Contour line"}}
 	layers, err := routeSheet(dir, classes)
 	if err != nil {

@@ -3,14 +3,17 @@ type: pmtiles
 display_group: maps
 tags: [topo, vector, hiking, national-park]
 depth: comprehensive
-size_gb: 0.16
-description: "Topographic map of Lemmenjoki National Park and its surroundings: paths, contours, mires, water, fireplaces, springs and place names (MML)"
+size_gb: 0.12
+description: "Topographic map of Lemmenjoki National Park — paths, contours, mires, water, fireplaces, springs and place names (MML)"
 strategy: build
 
 # The National Land Survey's topographic database for the area, read from the
 # funet mirror's 12 × 12 km map sheets, fetched and tiled one at a time.
 build:
   family: mml-topo
+  # The map layer schema; raise it when the family's layer routing changes
+  # so installed maps rebuild.
+  schema: 2
   source: https://www.nic.funet.fi/index/geodata/mml/maastotietokanta/2025/shp/
   area: "24.843,68.227,26.492,68.969"
   max_zoom: 15
