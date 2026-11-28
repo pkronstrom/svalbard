@@ -11,6 +11,9 @@ strategy: build
 # funet mirror's 12 × 12 km map sheets, fetched and tiled one at a time.
 build:
   family: mml-topo
+  # The map layer schema; raise it when the family's layer routing changes
+  # so installed maps rebuild.
+  schema: 2
   source: https://www.nic.funet.fi/index/geodata/mml/maastotietokanta/2025/shp/
   area: "26.684,66.948,27.314,67.260"
   max_zoom: 15

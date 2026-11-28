@@ -334,7 +334,9 @@ func routeSheet(dir string, classes map[string]struct{ FI, EN string }) ([]strin
 		return outputs[layer], nil
 	}
 	for _, file := range files {
-		names := strings.HasPrefix(filepath.Base(file), "n_")
+		// Every theme keeps its names in a text layer (_t): water names with
+		// water, place and terrain names with terrain, and so on.
+		names := strings.HasSuffix(filepath.Base(file), "_t.geojsonl")
 		in, err := os.Open(file)
 		if err != nil {
 			return nil, err
