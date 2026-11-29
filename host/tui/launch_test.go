@@ -77,7 +77,7 @@ func TestApplySuccessTransitionsToConfiguredIndex(t *testing.T) {
 	app = updated.(*appModel)
 	updated, wait := app.Update(app.indexScr.Init()())
 	app = updated.(*appModel)
-	if !strings.Contains(app.indexScr.View(), "Rebuilding keyword index") {
+	if !strings.Contains(app.indexScr.View(), "Building the search index") {
 		t.Fatal("configured index did not render progress state")
 	}
 	updated, _ = app.Update(tea.KeyMsg{Type: tea.KeyEscape})
@@ -214,5 +214,44 @@ func TestInitWizardWiresIndexFromDeps(t *testing.T) {
 	}
 	if err := cfg.RunIndex(context.Background(), "new-vault", func(string, string, string) {}); err != nil || indexed != "new-vault" {
 		t.Fatalf("RunIndex = %v, indexed %q; want the configured index on the new vault", err, indexed)
+	}
+}
+
+// The Index screen reads the saved indexing choice and its plan through
+// deps, and a toggle saves through them.
+func TestIndexScreenWiresSettingsAndPlanFromDeps(t *testing.T) {
+	var planned, saved []IndexSettings
+	deps := &DashboardDeps{
+		LoadIndexSettings: func() (IndexSettings, error) { return IndexSettings{Exclude: []string{"khan"}}, nil },
+		LoadIndexPlan: func(s IndexSettings) (IndexPlan, error) {
+			planned = append(planned, s)
+			return IndexPlan{Meaning: IndexMeaningPlan{Model: "embeddinggemma-2", ModelOnVault: true, Passages: 900, Pending: 900, Duration: "under a minute"},
+				Archives: []IndexArchive{{Item: "wikem", Label: "WikEM", Passages: 900, Selectors: []string{"wikem/"}}}}, nil
+		},
+		SaveIndexSettings: func(s IndexSettings) error { saved = append(saved, s); return nil },
+	}
+	app := newAppModel(nil, nil, deps)
+	scr := app.newIndex()
+	feed := func(cmd tea.Cmd) {
+		for cmd != nil {
+			next, more := scr.Update(cmd())
+			scr, cmd = next.(index.Model), more
+		}
+	}
+	feed(func() tea.Msg { return tea.WindowSizeMsg{Width: 100, Height: 24} })
+	feed(scr.Init())
+	if len(planned) != 1 || planned[0].Exclude[0] != "khan" {
+		t.Fatalf("planned %+v; want the saved exclusions", planned)
+	}
+	next, cmd := scr.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'j'}})
+	scr = next.(index.Model)
+	next, cmd = scr.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	scr = next.(index.Model)
+	feed(cmd)
+	if len(saved) != 1 || !saved[0].Meaning || saved[0].Exclude[0] != "khan" {
+		t.Fatalf("saved %+v; want meaning search on with the exclusions kept", saved)
+	}
+	if out := tui.StripAnsi(scr.View()); !strings.Contains(out, "900 passages to embed, under a minute") {
+		t.Fatalf("index screen does not show the plan:\n%s", out)
 	}
 }

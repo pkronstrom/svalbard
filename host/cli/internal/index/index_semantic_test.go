@@ -173,6 +173,64 @@ func TestIndexSemanticSelectedPreservesCoverageOnResume(t *testing.T) {
 	}
 }
 
+func TestConfiguredSemanticEmbedsOnlyTheSelectionChange(t *testing.T) {
+	root, db, _, wikiID := semanticCommandFixture(t)
+	ctx := context.Background()
+	if err := db.ReplaceSource(ctx, searchdb.Source{Filename: "books/guide.pdf", Title: "Guide"}, []searchdb.Article{
+		{Path: "page/1", Title: "Preserving food", Body: "A handbook for preserving food."},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	server := &countingEmbeddingServer{fakeEmbeddingServer: fakeEmbeddingServer{dimensions: 2}}
+	installFakeEmbeddingServer(t, server, nil)
+	if err := indexSemanticConfiguredUnlocked(ctx, root, io.Discard, nil, []string{"books/guide.pdf"}, Owners{}, ""); err != nil {
+		t.Fatal(err)
+	}
+	contract, state, err := db.LoadSemanticContract()
+	if err != nil || state != "complete" || contract.SourceSelectors != `["wiki.zim"]` {
+		t.Fatalf("with the book excluded: %q, %q, %v", contract.SourceSelectors, state, err)
+	}
+	embedded := server.texts
+
+	if err := indexSemanticConfiguredUnlocked(ctx, root, io.Discard, nil, nil, Owners{}, ""); err != nil {
+		t.Fatal(err)
+	}
+	contract, state, err = db.LoadSemanticContract()
+	if err != nil || state != "complete" || contract.SourceSelectors != `["books/guide.pdf","wiki.zim"]` {
+		t.Fatalf("nothing excluded must still be an explicit list: %q, %q, %v", contract.SourceSelectors, state, err)
+	}
+	if count, err := db.EmbeddingCountBySource(wikiID); err != nil || count != 1 {
+		t.Fatalf("Wiki vectors after widening = %d, %v", count, err)
+	}
+	if server.texts-embedded != 1 {
+		t.Fatalf("widening embedded %d passages, want only the book's 1", server.texts-embedded)
+	}
+
+	if err := indexSemanticConfiguredUnlocked(ctx, root, io.Discard, nil, []string{"wiki.zim", "books/guide.pdf"}, Owners{}, ""); !errors.Is(err, errNothingSelected) {
+		t.Fatalf("everything excluded = %v", err)
+	}
+	if count, _ := db.EmbeddingCountBySource(wikiID); count != 0 {
+		t.Fatalf("vectors kept after every source was left out: %d", count)
+	}
+	if _, state, _ := db.LoadSemanticContract(); state != "" {
+		t.Fatalf("semantic state after every source was left out = %q", state)
+	}
+}
+
+type countingEmbeddingServer struct {
+	fakeEmbeddingServer
+	texts int
+}
+
+func (s *countingEmbeddingServer) EmbedBatch(ctx context.Context, texts []string) ([][]float32, error) {
+	for _, text := range texts {
+		if text != "semantic contract probe" {
+			s.texts++
+		}
+	}
+	return s.fakeEmbeddingServer.EmbedBatch(ctx, texts)
+}
+
 func TestPrepareEmbeddingTextTruncatesLongBody(t *testing.T) {
 	body := strings.Repeat("token ", 800)
 

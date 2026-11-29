@@ -173,7 +173,7 @@ func (m *appModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "index":
 			m.screen = screenIndex
 			m.indexScr = m.newIndex()
-			return m, m.sendSize()
+			return m, tea.Batch(m.indexScr.Init(), m.sendSize())
 		}
 
 	// --- Wizard messages ---
@@ -572,6 +572,22 @@ func (m *appModel) newIndex() index.Model {
 				}
 			}
 		}
+		if m.deps.LoadIndexSettings != nil {
+			if settings, err := m.deps.LoadIndexSettings(); err == nil {
+				cfg.Settings = index.Settings(settings)
+			}
+		}
+		if m.deps.LoadIndexPlan != nil {
+			cfg.Plan = func(settings index.Settings) (index.Plan, error) {
+				p, err := m.deps.LoadIndexPlan(IndexSettings(settings))
+				return indexPlan(p), err
+			}
+		}
+		if m.deps.SaveIndexSettings != nil {
+			cfg.SaveSettings = func(settings index.Settings) error {
+				return m.deps.SaveIndexSettings(IndexSettings(settings))
+			}
+		}
 		if m.deps.RunIndex != nil {
 			cfg.RunIndex = func(ctx context.Context, indexType string, onProgress func(index.IndexEvent)) error {
 				return m.deps.RunIndex(ctx, indexType, func(ev IndexEvent) {
@@ -581,6 +597,19 @@ func (m *appModel) newIndex() index.Model {
 		}
 	}
 	return index.New(cfg)
+}
+
+// indexPlan mirrors an IndexPlan for the index screen.
+func indexPlan(p IndexPlan) index.Plan {
+	out := index.Plan{
+		KeywordOff: p.KeywordOff, KeywordSources: p.KeywordSources, KeywordArticles: p.KeywordArticles,
+		Meaning: index.MeaningPlan(p.Meaning),
+		Speech:  index.SpeechPlan(p.Speech),
+	}
+	for _, a := range p.Archives {
+		out.Archives = append(out.Archives, index.Archive(a))
+	}
+	return out
 }
 
 func (m *appModel) newConfiguredIndex() index.Model {

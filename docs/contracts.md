@@ -53,8 +53,20 @@ here. Read the section for the area you touch before planning a change to it.
 
 ## Search
 
-- **Keyword indexing is automatic by default;** `none` skips it, and `semantic` or `full` builds
-  keyword first, then semantic.
+- **Keyword indexing is automatic by default;** `index_strategy: none` skips it. Meaning search
+  and video speech are opt-in, off until a person chooses them, and saved in
+  `desired.options.index` (`meaning`, `speech`, `model`, `exclude`, `speech_exclude`). A vault
+  without that block reads `semantic` or `full` as meaning search on. Writing the block keeps
+  `index_strategy` only as the keyword switch, because the drive reads it (`SkillsIndexed`). A run
+  builds keyword, then video speech, then meaning search, under one writer lock. Speech without
+  Docker is skipped with a message; it never fails the run.
+- **Opt-in work is priced before it runs.** Review and the Search page show what each stage
+  covers and an ETA (`commands.PlanIndex`) from rates measured on this computer
+  (`~/Library/Caches/svalbard/index-rates.json` or the platform's cache dir), with built-in
+  estimates until a run measures them.
+- **Exclusions name recipes, not files**: an item ID, `item/<path in its ZIM>` (`item/` for the
+  archive's own pages) or a document's vault path, so they survive an update that renames an
+  archive. A built-in-index archive's pages cannot be embedded; its documents and videos can.
 - **Sources are replaced atomically.** A source is extracted completely before its old articles
   are replaced, so a failed extraction keeps the previous searchable source. Removed sources are
   pruned with their vectors. A missing or unreadable `books/` or `zim/` is never a prune.
@@ -62,8 +74,19 @@ here. Read the section for the area you touch before planning a change to it.
   separate from file checksums and acquisition hashes.
 - **Semantic data is published only when complete**, under the exact model's contract (path,
   hash, prefixes, dimensions). An interrupted build with the same contract resumes; a changed
-  contract rebuilds. Readers that find incomplete or mismatched semantic data fall back to
-  keyword search, visibly.
+  model rebuilds. A changed source selection does not: it drops the vectors of sources left out
+  and embeds the ones added (`SemanticContract.Identity`), because re-embedding a vault for one
+  ticked archive costs an hour. Readers that find incomplete or mismatched semantic data fall
+  back to keyword search, visibly.
+- **`source_selectors` is also the drive's retrieval switch.** Empty re-ranks keyword candidates
+  by vector; a list adds independent vector matches (`engine.hybridContext`). Meaning search must
+  find related articles that share no words, so a configured build always writes a non-empty
+  list (`index.IncludeList`), even with nothing excluded.
+- **Meaning matches keep a third of a blended list.** Results from the archives' own indexes are
+  ranked by keyword evidence, which a meaning match often lacks. When the drive's own list was
+  ranked by hybrid search, about a third of the places (2 of 5) go to its best matches, after the
+  best keyword hit and alternating with the rest, in meaning order
+  (`search.blendKeywordResults`).
 - **Documents are sources named by vault path** (`books/...`), with one article per page
   (`page/N`, 1-based). ZIM source names never contain `/`. Per-document outcomes (scanned,
   password-protected, unreadable) never abort an index run; only cancellation and database errors

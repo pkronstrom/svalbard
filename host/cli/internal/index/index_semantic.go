@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -133,6 +134,42 @@ func indexSemanticUnlocked(ctx context.Context, root string, force bool, w io.Wr
 }
 
 func indexSemanticSelectedUnlocked(ctx context.Context, root string, force bool, w io.Writer, onProgress func(SemanticProgress), selectors []string, model string) error {
+	return indexSemanticPicked(ctx, root, force, w, onProgress, func(sources []searchdb.SourceInfo, recorded string) ([]searchdb.SourceInfo, string, error) {
+		return selectSemanticSources(sources, selectors, recorded)
+	}, model)
+}
+
+// errNothingSelected says a configured build has no source left to embed.
+var errNothingSelected = errors.New("every source with text is left out of meaning search")
+
+// indexSemanticConfiguredUnlocked embeds what a vault's index settings
+// select: every source with text except the excluded ones, always as an
+// explicit list (see IncludeList), with the chosen model file if any.
+func indexSemanticConfiguredUnlocked(ctx context.Context, root string, w io.Writer, onProgress func(SemanticProgress), exclude []string, owners Owners, model string) error {
+	err := indexSemanticPicked(ctx, root, false, w, onProgress, func(sources []searchdb.SourceInfo, _ string) ([]searchdb.SourceInfo, string, error) {
+		include := IncludeList(sources, exclude, owners)
+		if len(include) == 0 {
+			return nil, "", errNothingSelected
+		}
+		return selectSemanticSources(sources, include, "")
+	}, model)
+	if errors.Is(err, errNothingSelected) {
+		// Leaving every source out leaves out their vectors too.
+		db, openErr := searchdb.Open(filepath.Join(root, "data", "search.db"))
+		if openErr != nil {
+			return openErr
+		}
+		defer db.Close()
+		if clearErr := db.ClearSemantic(ctx); clearErr != nil {
+			return clearErr
+		}
+	}
+	return err
+}
+
+// indexSemanticPicked embeds the sources pick chooses from the indexed ones,
+// given the selection the stored contract records.
+func indexSemanticPicked(ctx context.Context, root string, force bool, w io.Writer, onProgress func(SemanticProgress), pick func(sources []searchdb.SourceInfo, recorded string) ([]searchdb.SourceInfo, string, error), model string) error {
 	dataDir := filepath.Join(root, "data")
 	dbPath := filepath.Join(dataDir, "search.db")
 	if _, err := os.Stat(dbPath); err != nil {
@@ -156,7 +193,7 @@ func indexSemanticSelectedUnlocked(ctx context.Context, root string, force bool,
 	if err != nil {
 		return err
 	}
-	sources, selection, err := selectSemanticSources(sources, selectors, previous.SourceSelectors)
+	sources, selection, err := pick(sources, previous.SourceSelectors)
 	if err != nil {
 		return err
 	}
@@ -248,9 +285,24 @@ func indexSemanticSelectedUnlocked(ctx context.Context, root string, force bool,
 	notify(SemanticProgress{Status: "starting", Detail: modelBanner})
 
 	// Embed each source separately for per-file progress.
+	timed := &timedServer{embeddingServer: server}
+	defer func() { recordPassageRate(modelID, timed.passages, timed.spent) }()
+	var left int64
 	for _, src := range sources {
-		if err := embedSource(ctx, db, server, src, embSpec.DocPrefix, dims, notify); err != nil {
+		embedded, _ := db.EmbeddingCountBySource(src.ID)
+		left += max(0, src.ArticleCount-embedded)
+	}
+	total, started := left, time.Now()
+	for _, src := range sources {
+		embedded, _ := db.EmbeddingCountBySource(src.ID)
+		if err := embedSource(ctx, db, timed, src, embSpec.DocPrefix, dims, notify); err != nil {
 			return err
+		}
+		left -= max(0, src.ArticleCount-embedded)
+		if done := total - left; done > 0 && left > 0 {
+			// What is left takes as long per article as what is done.
+			remaining := time.Since(started).Seconds() * float64(left) / float64(done)
+			fmt.Fprintf(w, "Meaning search: %d articles left, %s\n", left, About(remaining, true))
 		}
 	}
 	if err := db.CompleteSemanticContract(ctx, contract, semanticMetadata(modelID)); err != nil {

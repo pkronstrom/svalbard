@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/pkronstrom/svalbard/host/cli/internal/atomicfile"
+
+	"github.com/pkronstrom/svalbard/host/cli/internal/manifest"
 )
 
 // Store keeps drafts and recently opened vaults on this computer, one JSON
@@ -50,6 +52,9 @@ type storedDraft struct {
 	Vault     string     `json:"vault"`
 	Target    targetInfo `json:"target"`
 	Edited    bool       `json:"edited"`
+
+	Index      *manifest.IndexSettings `json:"index,omitempty"`
+	IndexModel string                  `json:"index_model,omitempty"`
 }
 
 func (s *Store) draftPath(id string) string {
@@ -64,6 +69,7 @@ func (s *Store) SaveDraft(d *draft) error {
 		Updates: sortedKeys(d.Updates), Platforms: d.Platforms, Region: d.Region,
 		Preset: d.Preset, Label: d.Label, Stage: d.Stage,
 		Vault: d.Vault, Target: d.Target, Edited: d.Edited,
+		Index: d.Index, IndexModel: d.IndexModel,
 	}, "", "  ")
 	if err != nil {
 		return err
@@ -97,6 +103,7 @@ func (s *Store) LoadDrafts() ([]*draft, error) {
 			Updates: setOf(sd.Updates), Platforms: sd.Platforms, Region: sd.Region,
 			Preset: sd.Preset, Label: sd.Label, Stage: sd.Stage,
 			Vault: sd.Vault, Target: sd.Target, Edited: sd.Edited,
+			Index: sd.Index, IndexModel: sd.IndexModel,
 		})
 	}
 	return drafts, errors.Join(problems...)

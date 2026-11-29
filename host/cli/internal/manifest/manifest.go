@@ -2,6 +2,7 @@ package manifest
 
 import (
 	"os"
+	"strings"
 	"time"
 
 	"github.com/pkronstrom/svalbard/host/cli/internal/atomicfile"
@@ -35,6 +36,38 @@ type DesiredOptions struct {
 	Region        string   `yaml:"region"`
 	HostPlatforms []string `yaml:"host_platforms"`
 	IndexStrategy string   `yaml:"index_strategy"`
+	// Index holds the opt-in indexing a person chose. Absent on vaults that
+	// predate it, whose IndexStrategy then says whether meaning search is on.
+	Index *IndexSettings `yaml:"index,omitempty"`
+}
+
+// IndexSettings say which costly indexing runs after each change. Keyword
+// search is always built unless IndexStrategy is "none".
+type IndexSettings struct {
+	Meaning bool     `yaml:"meaning" json:"meaning"`           // embed text for meaning search
+	Speech  bool     `yaml:"speech" json:"speech"`             // transcribe video speech
+	Model   string   `yaml:"model,omitempty" json:"model"`     // embedding recipe ID; empty means the default
+	Exclude []string `yaml:"exclude,omitempty" json:"exclude"` // selectors left out of meaning search; see index.Owners
+	// SpeechExclude are the selectors whose videos are not transcribed.
+	SpeechExclude []string `yaml:"speech_exclude,omitempty" json:"speech_exclude"`
+}
+
+// IndexSettings returns the vault's effective indexing choice, reading the
+// older index_strategy when the vault has no index block.
+func (o DesiredOptions) IndexSettings() IndexSettings {
+	if o.Index != nil {
+		return *o.Index
+	}
+	switch strings.ToLower(strings.TrimSpace(o.IndexStrategy)) {
+	case "semantic", "full":
+		return IndexSettings{Meaning: true}
+	}
+	return IndexSettings{}
+}
+
+// KeywordOff reports whether the vault builds no search index at all.
+func (o DesiredOptions) KeywordOff() bool {
+	return strings.EqualFold(strings.TrimSpace(o.IndexStrategy), "none")
 }
 
 // RealizedState records what was actually applied to the vault.

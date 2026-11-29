@@ -353,3 +353,43 @@ func TestCustomizedPresetSnapshotSurvivesCatalogChangeAndReopen(t *testing.T) {
 		t.Fatalf("reopened status disagrees with saved selections: %+v, %v", status, err)
 	}
 }
+
+// The TUI's Index screen saves and reads the indexing choice the web
+// configurator does.
+func TestDashboardIndexSettingsRoundTrip(t *testing.T) {
+	root := t.TempDir()
+	if err := commands.InitVaultWithOptions(context.Background(), root, nil, "", "", nil); err != nil {
+		t.Fatal(err)
+	}
+	deps := buildDashboardDeps(root, nil)
+	if err := deps.SaveIndexSettings(hosttui.IndexSettings{Meaning: true, Exclude: []string{"wikem", "khan"}}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := deps.LoadIndexSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !got.Meaning || got.Speech || strings.Join(got.Exclude, ",") != "khan,wikem" {
+		t.Fatalf("LoadIndexSettings = %+v; want meaning on with the exclusions", got)
+	}
+}
+
+func TestTUIIndexPlanCarriesSelectorsAndDurations(t *testing.T) {
+	p := tuiIndexPlan(commands.IndexPlan{
+		Meaning: commands.MeaningPlan{Model: "embeddinggemma-2", Pending: 10, Seconds: 120, Measured: true},
+		Speech:  commands.SpeechPlan{Blocked: "no Docker"},
+		Archives: []commands.IndexArchive{
+			{Item: "wikem", Seconds: 90, Sources: []commands.IndexSource{{Selector: "wikem/"}, {Selector: "wikem/a.pdf"}}},
+			{Item: "wikipedia", BuiltinKeyword: true},
+		},
+	})
+	if p.Meaning.Duration != "about 2 min" || p.Speech.Blocked != "no Docker" {
+		t.Fatalf("plan = %+v", p)
+	}
+	if a := p.Archives[0]; strings.Join(a.Selectors, ",") != "wikem/,wikem/a.pdf" || a.Duration == "" {
+		t.Fatalf("archive = %+v; want its selectors and a duration", a)
+	}
+	if a := p.Archives[1]; len(a.Selectors) != 0 || a.Duration != "" {
+		t.Fatalf("keyword-only archive = %+v; want no selectors and no duration", a)
+	}
+}

@@ -195,7 +195,7 @@ func (s *Session) Search(ctx context.Context, mode Mode, query string, limit int
 		err := s.ensureKiwix(ctx)
 		return s.kiwixPort, err
 	}
-	results, native, nativeErr := MergeZIMKeywords(ctx, s.eng, nativePort, query, "", limit, results, excluded...)
+	results, native, nativeErr := MergeZIMKeywords(ctx, s.eng, nativePort, query, "", limit, results, effectiveMode == ModeHybrid, excluded...)
 	if err := ctx.Err(); err != nil {
 		return SearchResponse{}, err
 	}

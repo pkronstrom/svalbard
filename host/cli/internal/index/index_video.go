@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/pkronstrom/svalbard/host/cli/internal/searchdb"
 	"github.com/pkronstrom/svalbard/host/cli/internal/videotext"
@@ -25,6 +26,9 @@ type VideoIndexOptions struct {
 	Mode    string
 	Archive string
 	Limit   int
+	// Skip, when set, leaves a video's speech untranscribed by its source
+	// name; its captions and chapters are still imported.
+	Skip func(source string) bool
 }
 
 func (o VideoIndexOptions) Enabled() bool { return o.Mode == "captions" || o.Mode == "transcribe" }
@@ -43,6 +47,12 @@ func (o VideoIndexOptions) Validate() error {
 		return fmt.Errorf("--video-limit requires transcribe mode and a nonnegative number")
 	}
 	return nil
+}
+
+// VideoReader reports whether a source's reader version marks a video's
+// timed text, and whether that text includes its speech.
+func VideoReader(version int) (video, speech bool) {
+	return version == videoChaptersVersion || version == videoSpeechVersion, version == videoSpeechVersion
 }
 
 func isVideoTranscript(source searchdb.Source) bool {
@@ -83,6 +93,9 @@ func indexVideoTranscriptsUnlocked(ctx context.Context, root string, o VideoInde
 			pass.sources[source.Filename] = source
 		}
 	}
+	if o.Mode == "transcribe" {
+		pass.left = pass.speechLeft(files)
+	}
 	for _, filename := range files {
 		if err := pass.indexArchive(filename); err != nil {
 			return fmt.Errorf("video indexing %s: %w", filename, err)
@@ -101,9 +114,32 @@ type videoIndexPass struct {
 	sources     map[string]searchdb.Source
 	runner      *videotext.Runner
 	transcribed int
+	left        int           // videos still to transcribe, for the time-left line
+	spent       time.Duration // time the transcriptions so far took
 	updated     int
 	unchanged   int
 	pending     int
+}
+
+// speechLeft counts the videos this pass will transcribe, from the host's
+// inventory of the archives, so the pass can say how long the rest takes.
+func (p *videoIndexPass) speechLeft(files []string) int {
+	inventory, err := VideoInventory(p.ctx, p.root)
+	if err != nil {
+		return 0
+	}
+	n := 0
+	for _, filename := range files {
+		for _, v := range inventory[filename] {
+			if p.sources[v.Source].ReaderVersion != videoSpeechVersion && (p.options.Skip == nil || !p.options.Skip(v.Source)) {
+				n++
+			}
+		}
+	}
+	if p.options.Limit > 0 && n > p.options.Limit {
+		n = p.options.Limit
+	}
+	return n
 }
 
 func (p *videoIndexPass) indexArchive(filename string) error {
@@ -146,7 +182,8 @@ func (p *videoIndexPass) indexVideo(path string, archive *zimext.Archive, identi
 		p.unchanged++
 		return nil
 	}
-	wantSpeech := p.options.Mode == "transcribe" && (p.options.Limit == 0 || p.transcribed < p.options.Limit)
+	wantSpeech := p.options.Mode == "transcribe" && (p.options.Limit == 0 || p.transcribed < p.options.Limit) &&
+		(p.options.Skip == nil || !p.options.Skip(name))
 	if same && !wantSpeech {
 		p.unchanged++
 		p.pending++
@@ -179,11 +216,22 @@ func (p *videoIndexPass) indexVideo(path string, archive *zimext.Archive, identi
 			}
 		}
 		fmt.Fprintf(p.progress, "Transcribing %s\n", video.Title)
+		started := time.Now()
 		transcript, err := p.runner.Transcribe(p.ctx, func(w io.Writer) error {
 			return archive.CopyVideo(p.ctx, video.Path, w)
 		})
 		if err != nil {
 			return err
+		}
+		took := time.Since(started)
+		if n := len(transcript); n > 0 {
+			recordSpeechRate(time.Duration(transcript[n-1].StartMS)*time.Millisecond, took)
+		}
+		p.spent += took
+		if p.left--; p.left > 0 {
+			// What is left takes as long per video as what is done.
+			remaining := p.spent.Seconds() / float64(p.transcribed+1) * float64(p.left)
+			fmt.Fprintf(p.progress, "Video speech: %d videos left, %s\n", p.left, About(remaining, true))
 		}
 		p.transcribed++
 		cues = append(cues, transcript...)

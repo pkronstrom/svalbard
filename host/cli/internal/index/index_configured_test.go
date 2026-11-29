@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/pkronstrom/svalbard/host/cli/internal/manifest"
 )
 
 func withConfiguredIndexSeams(t *testing.T, keyword func(context.Context, string, bool, io.Writer, func(IndexProgress)) error, semantic func(context.Context, string, bool, io.Writer, func(SemanticProgress)) error) {
@@ -124,5 +126,63 @@ func TestConfiguredIndexMissingZIMDirectoryPreservesExistingIndex(t *testing.T) 
 	got, _ := os.ReadFile(filepath.Join(root, "data", "search.db"))
 	if string(got) != string(original) {
 		t.Fatal("existing index altered")
+	}
+}
+
+func TestRunConfiguredSettingsEmbedWithExclusionsAndSkipSpeechWithoutDocker(t *testing.T) {
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, "zim"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "zim", "wiki.zim"), nil, 0644); err != nil {
+		t.Fatal(err)
+	}
+	withConfiguredIndexSeams(t,
+		func(context.Context, string, bool, io.Writer, func(IndexProgress)) error { return nil },
+		func(context.Context, string, bool, io.Writer, func(SemanticProgress)) error {
+			t.Fatal("a vault with index settings ran the legacy semantic stage")
+			return nil
+		})
+	var excluded []string
+	oldSemantic, oldSpeech := runSettingsSemantic, speechAvailable
+	runSettingsSemantic = func(_ context.Context, _ string, _ io.Writer, _ func(SemanticProgress), exclude []string, _ Owners, _ string) error {
+		excluded = exclude
+		return nil
+	}
+	speechAvailable = func(context.Context) error { return errors.New("no docker") }
+	t.Cleanup(func() { runSettingsSemantic, speechAvailable = oldSemantic, oldSpeech })
+
+	var out strings.Builder
+	c := Configured{Settings: manifest.IndexSettings{Meaning: true, Speech: true, Exclude: []string{"wikipedia-en"}}, ModelFile: "model.gguf"}
+	if err := RunConfigured(context.Background(), root, c, &out, nil, nil, VideoIndexOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if len(excluded) != 1 || excluded[0] != "wikipedia-en" {
+		t.Fatalf("meaning search exclusions = %q", excluded)
+	}
+	if !strings.Contains(out.String(), "Video speech skipped: no docker") {
+		t.Fatalf("output does not say speech was skipped: %q", out.String())
+	}
+}
+
+func TestConfiguredFromReadsLegacyStrategyAndModel(t *testing.T) {
+	var m manifest.Manifest
+	m.Desired.Options.IndexStrategy = "full"
+	if c := ConfiguredFrom(m); !c.Settings.Meaning || !c.legacy {
+		t.Fatalf("legacy full = %+v", c)
+	}
+	m.Desired.Options.Index = &manifest.IndexSettings{Meaning: true, Model: "granite"}
+	m.Realized.Entries = []manifest.RealizedEntry{{ID: "granite", Type: "gguf-embed", Filename: "granite.gguf"}}
+	if c := ConfiguredFrom(m); c.legacy || c.ModelFile != "granite.gguf" {
+		t.Fatalf("settings = %+v", c)
+	}
+	// Back to the default model: it is resolved, not left to the last one used.
+	m.Desired.Options.Index = &manifest.IndexSettings{Meaning: true}
+	if c := ConfiguredFrom(m); c.ModelID != DefaultEmbeddingModel || c.ModelFile != "" {
+		t.Fatalf("default model not on the vault = %+v", c)
+	}
+	m.Realized.Entries = append(m.Realized.Entries, manifest.RealizedEntry{ID: DefaultEmbeddingModel, Type: "gguf-embed", Filename: "gemma.gguf"})
+	if c := ConfiguredFrom(m); c.ModelFile != "gemma.gguf" {
+		t.Fatalf("default model on the vault = %+v", c)
 	}
 }

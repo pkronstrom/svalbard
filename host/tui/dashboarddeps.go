@@ -14,10 +14,17 @@ type DashboardDeps struct {
 	// items with Action "update".
 	LoadUpdates     func() (PlanSummary, error)
 	LoadIndexStatus func() (IndexStatus, error)
+	// LoadIndexSettings returns the vault's saved indexing choice, and
+	// LoadIndexPlan what indexing would do under settings and how long it
+	// takes on this computer.
+	LoadIndexSettings func() (IndexSettings, error)
+	LoadIndexPlan     func(settings IndexSettings) (IndexPlan, error)
 
 	// State mutation
 	SaveDesiredItems func(ids []string) error
 	InitVault        func(path string, items []string, presetName, region string, platforms []string) error
+	// SaveIndexSettings saves which costly indexing runs after each change.
+	SaveIndexSettings func(settings IndexSettings) error
 
 	// Long-running operations (run in goroutines, report progress via callback)
 	RunApply func(ctx context.Context, onProgress func(ApplyEvent)) error
@@ -122,4 +129,62 @@ type IndexEvent struct {
 	File   string
 	Status string // tui.StatusIndexing, tui.StatusSkip, tui.StatusDone, tui.StatusFailed
 	Detail string // optional detail text (e.g. "Embedded 128/3864 articles")
+}
+
+// IndexSettings say which costly indexing runs after each change. Keyword
+// search is always built unless the vault turns indexing off.
+type IndexSettings struct {
+	Meaning       bool     // embed text for meaning search
+	Speech        bool     // transcribe video speech
+	Model         string   // embedding recipe ID; empty means the default
+	Exclude       []string // selectors left out of meaning search
+	SpeechExclude []string // selectors whose videos are not transcribed
+}
+
+// IndexPlan says what the opt-in indexing of a vault would do and how long
+// it takes on this computer. Durations come formatted, marked as estimates
+// when the rate was not measured here.
+type IndexPlan struct {
+	KeywordOff      bool
+	KeywordSources  int
+	KeywordArticles int64
+	Meaning         IndexMeaningPlan
+	Speech          IndexSpeechPlan
+	Archives        []IndexArchive
+}
+
+// IndexMeaningPlan is the meaning-search stage.
+type IndexMeaningPlan struct {
+	Model        string // embedding recipe ID
+	ModelOnVault bool   // installed, not only chosen
+	ModelGB      float64
+	Rebuild      bool   // the chosen model differs from the built one
+	State        string // "", "building" or "complete"
+	Passages     int64
+	Embedded     int64
+	Pending      int64
+	Duration     string
+}
+
+// IndexSpeechPlan is the video-speech stage.
+type IndexSpeechPlan struct {
+	Blocked     string // why this computer cannot transcribe
+	Videos      int
+	Transcribed int
+	Pending     int
+	Duration    string
+}
+
+// IndexArchive is one item's sources.
+type IndexArchive struct {
+	Item        string
+	Label       string
+	Passages    int64
+	Pending     int64
+	Videos      int
+	Transcribed int
+	Duration    string // empty when nothing of it is left
+	// Selectors name its sources; an archive with none is searched by
+	// keyword only, through its own index.
+	Selectors []string
 }

@@ -55,22 +55,33 @@ test.describe.serial('a vault\'s settings, and failures', () => {
     await expect(picture).toHaveAttribute('src', /^\/atlas\/engraving-.+\.webp$|^blob:/);
   });
 
-  test('changes the search index setting and rebuilds it', async ({ page }) => {
+  test('chooses meaning search, which brings its model, and rebuilds the index', async ({ page }) => {
     await openVault(page, root);
-    await nav(page, 'Configuration');
-    const strategy = page.getByLabel('After each change, build');
-    await strategy.selectOption({ label: 'No search index' });
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(page.locator('#banner')).toContainText('Search setting saved.');
-    expect(readManifest(root).indexStrategy).toBe('none');
+    await nav(page, 'Search');
+    const meaning = page.getByRole('checkbox', { name: /^Meaning search/ });
+    await expect(meaning).not.toBeChecked();
+    await expect(page.getByText('Also finds related articles')).toBeVisible();
+    // The model and the sources stay folded until asked for.
+    await expect(page.getByLabel('Embedding model')).toBeHidden();
+
+    await meaning.check();
+    await expect(page.getByText(/passages to embed/)).toBeVisible();
+    await footer(page).getByRole('link', { name: 'Review and download' }).click();
+    await expect(page.locator('.plan-section.add')).toContainText('embeddinggemma-2');
+    await expect(page.locator('.plan-section.add')).toContainText('for meaning search');
+    await expect(page.locator('.plan-section.indexing')).toContainText('Meaning search');
+
+    // Unticking takes the model away again, and nothing was written.
+    await page.locator('.plan-section.indexing').getByRole('checkbox', { name: /^Meaning search/ }).uncheck();
+    await expect(page.locator('.plan-section.add')).toHaveCount(0);
+    expect(readManifest(root).items).not.toContain('embeddinggemma-2');
 
     const db = path.join(root, 'data', 'search.db');
     const before = fs.statSync(db).mtimeMs;
-    await strategy.selectOption({ label: 'Keyword search' });
-    await page.getByRole('button', { name: 'Save and rebuild now' }).click();
+    await nav(page, 'Configuration');
+    await page.getByRole('button', { name: 'Rebuild now' }).click();
     await expect(page.getByRole('heading', { level: 1, name: /Rebuilding the search index|Search index rebuilt|Archive ready/ })).toBeVisible();
     await expect(page.getByRole('heading', { level: 1, name: /Search index rebuilt|Archive ready/ })).toBeVisible({ timeout: 120_000 });
-    expect(readManifest(root).indexStrategy).toBe('keyword');
     expect(fs.statSync(db).mtimeMs).toBeGreaterThan(before);
   });
 
@@ -175,7 +186,7 @@ test.describe.serial('a vault\'s settings, and failures', () => {
       expect(readManifest(root).items, 'nothing was saved').not.toContain('devdocs-bash');
 
       await nav(page, 'Configuration');
-      await page.getByRole('button', { name: 'Save and rebuild now' }).click();
+      await page.getByRole('button', { name: 'Rebuild now' }).click();
       await expect(page.getByText('another Svalbard window is changing this vault')).toBeVisible();
     } finally {
       await release();
@@ -196,7 +207,7 @@ test.describe.serial('a vault\'s settings, and failures', () => {
       const other = await context.newPage();
       await openVault(other, root);
       await nav(other, 'Configuration');
-      await other.getByRole('button', { name: 'Save and rebuild now' }).click();
+      await other.getByRole('button', { name: 'Rebuild now' }).click();
       await expect(other.getByRole('alert')).toContainText('a job is running here; wait for it or cancel it');
       await other.close();
 
@@ -235,7 +246,7 @@ test.describe.serial('a vault\'s settings, and failures', () => {
     await openVault(page, root);
     await nav(page, 'Configuration');
     stopServer();
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await page.getByRole('button', { name: 'Rebuild now' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'This session has ended' })).toBeVisible();
     await expect(page.getByText('Run svalbard launch in a terminal')).toBeVisible();
 
@@ -247,7 +258,7 @@ test.describe.serial('a vault\'s settings, and failures', () => {
     stopServer();
     startServer(server.env());
     await nav(before, 'Configuration');
-    await before.getByRole('button', { name: 'Save', exact: true }).click();
+    await before.getByRole('button', { name: 'Rebuild now' }).click();
     await expect(before.getByRole('heading', { level: 1, name: 'This session has ended' })).toBeVisible();
   });
 });

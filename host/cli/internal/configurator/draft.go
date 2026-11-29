@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/pkronstrom/svalbard/host/cli/internal/commands"
+	"github.com/pkronstrom/svalbard/host/cli/internal/manifest"
 )
 
 // draft is a staged change to one vault, shared by every tab and kept on
@@ -35,6 +36,11 @@ type draft struct {
 	Target targetInfo
 	// Edited is set by a person's changes and cleared when they are written.
 	Edited bool
+	// Index is a staged change to the vault's opt-in indexing, nil when
+	// there is none. IndexModel is the embedding model the draft added for
+	// meaning search, which goes again if meaning search is unticked.
+	Index      *manifest.IndexSettings
+	IndexModel string
 }
 
 // targetInfo is a new vault's chosen directory and the filesystem it is on.
@@ -175,6 +181,10 @@ type DraftView struct {
 	Stage     string               `json:"stage"`
 	Target    targetInfo           `json:"target"`
 	Plan      commands.DraftPlan   `json:"plan"`
+	// Index is the indexing the vault will have: the staged change, or the
+	// saved choice. IndexStaged says it is a change.
+	Index       manifest.IndexSettings `json:"index"`
+	IndexStaged bool                   `json:"index_staged"`
 }
 
 func sortedKeys(set map[string]bool) []string {

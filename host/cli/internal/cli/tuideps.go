@@ -374,6 +374,10 @@ func buildDashboardDeps(vaultFlag string, wizConfig *hosttui.WizardConfig) *host
 			onProgress(ev)
 		}
 
+		if indexType == "configured" {
+			return runConfiguredIndex(ctx, root, onProgress)
+		}
+
 		if indexType == "full" {
 			fullSemanticCb := func(p index.SemanticProgress) {
 				ev := mapSemanticIndexEvent(p, true)
@@ -390,34 +394,109 @@ func buildDashboardDeps(vaultFlag string, wizConfig *hosttui.WizardConfig) *host
 		return index.IndexVaultContext(ctx, root, false, io.Discard, keywordCb)
 	}
 
-	deps.RunConfiguredIndex = func(ctx context.Context, vaultPath string, onProgress func(hosttui.IndexEvent)) error {
-		m, err := manifest.Load(filepath.Join(vaultPath, "manifest.yaml"))
+	deps.RunConfiguredIndex = runConfiguredIndex
+
+	deps.LoadIndexSettings = func() (hosttui.IndexSettings, error) {
+		root, err := ResolveVaultRoot(vaultFlag)
+		if err != nil {
+			return hosttui.IndexSettings{}, err
+		}
+		m, err := manifest.Load(filepath.Join(root, "manifest.yaml"))
+		if err != nil {
+			return hosttui.IndexSettings{}, err
+		}
+		return hosttui.IndexSettings(m.Desired.Options.IndexSettings()), nil
+	}
+
+	deps.LoadIndexPlan = func(settings hosttui.IndexSettings) (hosttui.IndexPlan, error) {
+		root, err := ResolveVaultRoot(vaultFlag)
+		if err != nil {
+			return hosttui.IndexPlan{}, err
+		}
+		// Without the catalog the plan only lacks the model choices.
+		cat, catErr := commands.LoadVaultCatalog(io.Discard, root)
+		if catErr != nil {
+			cat = nil
+		}
+		p, err := commands.PlanIndex(context.Background(), root, cat, manifest.IndexSettings(settings), nil, nil)
+		if err != nil {
+			return hosttui.IndexPlan{}, err
+		}
+		return tuiIndexPlan(p), nil
+	}
+
+	deps.SaveIndexSettings = func(settings hosttui.IndexSettings) error {
+		root, err := ResolveVaultRoot(vaultFlag)
 		if err != nil {
 			return err
 		}
-		statusMap := map[string]string{"extracting": tui.StatusIndexing, "embedding": tui.StatusIndexing, "skip": tui.StatusSkip, "done": tui.StatusDone, "failed": tui.StatusFailed, "starting": tui.StatusIndexing, "queued": tui.StatusQueued}
-		mapStatus := func(status string) string {
-			if mapped, ok := statusMap[status]; ok {
-				return mapped
-			}
-			return tui.StatusIndexing
-		}
-		return index.RunConfiguredIndex(ctx, vaultPath, m.Desired.Options.IndexStrategy, io.Discard,
-			func(p index.IndexProgress) {
-				onProgress(hosttui.IndexEvent{File: p.File, Status: mapStatus(p.Status), Detail: p.Detail})
-			},
-			func(p index.SemanticProgress) {
-				ev := mapSemanticIndexEvent(p, true)
-				ev.Status = mapStatus(p.Status)
-				onProgress(ev)
-			},
-		)
+		return commands.SetIndexSettings(context.Background(), root, manifest.IndexSettings(settings))
 	}
 
 	deps.ShouldIndex = func(vaultPath string) bool {
 		m, err := manifest.Load(filepath.Join(vaultPath, "manifest.yaml"))
 		// Let the configured runner report load errors in the progress screen.
-		return err != nil || !strings.EqualFold(strings.TrimSpace(m.Desired.Options.IndexStrategy), "none")
+		return err != nil || !m.Desired.Options.KeywordOff()
 	}
 	return deps
+}
+
+// runConfiguredIndex runs the indexing the vault's manifest asks for.
+func runConfiguredIndex(ctx context.Context, vaultPath string, onProgress func(hosttui.IndexEvent)) error {
+	m, err := manifest.Load(filepath.Join(vaultPath, "manifest.yaml"))
+	if err != nil {
+		return err
+	}
+	statusMap := map[string]string{"extracting": tui.StatusIndexing, "embedding": tui.StatusIndexing, "skip": tui.StatusSkip, "done": tui.StatusDone, "failed": tui.StatusFailed, "starting": tui.StatusIndexing, "queued": tui.StatusQueued}
+	mapStatus := func(status string) string {
+		if mapped, ok := statusMap[status]; ok {
+			return mapped
+		}
+		return tui.StatusIndexing
+	}
+	return index.RunConfigured(ctx, vaultPath, index.ConfiguredFrom(m), io.Discard,
+		func(p index.IndexProgress) {
+			onProgress(hosttui.IndexEvent{File: p.File, Status: mapStatus(p.Status), Detail: p.Detail})
+		},
+		func(p index.SemanticProgress) {
+			ev := mapSemanticIndexEvent(p, true)
+			ev.Status = mapStatus(p.Status)
+			onProgress(ev)
+		},
+		index.VideoIndexOptions{},
+	)
+}
+
+// tuiIndexPlan mirrors an IndexPlan for the TUI, with its durations written
+// out.
+func tuiIndexPlan(p commands.IndexPlan) hosttui.IndexPlan {
+	out := hosttui.IndexPlan{
+		KeywordOff: p.Keyword.Off, KeywordSources: p.Keyword.Sources, KeywordArticles: p.Keyword.Articles,
+		Meaning: hosttui.IndexMeaningPlan{
+			Model: p.Meaning.Model, ModelOnVault: p.Meaning.ModelOnVault, ModelGB: p.Meaning.ModelGB,
+			Rebuild: p.Meaning.Rebuild, State: p.Meaning.State,
+			Passages: p.Meaning.Passages, Embedded: p.Meaning.Embedded, Pending: p.Meaning.Pending,
+			Duration: commands.Duration(p.Meaning.Seconds, p.Meaning.Measured),
+		},
+		Speech: hosttui.IndexSpeechPlan{
+			Blocked: p.Speech.Blocked, Videos: p.Speech.Videos, Transcribed: p.Speech.Transcribed, Pending: p.Speech.Pending,
+			Duration: commands.Duration(p.Speech.Seconds, p.Speech.Measured),
+		},
+	}
+	for _, a := range p.Archives {
+		ta := hosttui.IndexArchive{
+			Item: a.Item, Label: a.Label, Passages: a.Passages, Pending: a.Pending,
+			Videos: a.Videos, Transcribed: a.Transcribed,
+		}
+		if a.Seconds > 0 {
+			// An archive's time mixes embedding and speech; the embedding
+			// rate's measure stands for both, as the CLI's plan does.
+			ta.Duration = commands.Duration(a.Seconds, p.Meaning.Measured)
+		}
+		for _, s := range a.Sources {
+			ta.Selectors = append(ta.Selectors, s.Selector)
+		}
+		out.Archives = append(out.Archives, ta)
+	}
+	return out
 }

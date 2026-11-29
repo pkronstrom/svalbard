@@ -7,6 +7,7 @@ import { renderOverview } from "/overview.js";
 import { renderRecipes } from "/recipes.js";
 import { renderUpdates, renderCustom, renderConfig } from "/manage.js";
 import { renderReview, renderOps, renderDone } from "/finish.js";
+import { renderSearch } from "/search.js";
 
 const key = sessionStorage.getItem("svalbard-configurator-key");
 
@@ -394,7 +395,7 @@ export function go(path) {
 
 const pages = {
   overview: renderOverview, recipes: renderRecipes, custom: renderCustom, updates: renderUpdates,
-  config: renderConfig, review: renderReview, ops: renderOps, done: renderDone,
+  config: renderConfig, search: renderSearch, review: renderReview, ops: renderOps, done: renderDone,
   target: renderTarget, edition: renderEdition,
 };
 
@@ -476,7 +477,7 @@ function draftIndex(page) {
   const sum = app.vault && app.vault.summary;
   const links = d.new
     ? [["target", "Target"], ["edition", "Edition"], ["recipes", "Recipes"], ["review", "Review"]]
-    : [["overview", "Overview"], ["recipes", "Recipes"], ["custom", "Custom content"], ["updates", "Updates"], ["config", "Configuration"]];
+    : [["overview", "Overview"], ["recipes", "Recipes"], ["custom", "Custom content"], ["updates", "Updates"], ["search", "Search"], ["config", "Configuration"]];
   const base = d.new ? "#/new/" + d.id + "/" : "#/d/" + d.id + "/";
   const order = links.map(([p]) => p);
   const done = (p) => d.new && (p === "target" ? !!d.root : p === "edition" ? !!d.preset : false);

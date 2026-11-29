@@ -217,6 +217,10 @@ func (s *Server) prepareSync(req jobRequest) (preparedJob, error) {
 			release()
 			return preparedJob{}, err
 		}
+		if err := s.writeNewIndex(locked, d, root); err != nil {
+			release()
+			return preparedJob{}, err
+		}
 		s.adopt(d, root, items)
 	} else if _, err := s.withDraft(d.ID, req.Rev, func(d *draft) error {
 		return s.saveLocked(locked, d)
@@ -283,6 +287,9 @@ func (s *Server) createVault(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	err = s.deps.Init(locked, root, items, preset, region, platforms)
+	if err == nil {
+		err = s.writeNewIndex(locked, d, root)
+	}
 	release()
 	if err != nil {
 		writeError(w, err)
@@ -291,6 +298,27 @@ func (s *Server) createVault(w http.ResponseWriter, r *http.Request) {
 	s.adopt(d, root, items)
 	s.recordRecent(d, root)
 	s.reply(w, d)
+}
+
+// writeNewIndex saves a new vault's chosen indexing into the manifest Init
+// just wrote, under the change lock ctx holds.
+func (s *Server) writeNewIndex(ctx context.Context, d *draft, root string) error {
+	s.mu.Lock()
+	staged := d.Index
+	s.mu.Unlock()
+	if staged == nil || s.deps.Edit == nil {
+		return nil
+	}
+	if _, err := s.deps.Edit(ctx, root, func(m *manifest.Manifest) error {
+		commands.ApplyIndexSettings(&m.Desired.Options, *staged)
+		return nil
+	}); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	d.Index, d.IndexModel = nil, ""
+	s.mu.Unlock()
+	return nil
 }
 
 // adopt makes a new vault's draft the draft of the vault just created at
@@ -464,9 +492,13 @@ func (s *Server) saveLocked(ctx context.Context, d *draft) error {
 			return conflictError{Outside: outside}
 		}
 		m.Desired.Items = items
+		if d.Index != nil {
+			commands.ApplyIndexSettings(&m.Desired.Options, *d.Index)
+		}
 		return nil
 	})
 	if err == nil {
+		d.Index, d.IndexModel = nil, ""
 		d.Base = items
 		d.Edited = false
 	}

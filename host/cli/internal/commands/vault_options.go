@@ -42,3 +42,43 @@ func SetIndexStrategy(ctx context.Context, root, strategy string) error {
 	})
 	return err
 }
+
+// SetIndexSettings saves which opt-in indexing runs after each change. The
+// older index_strategy keeps only its keyword switch, which the drive reads.
+func SetIndexSettings(ctx context.Context, root string, settings manifest.IndexSettings) error {
+	settings = CleanIndexSettings(settings)
+	_, err := EditDesired(ctx, root, func(m *manifest.Manifest) error {
+		ApplyIndexSettings(&m.Desired.Options, settings)
+		return nil
+	})
+	return err
+}
+
+// ApplyIndexSettings writes settings into a vault's options.
+func ApplyIndexSettings(o *manifest.DesiredOptions, settings manifest.IndexSettings) {
+	settings = CleanIndexSettings(settings)
+	o.Index = &settings
+	if s := strings.ToLower(strings.TrimSpace(o.IndexStrategy)); s == "semantic" || s == "full" {
+		o.IndexStrategy = "keyword"
+	}
+}
+
+// CleanIndexSettings sorts and deduplicates the exclusions and drops the
+// default model's name, so equal choices compare and save equal.
+func CleanIndexSettings(s manifest.IndexSettings) manifest.IndexSettings {
+	clean := func(list []string) []string {
+		var out []string
+		for _, v := range list {
+			if v = strings.TrimSpace(v); v != "" {
+				out = append(out, v)
+			}
+		}
+		slices.Sort(out)
+		return slices.Compact(out)
+	}
+	s.Exclude, s.SpeechExclude = clean(s.Exclude), clean(s.SpeechExclude)
+	if s.Model == DefaultEmbeddingModel {
+		s.Model = ""
+	}
+	return s
+}

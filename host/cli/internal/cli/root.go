@@ -282,6 +282,13 @@ func NewRootCommand() *cobra.Command {
 				return err
 			}
 			out := cmd.OutOrStdout()
+			if plan, _ := cmd.Flags().GetBool("plan"); plan {
+				cat, err := commands.LoadVaultCatalog(cmd.ErrOrStderr(), vaultRoot)
+				if err != nil {
+					return err
+				}
+				return commands.WriteIndexPlan(ctx, out, vaultRoot, cat)
+			}
 			selectors, _ := cmd.Flags().GetStringArray("source")
 			model, _ := cmd.Flags().GetString("model")
 			keywordProgress := func(p index.IndexProgress) {
@@ -324,6 +331,7 @@ func NewRootCommand() *cobra.Command {
 	indexCmd.Flags().String("type", "keyword", "what to build: keyword, semantic (needs an embedding model on the vault) or full (both)")
 	indexCmd.Flags().StringArray("source", nil, "indexed filename or directory prefix ending in / to embed (repeatable)")
 	indexCmd.Flags().String("model", "", "embedding GGUF filename under models/embed/")
+	indexCmd.Flags().Bool("plan", false, "say what meaning search and video speech would index, and how long it takes here; builds nothing")
 	addVideoOptions(indexCmd)
 
 	root.AddCommand(

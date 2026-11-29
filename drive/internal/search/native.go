@@ -21,7 +21,9 @@ var escapedKiwixHighlights = strings.NewReplacer("&lt;b&gt;", "<b>", "&lt;/b&gt;
 // MergeZIMKeywords adds native full-text hits to the SQLite result list.
 // covered indicates that this scope has native sources, even if Kiwix fails.
 // The caller can still use the returned SQLite hits with a coverage warning.
-func MergeZIMKeywords(ctx context.Context, eng *engine.Engine, start func(context.Context) (int, error), query, scope string, limit int, local []Result, excluded ...string) (results []Result, covered bool, err error) {
+// meaning says local was ranked by hybrid search, so its hits that share
+// no words with the query still keep a share of the list.
+func MergeZIMKeywords(ctx context.Context, eng *engine.Engine, start func(context.Context) (int, error), query, scope string, limit int, local []Result, meaning bool, excluded ...string) (results []Result, covered bool, err error) {
 	words := engine.QueryWords(query)
 	if limit <= 0 || len(words) == 0 {
 		return local, false, nil
@@ -91,7 +93,7 @@ func MergeZIMKeywords(ctx context.Context, eng *engine.Engine, start func(contex
 	if !slices.ContainsFunc(lists[1:], func(hits []Result) bool { return len(hits) > 0 }) {
 		return local, true, errors.Join(failures...)
 	}
-	return blendKeywordResults(lists, words, alternative, alternativeList, scope, limit), true, errors.Join(failures...)
+	return blendKeywordResults(lists, words, alternative, alternativeList, scope, limit, meaning), true, errors.Join(failures...)
 }
 
 // KiwixKeyword searches the selected books served by a loopback Kiwix process.
@@ -159,11 +161,13 @@ func KiwixKeyword(ctx context.Context, port int, books []string, query string, l
 	return results, nil
 }
 
-func blendKeywordResults(lists [][]Result, words, alternative []string, alternativeList int, scope string, limit int) []Result {
+func blendKeywordResults(lists [][]Result, words, alternative []string, alternativeList int, scope string, limit int, meaning bool) []Result {
 	type candidate struct {
 		hit    Result
 		weight float64
 		source string
+		rank   int  // its place in the meaning-ranked list
+		ranked bool // it came from the meaning-ranked list
 	}
 	var candidates []candidate
 	seen := make(map[[2]string]int)
@@ -211,19 +215,21 @@ func blendKeywordResults(lists [][]Result, words, alternative []string, alternat
 			if !embedded {
 				source = hit.Filename
 			}
+			c := candidate{hit, score, source, rank, meaning && i == 0}
 			if previous, ok := seen[key]; ok {
 				if score > candidates[previous].weight {
-					candidates[previous] = candidate{hit, score, source}
+					c.ranked = c.ranked || candidates[previous].ranked
+					candidates[previous] = c
 				}
 				continue
 			}
 			seen[key] = len(candidates)
-			candidates = append(candidates, candidate{hit, score, source})
+			candidates = append(candidates, c)
 		}
 	}
 	counts := make(map[string]int)
-	var results []Result
-	for len(results) < limit && len(candidates) > 0 {
+	var picked []candidate
+	for len(picked) < limit && len(candidates) > 0 {
 		weight := func(c candidate) float64 {
 			if scope == "" && strings.HasSuffix(strings.ToLower(c.source), ".zim") {
 				return c.weight / (1 + 0.6*float64(counts[c.source]))
@@ -248,8 +254,64 @@ func blendKeywordResults(lists [][]Result, words, alternative []string, alternat
 		}
 		selected := candidates[best]
 		counts[selected.source]++
-		results = append(results, selected.hit)
+		picked = append(picked, selected)
 		candidates = slices.Delete(candidates, best, best+1)
+	}
+
+	// Keyword evidence ranks the lists, and a meaning match often has none:
+	// that is why it was found. Keep about a third of the list for the best
+	// meaning matches, after the best keyword hit and alternating with the
+	// rest, so neither kind of search crowds out the other.
+	if meaning {
+		have := 0
+		for _, c := range picked {
+			if c.ranked {
+				have++
+			}
+		}
+		var spare []candidate
+		for _, c := range candidates {
+			if c.ranked {
+				spare = append(spare, c)
+			}
+		}
+		slices.SortFunc(spare, func(a, b candidate) int { return a.rank - b.rank })
+		add := min(max(0, (limit+1)/3-have), len(spare))
+		// Make room by dropping the weakest keyword picks.
+		for drop := len(picked) + add - limit; drop > 0; drop-- {
+			for i := len(picked) - 1; i >= 0; i-- {
+				if !picked[i].ranked {
+					picked = slices.Delete(picked, i, i+1)
+					break
+				}
+			}
+		}
+		// The added matches take every other place from the second on.
+		merged := make([]candidate, 0, len(picked)+add)
+		for _, c := range picked {
+			if add > 0 && len(merged)%2 == 1 {
+				merged = append(merged, spare[0])
+				spare, add = spare[1:], add-1
+			}
+			merged = append(merged, c)
+		}
+		picked = append(merged, spare[:add]...)
+		// Among themselves, meaning matches keep the order meaning gave them.
+		var places []int
+		var ranked []candidate
+		for i, c := range picked {
+			if c.ranked {
+				places, ranked = append(places, i), append(ranked, c)
+			}
+		}
+		slices.SortFunc(ranked, func(a, b candidate) int { return a.rank - b.rank })
+		for i, place := range places {
+			picked[place] = ranked[i]
+		}
+	}
+	results := make([]Result, 0, len(picked))
+	for _, c := range picked {
+		results = append(results, c.hit)
 	}
 	return results
 }

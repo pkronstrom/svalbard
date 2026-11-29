@@ -60,7 +60,7 @@ func UpdateAndIndex(ctx context.Context, root string, cat *catalog.Catalog, ids 
 }
 
 // runConfiguredIndex is the indexer; tests replace it.
-var runConfiguredIndex = index.RunConfiguredIndexWithVideos
+var runConfiguredIndex = index.RunConfigured
 
 // IndexAfter runs the vault's configured indexing after a completed apply or
 // update, named by what, and reports the whole operation done.
@@ -73,11 +73,35 @@ func IndexAfter(ctx context.Context, root, what string, idx IndexReport) error {
 	if err != nil {
 		return fmt.Errorf("loading applied manifest: %w", err)
 	}
-	if err := runConfiguredIndex(ctx, root, m.Desired.Options.IndexStrategy, out, idx.Keyword, idx.Semantic, idx.Videos); err != nil {
+	writeOptInCost(ctx, out, root, m)
+	if err := runConfiguredIndex(ctx, root, index.ConfiguredFrom(m), out, idx.Keyword, idx.Semantic, idx.Videos); err != nil {
 		return fmt.Errorf("%s completed but indexing failed: %w", strings.ToLower(what), err)
 	}
 	fmt.Fprintln(out, what+" complete")
 	return nil
+}
+
+// writeOptInCost says what the costly opt-in stages will do before they
+// start, so a long run is never a surprise. A plan that cannot be made says
+// nothing; the run reports its own progress.
+func writeOptInCost(ctx context.Context, out io.Writer, root string, m manifest.Manifest) {
+	settings := m.Desired.Options.IndexSettings()
+	if m.Desired.Options.KeywordOff() || !settings.Meaning && !settings.Speech {
+		return
+	}
+	p, err := PlanIndex(ctx, root, nil, settings, nil, nil)
+	if err != nil {
+		return
+	}
+	if settings.Meaning {
+		fmt.Fprintf(out, "Meaning search: about %d passages to embed with %s, %s\n", p.Meaning.Pending, p.Meaning.Model, Duration(p.Meaning.Seconds, p.Meaning.Measured))
+	}
+	switch {
+	case settings.Speech && p.Speech.Blocked != "":
+		fmt.Fprintf(out, "Video speech: %s\n", p.Speech.Blocked)
+	case settings.Speech:
+		fmt.Fprintf(out, "Video speech: %d videos to transcribe, %s\n", p.Speech.Pending, Duration(p.Speech.Seconds, p.Speech.Measured))
+	}
 }
 
 // WriteLauncherUpdateHint says when the vault's web-launcher is older than

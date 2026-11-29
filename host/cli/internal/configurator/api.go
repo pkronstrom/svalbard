@@ -38,6 +38,8 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/drafts/{id}", s.getDraft)
 	mux.HandleFunc("POST /api/drafts/{id}/items", s.changeItems)
 	mux.HandleFunc("POST /api/drafts/{id}/updates", s.changeUpdates)
+	mux.HandleFunc("POST /api/drafts/{id}/index", s.changeIndex)
+	mux.HandleFunc("GET /api/drafts/{id}/index-plan", s.indexPlan)
 	mux.HandleFunc("POST /api/drafts/{id}/edition", s.changeEdition)
 	mux.HandleFunc("POST /api/drafts/{id}/target", s.changeTarget)
 	mux.HandleFunc("POST /api/drafts/{id}/stage", s.changeStage)
@@ -575,7 +577,8 @@ func (s *Server) reply(w http.ResponseWriter, d *draft) {
 		Platforms: d.Platforms, Region: d.Region, Preset: d.Preset, Label: d.Label,
 		Stage: d.Stage, Target: d.Target, Available: []commands.PlanItem{},
 	}
-	view.Unsaved = !d.New && !sameSet(view.Items, d.Base)
+	staged := d.Index
+	view.Unsaved = !d.New && (!sameSet(view.Items, d.Base) || staged != nil)
 	for _, id := range sortedKeys(d.Auto) {
 		if !d.Explicit[id] {
 			view.Auto = append(view.Auto, id)
@@ -611,6 +614,11 @@ func (s *Server) reply(w http.ResponseWriter, d *draft) {
 	}
 	view.States = itemStates(snap, installed, available, needs, other)
 	view.Changes = changeCount(view.States)
+	view.Index = m.Desired.Options.IndexSettings()
+	if staged != nil {
+		view.Index, view.IndexStaged = *staged, true
+		view.Changes++
+	}
 	if s.deps.Draft != nil {
 		if view.Root != "" {
 			view.Plan = s.deps.Draft(view.Root, m, view.Items, view.Platforms)

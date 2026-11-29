@@ -148,7 +148,31 @@
 .config-section > p { font-size: 1.05rem; }
 .platforms { display: flex; flex-wrap: wrap; gap: 10px 28px; font-size: 1.05rem; }
 .section-actions { display: flex; gap: 10px; margin-top: 16px; }
-.strategy { max-width: 420px; margin-top: 14px; }
+
+/* ── Search: the opt-in index ticks and the source tree ────────────── */
+.index-tick { display: flex; align-items: flex-start; gap: 12px; padding: 10px 4px; border-bottom: 1px solid var(--line); }
+.index-tick input { margin-top: 4px; }
+.index-tick > span { display: grid; gap: 2px; }
+.index-tick strong { font-weight: 500; font-size: 1.08rem; }
+.index-tick .desc { color: var(--muted); font-size: .96rem; }
+.index-tick.disabled, .index-tick.fixed { cursor: default; }
+.index-tick.disabled strong { color: var(--muted); }
+.plan-section.indexing .link { display: inline-block; margin-top: 12px; }
+.index-ticks { margin-top: 14px; }
+.index-detail > summary { cursor: pointer; font-size: 1.05rem; padding: 4px 0; }
+.index-detail .field { display: grid; gap: 6px; max-width: 420px; margin: 14px 0; }
+.index-row { display: grid; grid-template-columns: 22px minmax(0, 1fr) 22px 8rem 22px 8rem 6rem; align-items: center; gap: 10px; padding: 6px 4px; border-bottom: 1px solid var(--line); }
+.index-row.head { border-bottom: 1px solid var(--ink); }
+.index-row .num { text-align: right; color: var(--muted); font-size: .94rem; }
+.index-row .desc { color: var(--muted); font-size: .92rem; }
+.index-row .fold { border: 0; background: none; padding: 0; cursor: pointer; color: var(--ink); }
+.index-sources .index-row { padding-left: 4px; font-size: .96rem; }
+.index-sources .title { padding-left: 14px; }
+.eta { margin: 10px 0 0; }
+@media (max-width: 720px) {
+  .index-row { grid-template-columns: 22px minmax(0, 1fr) 22px 22px; }
+  .index-row .num { display: none; }
+}
 
 dialog.panel { width: min(560px, calc(100vw - 32px)); padding: 26px 28px; border: 1px solid var(--rule); border-radius: 0; background: var(--canvas); color: var(--ink); }
 dialog.panel::backdrop { background: rgb(23 27 28 / .35); }
