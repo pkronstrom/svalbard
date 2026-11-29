@@ -174,3 +174,24 @@ func TestPipelineRebuildsLeftoverOutputThatFailsVerify(t *testing.T) {
 		t.Fatalf("entries = %+v, want the rebuilt 2000-byte output", entries)
 	}
 }
+
+// With no verify step nothing vouches for output a killed run left behind,
+// so it is rebuilt rather than taken as the build.
+func TestPipelineRebuildsLeftoverOutputWithoutVerifySteps(t *testing.T) {
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, "zim"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "zim", "sample.zim"), []byte("half"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	recipe := shPipelineRecipe(`printf complete > "$1"`)
+	recipe.Build.Steps = recipe.Build.Steps[:1]
+	entries, err := buildPipeline(root, recipe, nil, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || entries[0].SizeBytes != int64(len("complete")) {
+		t.Fatalf("entries = %+v, want the rebuilt output", entries)
+	}
+}

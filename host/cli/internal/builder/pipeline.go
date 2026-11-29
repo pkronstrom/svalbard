@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/pkronstrom/svalbard/host/cli/internal/catalog"
@@ -46,8 +47,10 @@ func buildPipeline(root string, recipe catalog.Item, _ *catalog.Catalog, opts Op
 	}
 
 	// Cache check: an output already there is the build if it passes the
-	// recipe's checks. One left by a failed or cancelled run is rebuilt.
-	if info, err := os.Stat(outputFile); err == nil && info.Size() > 0 {
+	// recipe's checks. One left by a failed or cancelled run is rebuilt, and
+	// so is any output of a recipe with no checks to vouch for it.
+	hasVerify := slices.ContainsFunc(procedures, func(p Procedure) bool { return p.Kind == ProcedureVerify })
+	if info, err := os.Stat(outputFile); err == nil && info.Size() > 0 && hasVerify {
 		if err := verifyOutput(procedures); err != nil {
 			slog.Info("build output fails its checks; rebuilding", "id", recipe.ID, "path", outputFile, "err", err)
 		} else {
