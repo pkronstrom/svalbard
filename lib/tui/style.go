@@ -28,7 +28,7 @@ type Theme struct {
 }
 
 // DefaultTheme returns the Svalbard default palette.
-// Colors are chosen to match the existing drive-runtime styles and
+// Colors are chosen to match the existing drive styles and
 // provide a cohesive dark-terminal aesthetic.
 func DefaultTheme() Theme {
 	return Theme{

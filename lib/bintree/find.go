@@ -143,7 +143,9 @@ func extractBareGz(archivePath, destDir, toolName string) error {
 	}
 	defer os.Remove(tmp.Name())
 	_, err = io.Copy(tmp, gzr)
-	if err := errors.Join(err, tmp.Chmod(0o755), tmp.Close()); err != nil {
+	// On FAT and exFAT the mount sets the mode, and Linux refuses a chmod.
+	_ = tmp.Chmod(0o755)
+	if err := errors.Join(err, tmp.Close()); err != nil {
 		return err
 	}
 	return os.Rename(tmp.Name(), filepath.Join(destDir, toolName))

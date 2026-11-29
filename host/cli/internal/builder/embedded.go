@@ -9,11 +9,11 @@ import (
 	"github.com/pkronstrom/svalbard/host/cli/internal/manifest"
 )
 
-// embeddedMarker marks a directory whose contents host-cli writes from files
+// embeddedMarker marks a directory whose contents host/cli writes from files
 // it embeds (toolkit.Generate fills it on every apply).
 const embeddedMarker = ".svalbard-embedded"
 
-// buildEmbedded realizes a recipe whose contents ship inside host-cli: it
+// buildEmbedded realizes a recipe whose contents ship inside host/cli: it
 // creates <type dir>/<id>/ with a marker and downloads nothing.
 func buildEmbedded(root string, recipe catalog.Item, _ *catalog.Catalog, _ Options) ([]manifest.RealizedEntry, error) {
 	typeDir, ok := catalog.TypeDirs[recipe.Type]

@@ -3,8 +3,8 @@ package hosttui
 import "context"
 
 // DashboardDeps holds callback functions that dashboard screens use to
-// interact with CLI business logic. Built by host-cli, passed to RunInteractive.
-// This bridges the module boundary (host-tui cannot import host-cli).
+// interact with CLI business logic. Built by host/cli, passed to RunInteractive.
+// This bridges the module boundary (host/tui cannot import host/cli).
 type DashboardDeps struct {
 	// Read-only queries
 	LoadStatus       func() (VaultStatus, error)

@@ -13,7 +13,7 @@ import (
 const recipesFile = "recipes.json"
 
 // recipeMetadata is one entry of .svalbard/recipes.json, read by the
-// drive-runtime MCP server to describe and tag vault sources.
+// drive MCP server to describe and tag vault sources.
 type recipeMetadata struct {
 	ID          string            `json:"id"`
 	Type        string            `json:"type"`

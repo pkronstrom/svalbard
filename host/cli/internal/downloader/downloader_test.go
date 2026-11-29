@@ -725,4 +725,9 @@ func TestDownloadAbortsWhenNoHeadersArrive(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "stalled") {
 		t.Fatalf("Download = %v, want a stall error", err)
 	}
+	// A stalled PlatformIO registry still falls back to its mirror.
+	var transfer registryTransferError
+	if !errors.As(err, &transfer) {
+		t.Fatalf("Download = %v, want it to stay a transfer error", err)
+	}
 }

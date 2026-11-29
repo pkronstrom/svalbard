@@ -24,7 +24,7 @@ type RecipeMeta struct {
 	Relations *Relations `json:"relations,omitempty"`
 }
 
-// Relations mirrors host-cli's catalog.Relations in recipes.json: each list
+// Relations mirrors host/cli's catalog.Relations in recipes.json: each list
 // names other realized recipes by id.
 type Relations struct {
 	Needs      []string   `json:"needs"`
@@ -108,7 +108,7 @@ func readRecipes(path string) (map[string]RecipeMeta, error) {
 	}
 
 	// Try object format first ({"recipe-id": {...}, ...}) — this is what
-	// host-cli's toolkit writes during apply.
+	// host/cli's toolkit writes during apply.
 	var obj map[string]RecipeMeta
 	if err := json.Unmarshal(data, &obj); err == nil && len(obj) > 0 {
 		return obj, nil

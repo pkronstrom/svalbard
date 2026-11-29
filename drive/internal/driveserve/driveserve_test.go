@@ -55,6 +55,11 @@ func TestHandlerHidesPrivateFolders(t *testing.T) {
 			"/WIKI/note.md",
 			"/workspace/page.html",
 			"/Workspace/",
+			"//wiki/note.md",
+			"///workspace/page.html",
+			"/zim/../wiki/note.md",
+			"/apps/../Workspace/page.html",
+			"/zim/./../wiki/note.md",
 		} {
 			if rec := get(h, "127.0.0.1:8083", target); rec.Code != http.StatusNotFound {
 				t.Errorf("%s: GET %s = %d, want 404", name, target, rec.Code)

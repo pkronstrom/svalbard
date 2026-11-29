@@ -37,7 +37,9 @@ func ImportAndMaybeAdd(ctx context.Context, workspace string, source string, out
 		id, filename := importer.Destination(source, outputName)
 		rel := filepath.Join(dir, filename)
 		for _, e := range m.Realized.Entries {
-			if e.ID != id && filepath.Clean(e.RelativePath) == rel {
+			// strings.EqualFold: exFAT and a default macOS volume ignore
+			// letter case, so X.ZIM would replace an installed x.zim.
+			if e.ID != id && strings.EqualFold(filepath.Clean(e.RelativePath), rel) {
 				return "", fmt.Errorf("%s already holds %s on this vault; pick another name with --name", rel, e.ID)
 			}
 		}

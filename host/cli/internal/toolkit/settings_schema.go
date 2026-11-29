@@ -14,8 +14,8 @@ import (
 const settingsSchemaFile = "settings.schema.json"
 
 // settingsSchema mirrors the schema document in
-// drive/internal/settings. The types are duplicated because host-cli
-// and drive-runtime are separate Go modules; keep them in sync.
+// drive/internal/settings. The types are duplicated because host/cli
+// and drive are separate Go modules; keep them in sync.
 type settingsSchema struct {
 	Version int             `json:"version"`
 	Groups  []settingsGroup `json:"groups"`

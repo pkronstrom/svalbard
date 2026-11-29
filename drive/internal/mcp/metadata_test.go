@@ -131,7 +131,7 @@ func TestLoadMetadataInvalidRecipesJSON(t *testing.T) {
 }
 
 // TestLoadMetadataReadsHostGeneratedRecipes uses the exact shape that
-// host-cli's toolkit.writeRecipesMetadata produces during apply.
+// host/cli's toolkit.writeRecipesMetadata produces during apply.
 func TestLoadMetadataReadsHostGeneratedRecipes(t *testing.T) {
 	dir := t.TempDir()
 	svalbardDir := filepath.Join(dir, ".svalbard")
@@ -174,7 +174,7 @@ func TestLoadMetadataReadsHostGeneratedRecipes(t *testing.T) {
 	}
 }
 
-// TestLoadMetadataReadsRelations reads the relations host-cli writes with
+// TestLoadMetadataReadsRelations reads the relations host/cli writes with
 // each recipe; a recipes.json from before relations loads with none.
 func TestLoadMetadataReadsRelations(t *testing.T) {
 	dir := t.TempDir()

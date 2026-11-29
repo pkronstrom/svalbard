@@ -1,6 +1,6 @@
 // js-docs writes the reference file of each library of a js-lib recipe: the
 // project's own documentation at the pinned version, joined into one
-// Markdown file that host-cli embeds and apply writes beside the library's
+// Markdown file that host/cli embeds and apply writes beside the library's
 // quickstart.
 //
 //	js-docs -spec catalog/recipes/js/js-core.lock.json -recipe catalog/recipes/js/js-core.yaml \
@@ -254,7 +254,7 @@ const offlineBanner = "This is the project's own documentation, joined at the ve
 
 // networkRules find what a reader of the docs must not do on the drive: run
 // a package manager, download, or load a script, stylesheet or module from
-// a network address. They follow host-cli's skill lint (skills_lint.go).
+// a network address. They follow host/cli's skill lint (skills_lint.go).
 var networkRules = []*regexp.Regexp{
 	regexp.MustCompile(`(^|[^\w.-])(npm|pnpm|npx)\b`),
 	regexp.MustCompile(`\b(yarn|bun)\s+(add|install|x|dlx)\b`),

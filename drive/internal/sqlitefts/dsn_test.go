@@ -49,3 +49,31 @@ func TestReadOnlyDSNHandlesHashAndQuestionMark(t *testing.T) {
 		t.Errorf("files beside the vault: %d before, %d after", len(before), len(after))
 	}
 }
+
+// DRIVE_ROOT and --drive may be relative ("."), and file://data/... would
+// make "data" a URI authority.
+func TestReadOnlyDSNOpensARelativePath(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "data"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	setup, err := sql.Open("sqlite3", filepath.Join(dir, "data", "search.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := setup.Exec("CREATE TABLE t (x); INSERT INTO t VALUES (1)"); err != nil {
+		t.Fatal(err)
+	}
+	setup.Close()
+	t.Chdir(dir)
+
+	db, err := sql.Open("sqlite3", sqlitefts.ReadOnlyDSN(filepath.Join("data", "search.db")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	var x int
+	if err := db.QueryRow("SELECT x FROM t").Scan(&x); err != nil || x != 1 {
+		t.Fatalf("read = %d, %v; want 1", x, err)
+	}
+}

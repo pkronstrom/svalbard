@@ -1,10 +1,19 @@
-.PHONY: build build-dev build-drive-runtime test verify clean
+.PHONY: build build-dev catalog-check build-drive-runtime test verify clean
 
-build: build-drive-runtime
+build: catalog-check build-drive-runtime
 	cd host/cli && go build -o ../../bin/svalbard ./cmd/svalbard/
 
-build-dev:
+build-dev: catalog-check
 	cd host/cli && go build -o ../../bin/svalbard ./cmd/svalbard/
+
+# The CLI embeds catalog/ as it is on disk, and go:embed skips only names
+# starting with "." or "_": an npm install or a *.local.yaml there would ship.
+catalog-check:
+	@stray=$$(git ls-files --others -- catalog 2>/dev/null | grep -Ev '(^|/)[._]' || true); \
+	if [ -n "$$stray" ]; then \
+		echo "catalog/ holds files git doesn't track, and svalbard would embed them:"; \
+		echo "$$stray" | head -20; exit 1; \
+	fi
 
 build-drive-runtime:
 	scripts/build-drive-runtime.sh

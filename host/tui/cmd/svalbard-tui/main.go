@@ -72,7 +72,7 @@ func runWelcome() error {
 
 func runWizard(prefillPath string) error {
 	// Standalone TUI binary — no catalog available, so wizard gets empty config.
-	// For full wizard experience, use the host-cli `svalbard` binary instead.
+	// For full wizard experience, use the host/cli `svalbard` binary instead.
 	config := wizard.WizardConfig{
 		PrefillPath: prefillPath,
 	}

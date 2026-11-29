@@ -54,7 +54,7 @@ type ApplyFunc func(ctx context.Context, vaultPath string, onProgress func(Apply
 type InitFunc func(path string, items []string, presetName, region string, platforms []string) error
 
 // WizardConfig is everything the wizard needs to run.
-// Prepared by host-cli, consumed by host-tui.
+// Prepared by host/cli, consumed by host/tui.
 type WizardConfig struct {
 	Volumes     []Volume
 	HomeVolume  Volume

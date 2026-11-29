@@ -857,8 +857,8 @@ func wizardCatalog(cat *catalog.Catalog, platforms []string) ([]hosttui.PresetOp
 	return presetOpts, packGroups
 }
 
-// buildDashboardDeps constructs callback closures that bridge host-cli
-// business logic into the TUI screens without the TUI importing host-cli.
+// buildDashboardDeps constructs callback closures that bridge host/cli
+// business logic into the TUI screens without the TUI importing host/cli.
 func buildDashboardDeps(vaultFlag string, wizConfig *hosttui.WizardConfig) *hosttui.DashboardDeps {
 	deps := &hosttui.DashboardDeps{}
 

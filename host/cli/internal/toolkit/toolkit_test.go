@@ -15,8 +15,8 @@ import (
 	"github.com/pkronstrom/svalbard/host/cli/internal/manifest"
 )
 
-// Local structs matching the drive-runtime RuntimeConfig JSON format,
-// so we can verify the generated file without importing drive-runtime.
+// Local structs matching the drive RuntimeConfig JSON format,
+// so we can verify the generated file without importing drive.
 type testRuntimeConfig struct {
 	Version int             `json:"version"`
 	Preset  string          `json:"preset"`
@@ -808,7 +808,7 @@ func TestGenerateWritesRecipeMetadataForRealizedEntries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The drive-runtime MCP reader expects an object keyed by recipe ID.
+	// The drive MCP reader expects an object keyed by recipe ID.
 	var got map[string]struct {
 		ID          string            `json:"id"`
 		Type        string            `json:"type"`

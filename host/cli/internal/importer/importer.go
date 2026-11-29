@@ -38,6 +38,9 @@ func Destination(source, outputName string) (id, filename string) {
 
 func importInto(workspace, source, outputName, directory string) (string, string, error) {
 	id, filename := Destination(source, outputName)
+	if filename == "" || strings.HasPrefix(filename, ".") || strings.ContainsAny(filename, `/\`) {
+		return "", "", fmt.Errorf("%q is not a file name: pick a --name without slashes or a leading dot", filename)
+	}
 
 	targetDir := filepath.Join(workspace, directory)
 	if err := os.MkdirAll(targetDir, 0o755); err != nil {

@@ -257,15 +257,16 @@ func resolvePath(driveRoot, database string) (string, error) {
 	return filepath.Join(driveRoot, "data", database), nil
 }
 
-// openReadOnly opens a SQLite database in read-only mode. Read-only mode does
+// openReadOnly opens a SQLite database read-only. Read-only mode alone does
 // not stop ATTACH or VACUUM INTO; Execute refuses those before opening.
 func openReadOnly(dbPath string) (*sql.DB, error) {
-	dsn := sqlitefts.ReadOnlyDSN(dbPath)
+	// query_only on every connection is a second guard behind Execute's
+	// statement check: it refuses anything that writes, VACUUM INTO included.
+	dsn := sqlitefts.ReadOnlyDSN(dbPath) + "&_pragma=query_only(1)"
 	db, err := sql.Open("sqlite3", dsn)
 	if err != nil {
 		return nil, fmt.Errorf("opening database: %w", err)
 	}
-	// Verify connectivity.
 	if err := db.Ping(); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("connecting to database: %w", err)

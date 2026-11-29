@@ -16,7 +16,7 @@ menu:
 strategy: build
 
 # Bundles @freesewing/react's Editor with every design from the pinned
-# lockfile in recipes/builders/freesewing-editor/ (see its README). The
+# lockfile in catalog/recipes/builders/freesewing-editor/ (see its README). The
 # backend is off, so measurements are typed by hand; the design picker shows
 # line drawings because the example photos live on a CDN.
 build:

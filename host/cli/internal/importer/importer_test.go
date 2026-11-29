@@ -85,3 +85,23 @@ func TestImportWithNameNamesTheFile(t *testing.T) {
 		}
 	}
 }
+
+func TestImportRefusesANameThatIsAPath(t *testing.T) {
+	vault := t.TempDir()
+	manifestPath := filepath.Join(vault, "manifest.yaml")
+	if err := os.WriteFile(manifestPath, []byte("kept"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	src := filepath.Join(t.TempDir(), "notes.yaml")
+	if err := os.WriteFile(src, []byte("imported"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"../manifest", "../../outside", "sub/name", `sub\name`, "..", "."} {
+		if _, _, err := ImportZIM(vault, src, name); err == nil {
+			t.Errorf("import --name %q succeeded, want a refusal", name)
+		}
+	}
+	if got, _ := os.ReadFile(manifestPath); string(got) != "kept" {
+		t.Fatalf("manifest.yaml = %q, want it untouched", got)
+	}
+}

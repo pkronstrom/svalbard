@@ -199,7 +199,9 @@ func download(ctx context.Context, url, dest, part, statePath string, state tran
 	defer cancelReq(nil)
 	defer func() {
 		if err != nil && ctx.Err() == nil && errors.Is(context.Cause(reqCtx), errStalled) {
-			err = fmt.Errorf("%w: nothing received for %v from %s", errStalled, idleTimeout, url)
+			// Keep err in the chain: a transfer error sends a PlatformIO
+			// registry download to its mirror.
+			err = fmt.Errorf("%w: nothing received for %v from %s (%w)", errStalled, idleTimeout, url, err)
 		}
 	}()
 	info, _ := os.Stat(part)

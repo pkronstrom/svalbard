@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"net/http"
 	"os"
+	"path"
 	"slices"
 	"strings"
 )
@@ -34,12 +35,14 @@ func Handler(driveRoot string, hosts []string) http.Handler {
 			http.Error(w, "unknown host", http.StatusMisdirectedRequest)
 			return
 		}
-		segments := strings.Split(strings.TrimPrefix(r.URL.Path, "/"), "/")
-		if slices.ContainsFunc(private, func(p string) bool { return strings.EqualFold(p, segments[0]) }) {
+		// The file server opens the cleaned path, so the private folders
+		// are checked on it: "//wiki/note.md" opens wiki/note.md.
+		top, _, _ := strings.Cut(strings.TrimPrefix(path.Clean("/"+r.URL.Path), "/"), "/")
+		if slices.ContainsFunc(private, func(p string) bool { return strings.EqualFold(p, top) }) {
 			http.NotFound(w, r)
 			return
 		}
-		for _, segment := range segments {
+		for _, segment := range strings.Split(r.URL.Path, "/") {
 			if strings.HasPrefix(segment, ".") || strings.Contains(segment, `\`) {
 				http.NotFound(w, r)
 				return

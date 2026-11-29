@@ -38,7 +38,7 @@ func TestThemeHasAllRoles(t *testing.T) {
 }
 
 // TestDefaultThemeMatchesDriveRuntimeColors verifies that the Title style
-// uses color "124", matching the existing drive-runtime hardcoded style.
+// uses color "124", matching the existing drive hardcoded style.
 func TestDefaultThemeMatchesDriveRuntimeColors(t *testing.T) {
 	theme := tui.DefaultTheme()
 

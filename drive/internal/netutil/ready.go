@@ -17,7 +17,14 @@ func WaitReady(ctx context.Context, url string, exited <-chan error) error {
 		if resp, err := client.Get(url); err == nil {
 			resp.Body.Close()
 			if resp.StatusCode == http.StatusOK {
-				return nil
+				// A server that already stopped can't have answered: another
+				// program holds the port it failed to bind.
+				select {
+				case err := <-exited:
+					return err
+				default:
+					return nil
+				}
 			}
 		}
 		select {

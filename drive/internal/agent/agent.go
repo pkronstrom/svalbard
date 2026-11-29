@@ -734,6 +734,7 @@ func Run(ctx context.Context, stdout io.Writer, driveRoot, clientName, selectedM
 		_ = llamaCmd.Process.Kill()
 		<-reaped // waited for, so no zombie is left
 	}()
+	fmt.Fprintln(stdout, "Waiting for the model to load (Ctrl+C to stop)...")
 	if err := netutil.WaitReady(ctx, hostRoot+"/health", exited); err != nil {
 		return err
 	}

@@ -35,3 +35,15 @@ func TestWaitReadySucceeds(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// A server that stopped and another program answering on its port is the
+// stopped server, not a ready one.
+func TestWaitReadyTrustsExitOverAnotherServersAnswer(t *testing.T) {
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+	defer other.Close()
+	exited := make(chan error, 1)
+	exited <- errors.New("llama-server stopped")
+	if err := netutil.WaitReady(context.Background(), other.URL, exited); err == nil {
+		t.Fatal("WaitReady = nil, want the exit")
+	}
+}

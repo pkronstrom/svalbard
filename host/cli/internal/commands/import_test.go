@@ -139,13 +139,16 @@ func TestImportRefusesAFileAnotherItemHolds(t *testing.T) {
 	if err := manifest.Save(filepath.Join(vault, "manifest.yaml"), m); err != nil {
 		t.Fatal(err)
 	}
-	src := filepath.Join(t.TempDir(), "x.zim")
-	if err := os.WriteFile(src, []byte("my own"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	_, err := ImportAndMaybeAdd(context.Background(), vault, src, "", true, vault)
-	if err == nil || !strings.Contains(err.Error(), "--name") {
-		t.Fatalf("import = %v, want a refusal suggesting --name", err)
+	// exFAT and a default macOS volume ignore letter case: X.ZIM is x.zim.
+	for _, name := range []string{"x.zim", "X.ZIM"} {
+		src := filepath.Join(t.TempDir(), name)
+		if err := os.WriteFile(src, []byte("my own"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		_, err := ImportAndMaybeAdd(context.Background(), vault, src, "", true, vault)
+		if err == nil || !strings.Contains(err.Error(), "--name") {
+			t.Fatalf("import %s = %v, want a refusal suggesting --name", name, err)
+		}
 	}
 	if got, _ := os.ReadFile(installed); string(got) != "catalog copy" {
 		t.Errorf("installed file = %q, want it untouched", got)

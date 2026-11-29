@@ -51,13 +51,9 @@ func NewEmbeddedCatalog() (*Catalog, error) {
 	return loadCatalogFromSubFS(embeddedData, "recipes", "presets")
 }
 
-// NewDefaultCatalog loads recipes and presets from the repository root.
-// This only works during development (go run/go test) — compiled binaries
-// should use NewEmbeddedCatalog or provide catalog paths via flags.
-// It locates the repo root relative to this source file using runtime.Caller,
-// which will fail in compiled binaries.
-// devRepoRoot returns the repository root by walking up from this source file.
-// Only works during development (go run/go test), not in compiled binaries.
+// devRepoRoot returns the repository root by walking up from this source
+// file with runtime.Caller, so it works only during development (go run, go
+// test), not in compiled binaries.
 func devRepoRoot() (string, error) {
 	_, thisFile, _, ok := runtime.Caller(0)
 	if !ok {
@@ -68,6 +64,8 @@ func devRepoRoot() (string, error) {
 	return filepath.Join(filepath.Dir(thisFile), "..", "..", "..", ".."), nil
 }
 
+// NewDefaultCatalog loads recipes and presets from catalog/ in this checkout,
+// during development only: compiled binaries use NewEmbeddedCatalog.
 func NewDefaultCatalog() (*Catalog, error) {
 	repoRoot, err := devRepoRoot()
 	if err != nil {
