@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Cross-compile svalbard-drive for all supported platforms.
-# Output goes to host-cli/internal/toolkit/embedded/<platform>/svalbard-drive
+# Output goes to host/cli/internal/toolkit/embedded/<platform>/svalbard-drive
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-DRIVE_SRC="$REPO_ROOT/drive-runtime"
-EMBED_DIR="$REPO_ROOT/host-cli/internal/toolkit/embedded"
-TRAY_DIR="$REPO_ROOT/host-cli/internal/weblauncher/traybins"
+DRIVE_SRC="$REPO_ROOT/drive"
+EMBED_DIR="$REPO_ROOT/host/cli/internal/toolkit/embedded"
+TRAY_DIR="$REPO_ROOT/host/cli/internal/weblauncher/traybins"
 
 PLATFORMS=(
     "darwin:arm64:macos-arm64"

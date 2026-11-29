@@ -12,7 +12,7 @@ build-tools/zim-compact
 
 *.zim
 # Small generated test fixtures (testdata/make_fixture.py) are committed.
-!host-cli/internal/zimext/testdata/*.zim
+!host/cli/internal/zimext/testdata/*.zim
 *.pmtiles
 *.gguf
 .DS_Store
@@ -28,14 +28,12 @@ build-tools/zim-compact
 # Terminal recordings
 *.cast
 
-docs/plans/archive/
 
 # Build output binaries
-host-cli/svalbard
-host-tui/svalbard-tui
+host/cli/svalbard
 
-# Embedded drive-runtime binaries (built fresh in CI / make build)
-host-cli/internal/toolkit/embedded/*/
+# Embedded drive binaries (built fresh in CI / make build)
+host/cli/internal/toolkit/embedded/*/
 
 # Local-only packs and files (personal, not committed)
 *.local.*
@@ -44,5 +42,3 @@ host-cli/internal/toolkit/embedded/*/
 local/*
 !local/README.md
 
-library/*
-!library/README.md

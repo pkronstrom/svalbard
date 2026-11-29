@@ -1,6 +1,6 @@
 // js-lock writes the pinned bundle of a js-lib recipe from a small spec.
 //
-//	js-lock -spec recipes/js/js-core.lock.json -out recipes/js/js-core.yaml
+//	js-lock -spec catalog/recipes/js/js-core.lock.json -out catalog/recipes/js/js-core.yaml
 //
 // It resolves the spec's packages and their dependencies with the npm
 // registry's metadata (no npm binary), downloads each tarball, checks it
@@ -40,8 +40,8 @@ import (
 )
 
 func main() {
-	specPath := flag.String("spec", "", "lock spec (recipes/js/<id>.lock.json)")
-	outPath := flag.String("out", "", "recipe to write (recipes/js/<id>.yaml)")
+	specPath := flag.String("spec", "", "lock spec (catalog/recipes/js/<id>.lock.json)")
+	outPath := flag.String("out", "", "recipe to write (catalog/recipes/js/<id>.yaml)")
 	registry := flag.String("registry", "https://registry.npmjs.org", "npm registry")
 	cache := flag.String("cache", "", "folder for downloaded tarballs (default: the user cache)")
 	flag.Parse()

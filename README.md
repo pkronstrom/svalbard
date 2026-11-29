@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/svalbard_banner.png" alt="An Arctic explorer holds a USB drive that projects a map, a botanical study, and a waterwheel drawing beneath the aurora." width="100%">
+  <img src="docs/images/svalbard_banner.png" alt="An Arctic explorer holds a USB drive that projects a map, a botanical study, and a waterwheel drawing beneath the aurora." width="100%">
 </p>
 
 # Svalbard
@@ -11,7 +11,7 @@ Svalbard fills a drive with what you would want at hand when the internet is gon
 > **Alpha (v0.9.0).** Svalbard is under active development. Presets, datasets and curation still change, so expect rough edges.
 
 <p align="center">
-  <img src="docs/atlas-cover.webp" alt="The Svalbard atlas front page: a topographic map of the Svalbard archipelago beside an index of seven collections, from Reading room to Settings." width="100%">
+  <img src="docs/images/atlas-cover.webp" alt="The Svalbard atlas front page: a topographic map of the Svalbard archipelago beside an index of seven collections, from Reading room to Settings." width="100%">
 </p>
 
 Double-click **Svalbard.app** on the drive and the atlas opens in your browser. Everything on the drive is filed in seven collections: the **Reading room**, the **Atlas**, **Instruments**, **Intelligence**, **Libraries**, **Tools** and **Settings**. Readers, maps and models start on demand when you open them.
@@ -29,8 +29,8 @@ Double-click **Svalbard.app** on the drive and the atlas opens in your browser. 
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/atlas-search.webp" alt="Search the vault: results for 'purify water' from Stack Exchange, Appropedia, Wikibooks and army survival manuals."></td>
-    <td width="50%"><img src="docs/atlas-reader.webp" alt="The reading view showing the Stack Exchange question 'What is the safest way to purify water?' and its accepted answer."></td>
+    <td width="50%"><img src="docs/images/atlas-search.webp" alt="Search the vault: results for 'purify water' from Stack Exchange, Appropedia, Wikibooks and army survival manuals."></td>
+    <td width="50%"><img src="docs/images/atlas-reader.webp" alt="The reading view showing the Stack Exchange question 'What is the safest way to purify water?' and its accepted answer."></td>
   </tr>
   <tr>
     <td><em>One search across Stack Exchange, Appropedia, Wikipedia and PDF field manuals.</em></td>
@@ -39,7 +39,7 @@ Double-click **Svalbard.app** on the drive and the atlas opens in your browser. 
 </table>
 
 <p align="center">
-  <img src="docs/atlas-map.webp" alt="The Atlas showing the National Land Survey of Finland topographic map of Helsinki and Espoo, with public water posts and protected areas switched on." width="100%">
+  <img src="docs/images/atlas-map.webp" alt="The Atlas showing the National Land Survey of Finland topographic map of Helsinki and Espoo, with public water posts and protected areas switched on." width="100%">
   <br><em>The Atlas: the National Land Survey topographic map around Helsinki, with HSY's public water posts and SYKE's protected areas switched on.</em>
 </p>
 
@@ -78,8 +78,8 @@ Here a local Qwen3.5 4B model was asked how paper is made and how CARDIAC, a com
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/open-webui-make-a-page.webp" alt="Open WebUI showing Qwen searching the vault, reading archived articles and writing an HTML page."></td>
-    <td width="50%"><img src="docs/offline-paper-visualization.webp" alt="The generated page opened as a local HTML file."></td>
+    <td width="50%"><img src="docs/images/open-webui-make-a-page.webp" alt="Open WebUI showing Qwen searching the vault, reading archived articles and writing an HTML page."></td>
+    <td width="50%"><img src="docs/images/offline-paper-visualization.webp" alt="The generated page opened as a local HTML file."></td>
   </tr>
 </table>
 
@@ -109,7 +109,7 @@ Download the host binary for your Mac or Linux computer from [Releases](https://
 2. **Choose the contents.** Start with a preset for your drive's size, review it, then add or remove items. To ask questions, add Open WebUI and a model that fits your computer's memory; Qwen3.5 4B runs on an 8 GB machine.
 3. **Apply while online.** Let the downloads and indexing finish. The drive keeps both your selections and a record of what was installed, so you can reopen it later to update or change its contents.
 
-<img src="docs/demo.gif" alt="Terminal setup wizard for choosing a vault and its contents" width="100%">
+<img src="docs/images/demo.gif" alt="Terminal setup wizard for choosing a vault and its contents" width="100%">
 
 ### Use it offline
 

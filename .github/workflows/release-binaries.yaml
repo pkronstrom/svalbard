@@ -34,10 +34,18 @@ jobs:
           sparse-checkout: scripts/build-release.sh
           sparse-checkout-cone-mode: false
 
+      # Releases before the host/, drive/ and lib/ layout keep it in host-cli/.
+      - name: Find the CLI module
+        id: cli
+        run: echo "gomod=$(ls src/host/cli/go.mod src/host-cli/go.mod 2>/dev/null | head -1)" >> "$GITHUB_OUTPUT"
+
       - uses: actions/setup-go@v7
         with:
-          go-version-file: src/host-cli/go.mod
+          go-version-file: ${{ steps.cli.outputs.gomod }}
           cache: false
+
+      - name: Verify the release's source
+        run: make -C src verify
 
       - name: Build archives
         run: release-tools/scripts/build-release.sh "${TAG#v}" dist src

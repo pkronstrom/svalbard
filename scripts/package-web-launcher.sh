@@ -8,7 +8,7 @@ mkdir -p "$out"
 out=$(cd "$out" && pwd -P)
 stage=$(mktemp -d "$out/.launcher-package.XXXXXXXX")
 trap 'rm -rf "$stage"' EXIT
-source_dir="$root/host-cli/internal/weblauncher/package"
+source_dir="$root/host/cli/internal/weblauncher/package"
 contents="Svalbard.app/Contents"
 
 mkdir -p "$stage/$contents/MacOS" "$stage/$contents/Resources"

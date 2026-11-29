@@ -1,0 +1,104 @@
+/* The shell: spine, index column, main panel and footer bar, and the cover
+   that stands in the main panel's place on the way in. */
+
+#app { display: grid; grid-template-columns: var(--spine-width) minmax(0, 1fr); min-height: 100dvh; }
+#app.indexed { grid-template-columns: var(--spine-width) var(--index-width) minmax(0, 1fr); }
+#app.ended { display: block; }
+
+/* ── Spine ────────────────────────────────────────────────────────── */
+.spine {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: 100dvh;
+  padding-top: 10px;
+  border-right: 4px double var(--canvas);
+  background: var(--spine);
+  color: var(--canvas);
+}
+.spine a, .spine button { display: grid; place-items: center; width: 44px; height: 44px; border: 0; background: none; color: inherit; }
+.spine a:hover, .spine button:hover { background: #39575a; }
+.spine .emblem img { width: 30px; height: 30px; filter: invert(1) brightness(1.6); }
+.spine .jobs { position: relative; margin-top: 10px; }
+.spine .jobs .count { position: absolute; top: 2px; right: 0; min-width: 15px; padding: 1px 3px; background: var(--canvas); color: var(--spine); font: var(--caption)/1.25 var(--mono); }
+.spine .menu { display: none; }
+.spine-title {
+  margin: auto 0 26px;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font: italic .86rem var(--serif);
+  letter-spacing: .24em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* ── Index column ─────────────────────────────────────────────────── */
+.index {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  height: 100dvh;
+  padding: 20px 18px 16px;
+  border-right: 1px solid var(--line);
+  background: var(--canvas);
+  overflow: auto;
+}
+.index .brand { display: grid; gap: 2px; padding-bottom: 14px; border-bottom: 1px solid var(--rule); text-decoration: none; }
+.index .brand strong { font: 500 1.45rem/1 var(--display); letter-spacing: .24em; text-transform: uppercase; }
+.index .brand small { font: var(--caption)/1.4 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.vault-id { display: grid; gap: 4px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+.vault-id h2 { font: 500 1.75rem/1.05 var(--display); letter-spacing: .01em; overflow-wrap: anywhere; }
+.index nav ol { display: grid; gap: 2px; }
+.index nav a { display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 6px 10px; color: var(--ink); text-decoration: none; font-size: 1.05rem; }
+.index nav a:hover { background: var(--tint); }
+.index nav a[aria-current="page"] { background: var(--tint); box-shadow: inset 0 0 0 1px var(--line); }
+.index nav .step { width: 1.6rem; font: var(--label) var(--mono); color: var(--muted); }
+.index nav .done .step { color: var(--accent); }
+.index nav .badge { margin-left: auto; font: var(--caption) var(--mono); color: var(--accent); }
+.index-foot { margin-top: auto; display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid var(--rule); }
+.index-foot dl { display: grid; gap: 2px; }
+.index-foot dd { font: var(--label)/1.45 var(--mono); overflow-wrap: anywhere; }
+.index-foot .link { justify-content: flex-start; font-size: .95rem; }
+
+/* ── Main panel: folio head, page, footer bar ─────────────────────── */
+.main { display: flex; flex-direction: column; min-width: 0; min-height: 100dvh; }
+.page { flex: 1; width: 100%; max-width: 1180px; padding: 22px var(--inset) 40px; }
+.folio { display: flex; justify-content: space-between; gap: 16px; padding-bottom: 8px; border-bottom: 1px solid var(--ink); }
+.page-head { padding: 22px 0 16px; border-bottom: 4px double var(--rule); margin-bottom: 24px; }
+.page-head h1 { font: 500 clamp(2.4rem, 4.2vw, 3.5rem)/1.02 var(--display); letter-spacing: -.01em; }
+.page-head p { margin-top: 6px; font: italic 1.15rem/1.35 var(--serif); color: var(--muted); }
+.footer-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px var(--inset);
+  border-top: 1px solid var(--rule);
+  background: var(--canvas);
+}
+.footer-bar .status { font: var(--label)/1.4 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.footer-bar .actions { display: flex; gap: 10px; margin-left: auto; }
+
+/* ── Narrow: the index becomes a drawer ───────────────────────────── */
+.scrim { display: none; }
+@media (max-width: 1023px) {
+  #app.indexed { grid-template-columns: var(--spine-width) minmax(0, 1fr); }
+  .spine .menu { display: grid; }
+  .index { position: fixed; z-index: 6; left: var(--spine-width); top: 0; width: min(300px, calc(100vw - var(--spine-width))); transform: translateX(-110%); transition: transform .16s ease-out; box-shadow: none; }
+  #app.drawer .index { transform: none; }
+  #app.drawer .scrim { display: block; position: fixed; inset: 0; z-index: 5; background: rgb(23 27 28 / .25); }
+}
+@media (max-width: 600px) {
+  :root { --spine-width: 44px; }
+  .spine-title { display: none; }
+  .footer-bar { flex-wrap: wrap; }
+  .footer-bar .actions { width: 100%; }
+  .footer-bar .actions > * { flex: 1; }
+}

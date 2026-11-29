@@ -40,13 +40,12 @@ RUN curl -fsSL "https://github.com/file/file/archive/refs/tags/FILE5_44.tar.gz" 
     && autoreconf -fi && ./configure --quiet && make -j$(nproc) --quiet \
     && cp magic/magic.mgc /magic.mgc
 
-# Build zim-dither (Go image processing tool)
+# Build zim-compact (Go ZIM image recompression)
 FROM golang:1.27-alpine AS go-builder
 RUN apk add --no-cache git
 COPY build-tools/ /src/
 WORKDIR /src
-RUN go build -o /usr/local/bin/zim-dither ./cmd/zim-dither/ \
-    && go build -o /usr/local/bin/zim-compact ./cmd/zim-compact/
+RUN go build -o /usr/local/bin/zim-compact ./cmd/zim-compact/
 
 FROM python:3.12-alpine3.24 AS tools-base
 
@@ -71,7 +70,6 @@ COPY --from=builder /usr/local/bin/zimwriterfs /usr/local/bin/
 COPY --from=builder /usr/local/bin/zimcheck /usr/local/bin/
 COPY --from=magic-builder /magic.mgc /usr/share/misc/magic.mgc
 ENV MAGIC=/usr/share/misc/magic.mgc
-COPY --from=go-builder /usr/local/bin/zim-dither /usr/local/bin/
 COPY --from=go-builder /usr/local/bin/zim-compact /usr/local/bin/
 
 COPY --from=ghcr.io/astral-sh/uv:0.13.9 /uv /usr/local/bin/uv

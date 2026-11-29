@@ -1,7 +1,7 @@
 ---
 globs:
-- tui/**
-- host-tui/**
+- lib/tui/**
+- host/tui/**
 rook-arch: true
 scope: system
 ---
@@ -10,16 +10,16 @@ scope: system
 
 ## System Modules
 
-- **tui/** — Shared TUI component library (Go). Framework-agnostic layout primitives, navigation, tree picker, progress views, styling, keyboard bindings. No business logic.
-- **host-tui/** — Host-side TUI application (Go, Bubble Tea). Screen orchestration, screen models (dashboard, wizard, browse, plan, import, index, welcome, openvault). Imports from tui/ only.
-- **host-cli/** — CLI backend with business logic. Vault operations, builders, pipelines. Never imported by host-tui/ directly — decoupled via DashboardDeps callbacks.
+- **lib/tui/** — Shared TUI component library (Go). Framework-agnostic layout primitives, navigation, tree picker, progress views, styling, keyboard bindings. No business logic.
+- **host/tui/** — Host-side TUI application (Go, Bubble Tea). Screen orchestration, screen models (dashboard, wizard, browse, plan, import, index, welcome, openvault). Imports from lib/tui/ only.
+- **host/cli/** — CLI backend with business logic. Vault operations, builders, pipelines. Never imported by host/tui/ directly — decoupled via DashboardDeps callbacks.
 
 ## Module Boundaries
 
-- `host-tui/` imports `tui/` (shared components)
-- `host-tui/` does NOT import `host-cli/` — decoupled via `DashboardDeps` struct (callbacks + data structs)
-- `tui/` has no internal dependencies on host-tui or host-cli
-- Screen packages under `host-tui/internal/` are independent of each other — coordination happens in `launch.go`
+- `host/tui/` imports `lib/tui/` (shared components)
+- `host/tui/` does NOT import `host/cli/` — decoupled via `DashboardDeps` struct (callbacks + data structs)
+- `lib/tui/` has no internal dependencies on host/tui or host/cli
+- Screen packages under `host/tui/internal/` are independent of each other — coordination happens in `launch.go`
 
 ## Cross-Cutting Concerns
 
@@ -37,12 +37,12 @@ scope: system
 
 ## Extensibility Strategy
 
-- New screens: add package under `host-tui/internal/`, wire in `launch.go`
-- New shared components: add to `tui/` package
-- New business logic: add to `host-cli/`, expose via DashboardDeps callbacks
+- New screens: add package under `host/tui/internal/`, wire in `launch.go`
+- New shared components: add to `lib/tui/` package
+- New business logic: add to `host/cli/`, expose via DashboardDeps callbacks
 
 ## Constraints
 
 - All TUI rendering must work at 80+ chars wide and degrade gracefully below 80 chars
-- No direct host-cli imports from host-tui — callback-only boundary
+- No direct host/cli imports from host/tui — callback-only boundary
 - Bubble Tea message-driven architecture — no shared mutable state between screens

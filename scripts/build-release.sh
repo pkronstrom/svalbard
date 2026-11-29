@@ -19,6 +19,10 @@ out=$(cd "$out" && pwd)
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 
+# Releases before the host/, drive/ and lib/ layout keep the CLI in host-cli/.
+cli=host/cli
+[ -d "$root/$cli" ] || cli=host-cli
+
 # Embeds svalbard-drive for every platform into the host CLI.
 "$root/scripts/build-drive-runtime.sh"
 
@@ -27,8 +31,8 @@ for entry in darwin:arm64:macos-arm64 darwin:amd64:macos-x86_64 linux:arm64:linu
     name="svalbard_${version}_${platform}"
     mkdir -p "$stage/$name"
     echo "Building $name"
-    (cd "$root/host-cli" && CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" go build -trimpath \
-        -ldflags "-s -w -X github.com/pkronstrom/svalbard/host-cli/internal/cli.Version=$version" \
+    (cd "$root/$cli" && CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" go build -trimpath \
+        -ldflags "-s -w -X github.com/pkronstrom/svalbard/$cli/internal/cli.Version=$version" \
         -o "$stage/$name/svalbard" ./cmd/svalbard)
     cp "$root/LICENSE" "$root/README.md" "$stage/$name/"
     tar -C "$stage" -czf "$out/$name.tar.gz" "$name"

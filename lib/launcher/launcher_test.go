@@ -1,0 +1,207 @@
+package launcher
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+	"time"
+)
+
+func testInstance(t *testing.T, key string) Instance {
+	t.Helper()
+	inst, err := New("svalbard-launcher-test", key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		os.Remove(inst.Socket)
+		os.Remove(inst.Lock)
+		os.Remove(inst.Log)
+	})
+	return inst
+}
+
+func TestNewIsPrivateAndKeyed(t *testing.T) {
+	a := testInstance(t, t.Name()+"a")
+	again := testInstance(t, t.Name()+"a")
+	b := testInstance(t, t.Name()+"b")
+	if a != again || a.Socket == b.Socket {
+		t.Fatalf("same key must share paths and different keys must not: %+v %+v", a, b)
+	}
+	info, err := os.Lstat(a.Dir)
+	if err != nil || info.Mode().Perm() != 0o700 {
+		t.Fatalf("private directory: %v %v", info.Mode(), err)
+	}
+	if len(a.Socket) >= 104 {
+		t.Fatalf("socket path %d bytes exceeds sockaddr_un", len(a.Socket))
+	}
+}
+
+// SVALBARD_LAUNCH_DIR moves the private directories, so a test run's servers
+// never meet the owner's own; a base that makes the socket path too long is
+// refused rather than failing later in bind.
+func TestNewHonorsLaunchDir(t *testing.T) {
+	base, err := os.MkdirTemp("/tmp", "sl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(base) })
+	t.Setenv("SVALBARD_LAUNCH_DIR", base)
+	inst := testInstance(t, t.Name())
+	if filepath.Dir(inst.Dir) != base {
+		t.Fatalf("instance dir %s, want one inside %s", inst.Dir, base)
+	}
+	t.Setenv("SVALBARD_LAUNCH_DIR", filepath.Join(base, strings.Repeat("x", 80)))
+	if _, err := New("svalbard-launcher-test", t.Name()); err == nil || !strings.Contains(err.Error(), "SVALBARD_LAUNCH_DIR") {
+		t.Fatalf("err = %v, want one naming SVALBARD_LAUNCH_DIR", err)
+	}
+}
+
+func TestTryLockExcludesSecondOwner(t *testing.T) {
+	inst := testInstance(t, t.Name())
+	f, free, err := inst.TryLock()
+	if err != nil || !free {
+		t.Fatalf("first lock: %v %v", free, err)
+	}
+	if _, free, err := inst.TryLock(); err != nil || free {
+		t.Fatalf("second lock: free %v err %v", free, err)
+	}
+	f.Close()
+	g, free, err := inst.TryLock()
+	if err != nil || !free {
+		t.Fatalf("after close: %v %v", free, err)
+	}
+	g.Close()
+}
+
+func TestRequestWithoutServerIsNotRunning(t *testing.T) {
+	inst := testInstance(t, t.Name())
+	if _, err := inst.Request("status"); !NotRunning(err) {
+		t.Fatalf("got %v, want a not-running error", err)
+	}
+}
+
+func TestDirectoryKeyFollowsIdentity(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "vault")
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	alias := filepath.Join(root, "alias")
+	if err := os.Symlink(dir, alias); err != nil {
+		t.Fatal(err)
+	}
+	a, err := DirectoryKey(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := DirectoryKey(alias)
+	if err != nil || a != b {
+		t.Fatalf("alias key %q, want %q (%v)", b, a, err)
+	}
+}
+
+func TestSessionHandoffIsSingleUseAndStops(t *testing.T) {
+	inst := testInstance(t, t.Name())
+	session := NewSession(inst, "svalbard-test-key", "Open test")
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {})
+	mux.HandleFunc("POST /browser-launch", session.Redeem)
+	server := httptest.NewServer(mux)
+	defer server.Close()
+	base := server.URL + "/"
+	stopped := make(chan struct{})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	if err := session.Ready(ctx, base, "secret-key", func() { close(stopped) }); err != nil {
+		t.Fatal(err)
+	}
+	defer session.Close()
+
+	reply, err := inst.Request("open")
+	if err != nil || reply.URL != base {
+		t.Fatalf("open: %+v %v", reply, err)
+	}
+	if filepath.Dir(reply.File) != inst.Dir {
+		t.Fatalf("handoff %s outside the private directory", reply.File)
+	}
+	info, err := os.Stat(reply.File)
+	if err != nil || info.Mode().Perm() != 0o600 {
+		t.Fatalf("handoff file: %v", err)
+	}
+	body, _ := os.ReadFile(reply.File)
+	match := regexp.MustCompile(`name="grant" value="([^"]+)"`).FindSubmatch(body)
+	if len(match) != 2 {
+		t.Fatal("handoff form lacks a grant")
+	}
+	post := func(origin string) (int, string) {
+		req, _ := http.NewRequest("POST", base+"browser-launch", strings.NewReader(url.Values{"grant": {string(match[1])}}.Encode()))
+		req.Header.Set("Origin", origin)
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		var b strings.Builder
+		buf := make([]byte, 2048)
+		n, _ := res.Body.Read(buf)
+		b.Write(buf[:n])
+		return res.StatusCode, b.String()
+	}
+	if code, _ := post("https://example.test"); code != 403 {
+		t.Fatalf("foreign origin: %d", code)
+	}
+	code, page := post("null")
+	if code != 200 || !strings.Contains(page, `"svalbard-test-key","secret-key"`) {
+		t.Fatalf("redeem: %d %q", code, page)
+	}
+	if code, _ := post("null"); code != 403 {
+		t.Fatalf("second use: %d", code)
+	}
+	if _, err := os.Stat(reply.File); !os.IsNotExist(err) {
+		t.Fatal("redeemed handoff file remains")
+	}
+	if _, err := inst.Request("stop"); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-stopped:
+	case <-time.After(2 * time.Second):
+		t.Fatal("stop did not cancel the server")
+	}
+}
+
+func TestReadyRejectsUnreadyServer(t *testing.T) {
+	inst := testInstance(t, t.Name())
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(503) }))
+	defer server.Close()
+	err := NewSession(inst, "k", "Open").Ready(context.Background(), server.URL+"/", "key", func() {})
+	if err == nil || errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("got %v, want a readiness error", err)
+	}
+}
+
+func TestSessionStopCallsCancel(t *testing.T) {
+	inst := testInstance(t, t.Name())
+	session := NewSession(inst, "k", "Open")
+	session.Stop() // before Ready: nothing to stop
+	server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	defer server.Close()
+	stopped := false
+	if err := session.Ready(context.Background(), server.URL+"/", "key", func() { stopped = true }); err != nil {
+		t.Fatal(err)
+	}
+	defer session.Close()
+	session.Stop()
+	if !stopped {
+		t.Fatal("Stop did not call the server's cancel")
+	}
+}
