@@ -3,7 +3,8 @@ package configurator
 import "slices"
 
 // ItemState is what Synchronize will do to one item, or what it is now.
-// State is installed, add, auto, remove, update or update-available;
+// State is installed, add, auto, remove, update, update-available or
+// other-platform (selected, with nothing for the vault's computers);
 // NeededBy names the selected items an automatic item is there for.
 type ItemState struct {
 	State    string   `json:"state"`
@@ -13,8 +14,9 @@ type ItemState struct {
 // itemStates derives each item's state from the draft, the items installed
 // on the drive, the installed items with updates available, and, for each
 // automatic item, the selected items that need it. Items neither selected
-// nor installed have no state.
-func itemStates(d *draft, installed map[string]bool, available []string, needs map[string][]string) map[string]ItemState {
+// nor installed have no state, and a selected item with nothing for the
+// vault's computers (other) is no change: the plan skips it.
+func itemStates(d *draft, installed map[string]bool, available []string, needs map[string][]string, other []string) map[string]ItemState {
 	states := map[string]ItemState{}
 	for _, id := range d.items() {
 		var st ItemState
@@ -25,6 +27,8 @@ func itemStates(d *draft, installed map[string]bool, available []string, needs m
 			st.State = "update-available"
 		case installed[id]:
 			st.State = "installed"
+		case slices.Contains(other, id):
+			st.State = "other-platform"
 		case d.Explicit[id]:
 			st.State = "add"
 		default:

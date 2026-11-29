@@ -9,8 +9,10 @@ export function downloadOnly(d) {
   const states = Object.values(d.states || {});
   // Review stops a selection that does not fit or cannot be found, so
   // those go through it.
+  // A plan with nothing to download (a build, say) goes through review too,
+  // rather than offering to download nothing.
   return d.changes > 0 && states.every((st) => st.state !== "remove" && st.state !== "update")
-    && !draftSize(d).over && !(d.missing || []).length;
+    && !draftSize(d).over && !(d.missing || []).length && (d.plan?.Detail?.download || []).length > 0;
 }
 
 export const platformNames = { "macos-arm64": "Mac, Apple silicon", "macos-x86_64": "Mac, Intel", "linux-x86_64": "Linux, x86-64", "linux-arm64": "Linux, ARM" };

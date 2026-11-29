@@ -582,7 +582,11 @@ func (s *Server) reply(w http.ResponseWriter, d *draft) {
 	if s.deps.Needs != nil {
 		needs = s.deps.Needs(view.Explicit)
 	}
-	view.States = itemStates(snap, installed, available, needs)
+	var other []string
+	if s.deps.OtherPlatform != nil {
+		other = s.deps.OtherPlatform(view.Root, view.Items, view.Platforms)
+	}
+	view.States = itemStates(snap, installed, available, needs, other)
 	view.Changes = changeCount(view.States)
 	if s.deps.Draft != nil {
 		if view.Root != "" {

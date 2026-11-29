@@ -25,7 +25,8 @@ type Deps struct {
 	Load             func(root string) (manifest.Manifest, error)
 	Draft            func(root string, m manifest.Manifest, items, platforms []string) commands.DraftPlan
 	Resolve          func(ids map[string]bool) (auto map[string]bool, missing []string)
-	Needs            func(ids []string) map[string][]string // for each dependency, the ids that need it
+	Needs            func(ids []string) map[string][]string              // for each dependency, the ids that need it
+	OtherPlatform    func(root string, ids, platforms []string) []string // the ids with nothing for those computers
 	Installed        func(root string) (map[string]bool, error)
 	Preset           func(name string) ([]string, error)
 	Edit             func(ctx context.Context, root string, edit func(*manifest.Manifest) error) (manifest.Manifest, error)
@@ -89,6 +90,12 @@ func NewDeps() (Deps, error) {
 				}
 			}
 			return needs
+		},
+		OtherPlatform: func(root string, ids, platforms []string) []string {
+			m := manifest.New("")
+			m.Desired.Items = ids
+			m.Desired.Options.HostPlatforms = platforms
+			return commands.OtherPlatformItems(withCatalog(root), m)
 		},
 		Installed: func(root string) (map[string]bool, error) {
 			m, err := manifest.Load(filepath.Join(root, "manifest.yaml"))

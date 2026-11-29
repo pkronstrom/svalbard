@@ -6,6 +6,7 @@ import { app, $, el, icon, gb, api, banner, shell, change, plural, action, draft
 const STATE_WORDS = {
   installed: "Installed", add: "Add", auto: "Added for others", remove: "Remove",
   update: "Update", "update-available": "Update available",
+  "other-platform": "Not for these computers",
 };
 const ON_DRIVE = new Set(["installed", "remove", "update", "update-available"]);
 const CHANGED = new Set(["add", "auto", "remove", "update"]);

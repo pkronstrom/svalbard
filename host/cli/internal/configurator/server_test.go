@@ -780,3 +780,23 @@ func TestUnreadableVaultReportsItsError(t *testing.T) {
 		t.Fatalf("recents = %+v", state.Recents)
 	}
 }
+
+// A selected item with nothing for the vault's computers (a Linux-only tool
+// on a Mac vault) is no change to make: the CLI's plan skips it too.
+func TestItemForOtherComputersIsNoChange(t *testing.T) {
+	deps := testDeps(vaultWith("zim-wikem", "kiwix-serve", "linux-tool"))
+	deps.Installed = func(string) (map[string]bool, error) {
+		return map[string]bool{"zim-wikem": true, "kiwix-serve": true}, nil
+	}
+	deps.OtherPlatform = func(_ string, ids, _ []string) []string {
+		if slices.Contains(ids, "linux-tool") {
+			return []string{"linux-tool"}
+		}
+		return nil
+	}
+	c := newTestServer(t, deps)
+	d := c.open("/v")
+	if st := d.States["linux-tool"].State; st != "other-platform" || d.Changes != 0 {
+		t.Fatalf("linux-tool is %q with %d changes, want other-platform and none", st, d.Changes)
+	}
+}
