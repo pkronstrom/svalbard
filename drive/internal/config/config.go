@@ -44,15 +44,6 @@ type BuiltinActionConfig struct {
 	Args map[string]string `json:"args,omitempty"`
 }
 
-type ExecActionConfig struct {
-	Executable  string            `json:"executable"`
-	ResolveFrom string            `json:"resolve_from,omitempty"`
-	Args        []string          `json:"args,omitempty"`
-	Env         map[string]string `json:"env,omitempty"`
-	Cwd         string            `json:"cwd,omitempty"`
-	Mode        string            `json:"mode,omitempty"`
-}
-
 func BuiltinAction(name string, args map[string]string) ActionSpec {
 	if args == nil {
 		args = map[string]string{}
@@ -63,16 +54,6 @@ func BuiltinAction(name string, args map[string]string) ActionSpec {
 	})
 }
 
-func ExecAction(cfg ExecActionConfig) ActionSpec {
-	if cfg.Args == nil {
-		cfg.Args = []string{}
-	}
-	if cfg.Env == nil {
-		cfg.Env = map[string]string{}
-	}
-	return mustActionSpec("exec", cfg)
-}
-
 func (a ActionSpec) DecodeBuiltin() (BuiltinActionConfig, error) {
 	var cfg BuiltinActionConfig
 	if err := json.Unmarshal(a.Config, &cfg); err != nil {
@@ -80,20 +61,6 @@ func (a ActionSpec) DecodeBuiltin() (BuiltinActionConfig, error) {
 	}
 	if cfg.Args == nil {
 		cfg.Args = map[string]string{}
-	}
-	return cfg, nil
-}
-
-func (a ActionSpec) DecodeExec() (ExecActionConfig, error) {
-	var cfg ExecActionConfig
-	if err := json.Unmarshal(a.Config, &cfg); err != nil {
-		return cfg, err
-	}
-	if cfg.Args == nil {
-		cfg.Args = []string{}
-	}
-	if cfg.Env == nil {
-		cfg.Env = map[string]string{}
 	}
 	return cfg, nil
 }

@@ -28,7 +28,7 @@ func TestDashboardServesInstalledAppsAndReapsThem(t *testing.T) {
 	cfg := config.RuntimeConfig{Groups: []config.MenuGroup{{Label: "Apps", Items: []config.MenuItem{
 		{Label: "Bundled Demo", Action: config.BuiltinAction("apps", map[string]string{"app": "demo"})},
 		{Label: "Workspace", Action: config.BuiltinAction("workspace", nil)},
-		{Label: "CLI tool", Action: config.ExecAction(config.ExecActionConfig{Executable: "ignored"})},
+		{Label: "CLI tool", Action: config.BuiltinAction("chisel", nil)},
 	}}}}
 	client, origin, stop := startDashboard(t, root, cfg)
 	if page := requestBody(t, client, origin+"/", http.StatusOK); !strings.Contains(page, "Drive catalog") {

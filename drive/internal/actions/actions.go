@@ -5,12 +5,9 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"strings"
 
-	"github.com/pkronstrom/svalbard/drive/internal/binary"
 	"github.com/pkronstrom/svalbard/drive/internal/config"
-	"github.com/pkronstrom/svalbard/drive/internal/platform"
 )
 
 type Mode int
@@ -204,12 +201,6 @@ func (r Runner) Resolve(action config.ActionSpec) (ResolvedAction, error) {
 			return ResolvedAction{}, err
 		}
 		return r.resolveBuiltinAction(builtin.Name, builtin.Args)
-	case "exec":
-		execCfg, err := action.DecodeExec()
-		if err != nil {
-			return ResolvedAction{}, err
-		}
-		return r.resolveExecAction(execCfg)
 	default:
 		return ResolvedAction{}, fmt.Errorf("unknown action type: %s", action.Type)
 	}
@@ -259,90 +250,4 @@ func (r Runner) resolveNativeAction(invocation NativeInvocation) (ResolvedAction
 		Mode: ModeExecProcess,
 		Cmd:  cmd,
 	}, nil
-}
-
-func (r Runner) resolveExecAction(cfg config.ExecActionConfig) (ResolvedAction, error) {
-	platformName, err := platform.Detect()
-	if err != nil {
-		return ResolvedAction{}, err
-	}
-
-	executable := expandPlaceholders(cfg.Executable, r.driveRoot, platformName)
-	cmdPath, err := resolveExecutable(executable, cfg.ResolveFrom, r.driveRoot, platformName)
-	if err != nil {
-		return ResolvedAction{}, err
-	}
-
-	argv := make([]string, 0, len(cfg.Args)+1)
-	argv = append(argv, cmdPath)
-	for _, arg := range cfg.Args {
-		argv = append(argv, expandPlaceholders(arg, r.driveRoot, platformName))
-	}
-
-	cmd := exec.Command(cmdPath, argv[1:]...)
-	cmd.Args = argv
-	cmd.Dir = r.workDir
-	if cfg.Cwd != "" {
-		cmd.Dir = expandPlaceholders(cfg.Cwd, r.driveRoot, platformName)
-	}
-	cmd.Env = append(os.Environ(), "DRIVE_ROOT="+r.driveRoot)
-	for key, value := range cfg.Env {
-		cmd.Env = append(cmd.Env, key+"="+expandPlaceholders(value, r.driveRoot, platformName))
-	}
-
-	switch cfg.Mode {
-	case "capture":
-		var stdout bytes.Buffer
-		var stderr bytes.Buffer
-		cmd.Stdout = &stdout
-		cmd.Stderr = &stderr
-		return ResolvedAction{
-			Mode: ModeCaptureOutput,
-			Cmd:  cmd,
-		}, nil
-	case "", "interactive", "service":
-		cmd.Stdin = os.Stdin
-		cmd.Stdout = os.Stdout
-		cmd.Stderr = os.Stderr
-		return ResolvedAction{
-			Mode: ModeExecProcess,
-			Cmd:  cmd,
-		}, nil
-	default:
-		return ResolvedAction{}, fmt.Errorf("unknown exec mode: %s", cfg.Mode)
-	}
-}
-
-func resolveExecutable(executable, resolveFrom, driveRoot, platformName string) (string, error) {
-	switch resolveFrom {
-	case "", "path":
-		return resolveFromPath(executable)
-	case "drive-bin":
-		return binary.Resolve(executable, driveRoot)
-	case "drive-bin-or-path":
-		if path, err := binary.Resolve(executable, driveRoot); err == nil {
-			return path, nil
-		}
-		return resolveFromPath(executable)
-	default:
-		return "", fmt.Errorf("unknown resolve_from: %s", resolveFrom)
-	}
-}
-
-func resolveFromPath(executable string) (string, error) {
-	if executable == "" {
-		return "", fmt.Errorf("executable is required")
-	}
-	if strings.Contains(executable, string(filepath.Separator)) || filepath.IsAbs(executable) {
-		return executable, nil
-	}
-	return exec.LookPath(executable)
-}
-
-func expandPlaceholders(value, driveRoot, platformName string) string {
-	replacer := strings.NewReplacer(
-		"{drive_root}", driveRoot,
-		"{platform}", platformName,
-	)
-	return replacer.Replace(value)
 }

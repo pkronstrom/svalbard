@@ -2,13 +2,11 @@ package actions_test
 
 import (
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/pkronstrom/svalbard/drive/internal/actions"
 	"github.com/pkronstrom/svalbard/drive/internal/config"
-	"github.com/pkronstrom/svalbard/drive/internal/platform"
 )
 
 func TestRegistryRejectsUnknownAction(t *testing.T) {
@@ -208,85 +206,5 @@ func TestBrowsePassesSelectedArchiveFilename(t *testing.T) {
 	}
 	if got, want := resolved.Cmd.Args[len(resolved.Cmd.Args)-1], "wikipedia-en-nopic.zim"; got != want {
 		t.Fatalf("browse argv last arg = %q, want %q", got, want)
-	}
-}
-
-func TestExecActionUsesResolvedDriveBinaryAndPlaceholders(t *testing.T) {
-	driveRoot := t.TempDir()
-	platformName, err := platform.Detect()
-	if err != nil {
-		t.Fatalf("Detect() error = %v", err)
-	}
-	binDir := filepath.Join(driveRoot, "bin", platformName)
-	if err := os.MkdirAll(binDir, 0o755); err != nil {
-		t.Fatalf("MkdirAll() error = %v", err)
-	}
-	binPath := filepath.Join(binDir, "sqlite3")
-	if err := os.WriteFile(binPath, []byte("#!/bin/sh\n"), 0o755); err != nil {
-		t.Fatalf("WriteFile() error = %v", err)
-	}
-	runner := actions.NewRunner(driveRoot)
-
-	resolved, err := runner.Resolve(config.ExecAction(config.ExecActionConfig{
-		Executable:  "sqlite3",
-		ResolveFrom: "drive-bin",
-		Args:        []string{"{drive_root}/data/search.db", "{platform}"},
-		Cwd:         "{drive_root}",
-		Mode:        "interactive",
-		Env: map[string]string{
-			"DATA_DIR": "{drive_root}/data",
-		},
-	}))
-	if err != nil {
-		t.Fatalf("Resolve(exec) error = %v", err)
-	}
-
-	if got, want := resolved.Mode, actions.ModeExecProcess; got != want {
-		t.Fatalf("resolved.Mode = %v, want %v", got, want)
-	}
-	if got, want := resolved.Cmd.Path, binPath; got != want {
-		t.Fatalf("cmd.Path = %q, want %q", got, want)
-	}
-	if got, want := resolved.Cmd.Dir, driveRoot; got != want {
-		t.Fatalf("cmd.Dir = %q, want %q", got, want)
-	}
-	if got, want := resolved.Cmd.Args[1], filepath.Join(driveRoot, "data", "search.db"); got != want {
-		t.Fatalf("cmd.Args[1] = %q, want %q", got, want)
-	}
-	if got, want := resolved.Cmd.Args[2], platformName; got != want {
-		t.Fatalf("cmd.Args[2] = %q, want %q", got, want)
-	}
-
-	found := false
-	for _, env := range resolved.Cmd.Env {
-		if env == "DATA_DIR="+filepath.Join(driveRoot, "data") {
-			found = true
-			break
-		}
-	}
-	if !found {
-		t.Fatalf("cmd.Env = %v, want expanded DATA_DIR", resolved.Cmd.Env)
-	}
-}
-
-func TestExecActionCaptureModeBuffersOutput(t *testing.T) {
-	runner := actions.NewRunner("/tmp/drive")
-
-	resolved, err := runner.Resolve(config.ExecAction(config.ExecActionConfig{
-		Executable:  "/usr/bin/env",
-		ResolveFrom: "path",
-		Mode:        "capture",
-	}))
-	if err != nil {
-		t.Fatalf("Resolve(exec capture) error = %v", err)
-	}
-	if got, want := resolved.Mode, actions.ModeCaptureOutput; got != want {
-		t.Fatalf("resolved.Mode = %v, want %v", got, want)
-	}
-	if resolved.Cmd.Stdout == os.Stdout {
-		t.Fatal("capture mode stdout unexpectedly inherited")
-	}
-	if resolved.Cmd.Stderr == os.Stderr {
-		t.Fatal("capture mode stderr unexpectedly inherited")
 	}
 }
