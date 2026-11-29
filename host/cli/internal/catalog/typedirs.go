@@ -5,6 +5,7 @@ var TypeDirs = map[string]string{
 	"zim":            "zim",
 	"pmtiles":        "maps",
 	"places":         "maps",
+	"routing":        "maps",
 	"pdf":            "books",
 	"epub":           "books",
 	"gguf":           "models",

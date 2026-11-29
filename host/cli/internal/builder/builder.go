@@ -83,6 +83,8 @@ func Dispatch(recipe catalog.Item) (Func, bool) {
 		return buildMMLTopo, true
 	case "mml-places":
 		return buildMMLPlaces, true
+	case "osm-routing":
+		return buildOSMRouting, true
 	case "web-launcher":
 		return func(root string, recipe catalog.Item, _ *catalog.Catalog, opts Options) ([]manifest.RealizedEntry, error) {
 			return weblauncher.Install(root, recipe.ID, recipe.Type, opts.Platforms)

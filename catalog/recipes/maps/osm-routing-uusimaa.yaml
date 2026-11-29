@@ -1,0 +1,29 @@
+id: osm-routing-uusimaa
+type: routing
+display_group: maps
+tags: [maps, routing, navigation]
+depth: comprehensive
+size_gb: 0.13
+description: "Offline routes on foot, by bike and by car in Uusimaa, with street addresses and points of interest for the map search (OpenStreetMap)"
+strategy: build
+
+# Built from Geofabrik's 1 January Finland extract (700 MB, kept on this
+# computer for the next build), clipped to the osm-uusimaa basemap's area.
+# Measured 2026-11-29: 1.09 million junctions and 2.77 million edges, a
+# 104 MB graph and 32 MB of addresses; 14 s and 3.1 GB of memory to build.
+build:
+  family: osm-routing
+  estimated_download_gb: 0.7
+  bbox: "23.8,59.8,26.8,61.7"
+  assets:
+    - url: https://download.geofabrik.de/europe/finland/finland-260101.osm.pbf
+      dest: finland-260101.osm.pbf
+      sha256: fbd7881ea05656b667404a2ca7d058289666a16efc4275890cbd799e85e050c2
+
+viewer:
+  name: Routes and addresses, Uusimaa (OpenStreetMap)
+
+license:
+  id: ODbL-1.0
+  attribution: "© OpenStreetMap contributors"
+  url: https://www.openstreetmap.org/copyright

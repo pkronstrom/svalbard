@@ -1,0 +1,551 @@
+package routegraph
+
+import (
+	"container/heap"
+	"errors"
+	"math"
+)
+
+// Point is a WGS84 position in degrees.
+type Point struct{ Lat, Lon float64 }
+
+// Snap is where a point meets the nearest road a profile may use.
+type Snap struct {
+	Edge     int     // the directed edge the point lies on
+	Along    float64 // metres from the edge's source node
+	At       Point   // the point on the road
+	Distance float64 // metres from the given point to At
+}
+
+// Step is one stretch of a route along the same road.
+type Step struct {
+	Name     string  `json:"name"`
+	Class    string  `json:"class"`
+	Turn     string  `json:"turn"`
+	Length   float64 `json:"length"`
+	Duration float64 `json:"duration"`
+	At       Point   `json:"at"`
+}
+
+// Route is the way from the first point to the last through the others.
+type Route struct {
+	Geometry [][2]float64 `json:"geometry"` // longitude, latitude
+	Length   float64      `json:"length"`   // metres
+	Duration float64      `json:"duration"` // seconds
+	Steps    []Step       `json:"steps"`
+	// Snaps are the metres from each given point to the road it joined.
+	Snaps []float64 `json:"snaps"`
+}
+
+var (
+	ErrNoRoad = errors.New("no road for this way of travel near the point")
+	ErrNoPath = errors.New("no path between the points for this way of travel")
+)
+
+// SnapRadius is how far from a road a point may be, in metres.
+const SnapRadius = 3000
+
+// Router answers routes on one graph.
+type Router struct {
+	g        *Graph
+	cell     float64 // grid cell size in degrees of latitude
+	grid     map[[2]int32][]uint32
+	restrict map[uint32][]Restriction
+	reverse  []int32 // each edge's opposite edge, or -1
+}
+
+// NewRouter indexes g for snapping and turn restrictions.
+func NewRouter(g *Graph) *Router {
+	r := &Router{g: g, cell: 0.01, grid: map[[2]int32][]uint32{}, restrict: map[uint32][]Restriction{}}
+	for _, rule := range g.Restrictions {
+		r.restrict[rule.Via] = append(r.restrict[rule.Via], rule)
+	}
+	r.reverse = make([]int32, g.Edges())
+	for e := range r.reverse {
+		r.reverse[e] = -1
+	}
+	for u := 0; u < g.Nodes(); u++ {
+		for e := g.FirstEdge[u]; e < g.FirstEdge[u+1]; e++ {
+			v := g.Target[e]
+			for back := g.FirstEdge[v]; back < g.FirstEdge[v+1]; back++ {
+				if g.Target[back] == uint32(u) && g.Segment[back]&^Reversed == g.Segment[e]&^Reversed && back != e {
+					r.reverse[e] = int32(back)
+				}
+			}
+		}
+	}
+	// Each segment is indexed once, by its first edge, in every cell its
+	// points touch.
+	seen := make(map[uint32]bool)
+	for e := 0; e < g.Edges(); e++ {
+		segment := g.Segment[e] &^ Reversed
+		if seen[segment] {
+			continue
+		}
+		seen[segment] = true
+		cells := map[[2]int32]bool{}
+		for _, p := range r.polyline(e) {
+			cells[r.cellOf(p)] = true
+		}
+		for c := range cells {
+			r.grid[c] = append(r.grid[c], uint32(e))
+		}
+	}
+	return r
+}
+
+func (r *Router) cellOf(p Point) [2]int32 {
+	return [2]int32{int32(math.Floor(p.Lat / r.cell)), int32(math.Floor(p.Lon / r.cell / 2))}
+}
+
+func micro(v int32) float64 { return float64(v) / 1e6 }
+
+// polyline is edge e's points from its source to its target.
+func (r *Router) polyline(e int) []Point {
+	g := r.g
+	source := r.source(e)
+	points := []Point{{micro(g.NodeLat[source]), micro(g.NodeLon[source])}}
+	segment := g.Segment[e] &^ Reversed
+	from, to := int(g.ShapeStart[segment]), int(g.ShapeStart[segment+1])
+	if g.Segment[e]&Reversed == 0 {
+		for i := from; i < to; i++ {
+			points = append(points, Point{micro(g.ShapeLat[i]), micro(g.ShapeLon[i])})
+		}
+	} else {
+		for i := to - 1; i >= from; i-- {
+			points = append(points, Point{micro(g.ShapeLat[i]), micro(g.ShapeLon[i])})
+		}
+	}
+	target := g.Target[e]
+	return append(points, Point{micro(g.NodeLat[target]), micro(g.NodeLon[target])})
+}
+
+// source finds edge e's source node by its position in the edge rows.
+func (r *Router) source(e int) int {
+	lo, hi := 0, r.g.Nodes()-1
+	for lo < hi {
+		mid := (lo + hi + 1) / 2
+		if int(r.g.FirstEdge[mid]) <= e {
+			lo = mid
+		} else {
+			hi = mid - 1
+		}
+	}
+	return lo
+}
+
+// Distance is the great-circle distance in metres.
+func Distance(a, b Point) float64 {
+	const radius = 6371008.8
+	lat1, lat2 := a.Lat*math.Pi/180, b.Lat*math.Pi/180
+	dLat, dLon := lat2-lat1, (b.Lon-a.Lon)*math.Pi/180
+	h := math.Sin(dLat/2)*math.Sin(dLat/2) + math.Cos(lat1)*math.Cos(lat2)*math.Sin(dLon/2)*math.Sin(dLon/2)
+	return 2 * radius * math.Asin(math.Sqrt(math.Min(1, h)))
+}
+
+// closest is the point on segment a-b nearest p, as a fraction along it.
+func closest(p, a, b Point) (Point, float64) {
+	k := math.Cos(p.Lat * math.Pi / 180)
+	ax, ay, bx, by, px, py := a.Lon*k, a.Lat, b.Lon*k, b.Lat, p.Lon*k, p.Lat
+	dx, dy := bx-ax, by-ay
+	t := 0.0
+	if d := dx*dx + dy*dy; d > 0 {
+		t = math.Max(0, math.Min(1, ((px-ax)*dx+(py-ay)*dy)/d))
+	}
+	return Point{a.Lat + (b.Lat-a.Lat)*t, a.Lon + (b.Lon-a.Lon)*t}, t
+}
+
+// Snap finds the nearest road profile may use, in either direction.
+func (r *Router) Snap(p Point, profile int) (Snap, error) {
+	best := Snap{Edge: -1, Distance: math.Inf(1)}
+	center := r.cellOf(p)
+	reach := int32(math.Ceil(SnapRadius / 111000.0 / r.cell))
+	for ring := int32(0); ring <= reach; ring++ {
+		for dy := -ring; dy <= ring; dy++ {
+			for dx := -ring; dx <= ring; dx++ {
+				if max(abs(dx), abs(dy)) != ring {
+					continue
+				}
+				for _, edge := range r.grid[[2]int32{center[0] + dy, center[1] + dx}] {
+					r.consider(p, int(edge), profile, &best)
+				}
+			}
+		}
+		// A cell ring further out cannot hold anything nearer than this.
+		if best.Edge >= 0 && best.Distance < float64(ring)*r.cell*111000*0.5 {
+			break
+		}
+	}
+	if best.Edge < 0 || best.Distance > SnapRadius {
+		return Snap{}, ErrNoRoad
+	}
+	return best, nil
+}
+
+func abs(v int32) int32 {
+	if v < 0 {
+		return -v
+	}
+	return v
+}
+
+func (r *Router) consider(p Point, e, profile int, best *Snap) {
+	usable := r.g.Speed[profile][e] > 0
+	if back := r.reverse[e]; !usable && back >= 0 && r.g.Speed[profile][back] > 0 {
+		usable = true
+	}
+	if !usable {
+		return
+	}
+	points := r.polyline(e)
+	along := 0.0
+	for i := 1; i < len(points); i++ {
+		at, t := closest(p, points[i-1], points[i])
+		part := Distance(points[i-1], points[i])
+		if d := Distance(p, at); d < best.Distance {
+			*best = Snap{Edge: e, Along: along + part*t, At: at, Distance: d}
+		}
+		along += part
+	}
+}
+
+// edgeLength is edge e's length in metres.
+func (r *Router) edgeLength(e int) float64 { return float64(r.g.Length[e]) / 10 }
+
+// cost is the time in seconds to travel metres along edge e.
+func (r *Router) cost(e int, profile int, metres float64) float64 {
+	speed := float64(r.g.Speed[profile][e])
+	if speed == 0 {
+		return math.Inf(1)
+	}
+	return metres / (speed / 3.6)
+}
+
+// fastest is each profile's top speed in metres a second, for the A*
+// estimate.
+var fastest = [Profiles]float64{5 / 3.6, 18 / 3.6, 130 / 3.6}
+
+type entry struct {
+	node     int
+	priority float64
+	index    int
+}
+type queue []*entry
+
+func (q queue) Len() int           { return len(q) }
+func (q queue) Less(i, j int) bool { return q[i].priority < q[j].priority }
+func (q queue) Swap(i, j int)      { q[i], q[j] = q[j], q[i]; q[i].index, q[j].index = i, j }
+func (q *queue) Push(x any)        { e := x.(*entry); e.index = len(*q); *q = append(*q, e) }
+func (q *queue) Pop() any          { old := *q; e := old[len(old)-1]; *q = old[:len(old)-1]; return e }
+
+// leg finds the fastest way from snap a to snap b: a list of whole edges,
+// with how the route enters a's edge and leaves along b's.
+type leg struct {
+	edges        []int
+	startEdge    int     // the edge the route starts on (a's edge or its reverse)
+	startAlong   float64 // metres into startEdge where it starts
+	endEdge      int
+	endAlong     float64
+	direct       bool // a and b are on the same edge, b ahead of a
+	cost, metres float64
+}
+
+func (r *Router) leg(a, b Snap, profile int) (leg, error) {
+	g := r.g
+	// The ways out of a: along its edge to the edge's target, or along the
+	// reverse edge back to its source.
+	type start struct {
+		edge  int
+		along float64
+	}
+	var starts []start
+	if g.Speed[profile][a.Edge] > 0 {
+		starts = append(starts, start{a.Edge, a.Along})
+	}
+	if back := r.reverse[a.Edge]; back >= 0 && g.Speed[profile][back] > 0 {
+		starts = append(starts, start{int(back), r.edgeLength(a.Edge) - a.Along})
+	}
+	// The ways into b: from its edge's source along the edge, or from its
+	// target along the reverse edge.
+	type finish struct {
+		edge  int
+		along float64
+	}
+	var finishes []finish
+	if g.Speed[profile][b.Edge] > 0 {
+		finishes = append(finishes, finish{b.Edge, b.Along})
+	}
+	if back := r.reverse[b.Edge]; back >= 0 && g.Speed[profile][back] > 0 {
+		finishes = append(finishes, finish{int(back), r.edgeLength(b.Edge) - b.Along})
+	}
+	best := leg{cost: math.Inf(1)}
+	// On the same road, going straight there may be fastest.
+	for _, s := range starts {
+		for _, f := range finishes {
+			if s.edge == f.edge && f.along >= s.along {
+				metres := f.along - s.along
+				if c := r.cost(s.edge, profile, metres); c < best.cost {
+					best = leg{startEdge: s.edge, startAlong: s.along, endEdge: f.edge, endAlong: f.along, direct: true, cost: c, metres: metres}
+				}
+			}
+		}
+	}
+	target := Point{b.At.Lat, b.At.Lon}
+	estimate := func(n int) float64 {
+		return Distance(Point{micro(g.NodeLat[n]), micro(g.NodeLon[n])}, target) / fastest[profile]
+	}
+	dist := map[int]float64{}
+	via := map[int]int{} // node -> the edge that reached it (-1 for a start)
+	startOf := map[int]int{}
+	q := &queue{}
+	for _, s := range starts {
+		node := int(g.Target[s.edge])
+		c := r.cost(s.edge, profile, r.edgeLength(s.edge)-s.along)
+		if old, ok := dist[node]; !ok || c < old {
+			dist[node], via[node], startOf[node] = c, -1, s.edge
+			heap.Push(q, &entry{node: node, priority: c + estimate(node)})
+		}
+	}
+	ends := map[int][]finish{}
+	for _, f := range finishes {
+		ends[r.source(f.edge)] = append(ends[r.source(f.edge)], f)
+	}
+	endNode, endEdge := -1, -1
+	done := map[int]bool{}
+	for q.Len() > 0 {
+		top := heap.Pop(q).(*entry)
+		u := top.node
+		if done[u] {
+			continue
+		}
+		if top.priority >= best.cost {
+			break
+		}
+		done[u] = true
+		// Turn restrictions at u apply to the edge the route arrived by: the
+		// last edge, or its start edge when u is the first junction.
+		arrived := via[u]
+		if arrived < 0 {
+			arrived = startOf[u]
+		}
+		rules := r.restrict[uint32(u)]
+		for _, f := range ends[u] {
+			if !r.turnAllowed(rules, arrived, f.edge) {
+				continue
+			}
+			if c := dist[u] + r.cost(f.edge, profile, f.along); c < best.cost {
+				best.cost, endNode, endEdge = c, u, f.edge
+				best.endEdge, best.endAlong, best.direct = f.edge, f.along, false
+			}
+		}
+		for e := int(g.FirstEdge[u]); e < int(g.FirstEdge[u+1]); e++ {
+			if g.Speed[profile][e] == 0 || !r.turnAllowed(rules, arrived, e) {
+				continue
+			}
+			v := int(g.Target[e])
+			c := dist[u] + r.cost(e, profile, r.edgeLength(e))
+			if old, ok := dist[v]; !ok || c < old {
+				dist[v], via[v] = c, e
+				startOf[v] = startOf[u]
+				heap.Push(q, &entry{node: v, priority: c + estimate(v)})
+			}
+		}
+	}
+	if math.IsInf(best.cost, 1) {
+		return leg{}, ErrNoPath
+	}
+	if best.direct {
+		return best, nil
+	}
+	var edges []int
+	for n := endNode; via[n] >= 0; n = r.source(via[n]) {
+		edges = append(edges, via[n])
+	}
+	for i, j := 0, len(edges)-1; i < j; i, j = i+1, j-1 {
+		edges[i], edges[j] = edges[j], edges[i]
+	}
+	best.edges = edges
+	best.startEdge = startOf[endNode]
+	for _, s := range starts {
+		if s.edge == best.startEdge {
+			best.startAlong = s.along
+		}
+	}
+	best.endEdge = endEdge
+	best.metres = r.edgeLength(best.startEdge) - best.startAlong + best.endAlong
+	for _, e := range edges {
+		best.metres += r.edgeLength(e)
+	}
+	return best, nil
+}
+
+// turnAllowed applies the turn restrictions at a junction to leaving by
+// edge next after arriving by edge from.
+func (r *Router) turnAllowed(rules []Restriction, from, next int) bool {
+	if len(rules) == 0 || from < 0 {
+		return true
+	}
+	in, out := r.g.Segment[from]&^Reversed, r.g.Segment[next]&^Reversed
+	for _, rule := range rules {
+		if rule.From != in {
+			continue
+		}
+		if rule.Only && rule.To != out {
+			return false
+		}
+		if !rule.Only && rule.To == out {
+			return false
+		}
+	}
+	return true
+}
+
+// Route finds the fastest way through points for profile.
+func (r *Router) Route(points []Point, profile int) (*Route, error) {
+	if len(points) < 2 {
+		return nil, errors.New("a route needs a start and an end")
+	}
+	if profile < 0 || profile >= Profiles {
+		return nil, errors.New("unknown way of travel")
+	}
+	snaps := make([]Snap, len(points))
+	route := &Route{}
+	for i, p := range points {
+		s, err := r.Snap(p, profile)
+		if err != nil {
+			return nil, err
+		}
+		snaps[i] = s
+		route.Snaps = append(route.Snaps, math.Round(s.Distance))
+	}
+	for i := 1; i < len(snaps); i++ {
+		l, err := r.leg(snaps[i-1], snaps[i], profile)
+		if err != nil {
+			return nil, err
+		}
+		r.append(route, l, profile)
+	}
+	route.Length = math.Round(route.Length)
+	route.Duration = math.Round(route.Duration)
+	return route, nil
+}
+
+// append adds a leg's geometry, length, time and steps to route.
+func (r *Router) append(route *Route, l leg, profile int) {
+	type piece struct {
+		edge     int
+		from, to float64 // metres along the edge
+	}
+	var pieces []piece
+	if l.direct {
+		pieces = []piece{{l.startEdge, l.startAlong, l.endAlong}}
+	} else {
+		pieces = append(pieces, piece{l.startEdge, l.startAlong, r.edgeLength(l.startEdge)})
+		for _, e := range l.edges {
+			pieces = append(pieces, piece{e, 0, r.edgeLength(e)})
+		}
+		pieces = append(pieces, piece{l.endEdge, 0, l.endAlong})
+	}
+	for _, p := range pieces {
+		// A start or end exactly at a junction leaves a piece of nothing.
+		metres := p.to - p.from
+		if metres < 0.5 {
+			continue
+		}
+		line := cut(r.polyline(p.edge), p.from, p.to)
+		duration := r.cost(p.edge, profile, metres)
+		name := r.g.Names[r.g.Name[p.edge]]
+		class := ClassNames[r.g.Class[p.edge]]
+		last := len(route.Steps) - 1
+		if last >= 0 && route.Steps[last].Name == name && route.Steps[last].Class == class {
+			route.Steps[last].Length += metres
+			route.Steps[last].Duration += duration
+		} else {
+			turn := "depart"
+			if len(route.Geometry) > 1 && len(line) > 1 {
+				turn = turnName(route.Geometry[len(route.Geometry)-2], route.Geometry[len(route.Geometry)-1], [2]float64{line[1].Lon, line[1].Lat})
+			}
+			route.Steps = append(route.Steps, Step{Name: name, Class: class, Turn: turn, Length: metres, Duration: duration, At: line[0]})
+		}
+		for i, p := range line {
+			if i == 0 && len(route.Geometry) > 0 {
+				continue
+			}
+			route.Geometry = append(route.Geometry, [2]float64{round6(p.Lon), round6(p.Lat)})
+		}
+		route.Length += metres
+		route.Duration += duration
+	}
+	for i := range route.Steps {
+		route.Steps[i].Length = math.Round(route.Steps[i].Length)
+		route.Steps[i].Duration = math.Round(route.Steps[i].Duration)
+	}
+}
+
+func round6(v float64) float64 { return math.Round(v*1e6) / 1e6 }
+
+// cut is the part of a polyline between from and to metres along it.
+func cut(points []Point, from, to float64) []Point {
+	var out []Point
+	along := 0.0
+	for i := 1; i < len(points); i++ {
+		a, b := points[i-1], points[i]
+		part := Distance(a, b)
+		next := along + part
+		at := func(m float64) Point {
+			if part == 0 {
+				return a
+			}
+			t := (m - along) / part
+			return Point{a.Lat + (b.Lat-a.Lat)*t, a.Lon + (b.Lon-a.Lon)*t}
+		}
+		if next >= from && along <= to {
+			if len(out) == 0 {
+				out = append(out, at(math.Max(from, along)))
+			}
+			if next <= to {
+				out = append(out, b)
+			} else {
+				out = append(out, at(to))
+				break
+			}
+		}
+		along = next
+	}
+	if len(out) == 0 {
+		out = []Point{points[0], points[len(points)-1]}
+	}
+	return out
+}
+
+// turnName says how the route turns at b, coming from a and going to c.
+func turnName(a, b, c [2]float64) string {
+	bearing := func(p, q [2]float64) float64 {
+		k := math.Cos(p[1] * math.Pi / 180)
+		return math.Atan2((q[0]-p[0])*k, q[1]-p[1]) * 180 / math.Pi
+	}
+	delta := math.Mod(bearing(b, c)-bearing(a, b)+540, 360) - 180
+	switch {
+	case math.Abs(delta) < 20:
+		return "straight"
+	case delta >= 20 && delta < 60:
+		return "slight right"
+	case delta >= 60 && delta < 140:
+		return "right"
+	case delta >= 140:
+		return "sharp right"
+	case delta <= -20 && delta > -60:
+		return "slight left"
+	case delta <= -60 && delta > -140:
+		return "left"
+	default:
+		return "sharp left"
+	}
+}
+
+// ClassNames name the road classes for directions.
+var ClassNames = map[uint8]string{
+	ClassOther: "road", ClassMotorway: "motorway", ClassTrunk: "trunk road", ClassPrimary: "main road",
+	ClassSecondary: "regional road", ClassTertiary: "local road", ClassResidential: "street", ClassService: "service road",
+	ClassTrack: "track", ClassPath: "path", ClassCycleway: "cycleway", ClassFootway: "footway", ClassSteps: "steps", ClassFerry: "ferry",
+}

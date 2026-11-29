@@ -829,14 +829,15 @@ func executeJob(
 
 // syncMapViewer writes the layer manifest the atlas's Maps view draws from.
 func syncMapViewer(root string, entries []manifest.RealizedEntry, recipes map[string]catalog.Item) error {
-	return mapview.Sync(root, pmtilesLayers(entries, recipes), placeIndexes(entries, recipes))
+	return mapview.Sync(root, pmtilesLayers(entries, recipes), mapIndexes(entries, recipes, ".db"), mapIndexes(entries, recipes, ".graph"))
 }
 
-// placeIndexes lists the installed place-search indexes.
-func placeIndexes(entries []manifest.RealizedEntry, recipes map[string]catalog.Item) []mapview.Index {
+// mapIndexes lists the installed place-search indexes (".db": place recipes
+// and the addresses a routing recipe builds) or routing graphs (".graph").
+func mapIndexes(entries []manifest.RealizedEntry, recipes map[string]catalog.Item, extension string) []mapview.Index {
 	var indexes []mapview.Index
 	for _, e := range entries {
-		if e.Type != "places" {
+		if (e.Type != "places" && e.Type != "routing") || filepath.Ext(e.RelativePath) != extension {
 			continue
 		}
 		index := mapview.Index{ID: e.ID, Name: e.ID, Path: filepath.ToSlash(e.RelativePath)}

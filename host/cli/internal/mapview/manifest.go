@@ -43,6 +43,7 @@ type manifest struct {
 	Version int     `json:"version"`
 	Layers  []Layer `json:"layers"`
 	Places  []Index `json:"places,omitempty"`
+	Routing []Index `json:"routing,omitempty"`
 }
 
 // ManifestPath is where the drive's atlas reads the layer list.
@@ -60,12 +61,12 @@ var vendorFiles = []string{
 // when there are none. Unchanged bytes are left alone, so a re-apply does not
 // rewrite a removable drive. It also removes the page earlier versions
 // generated at apps/map/.
-func Sync(root string, layers []Layer, places []Index) error {
+func Sync(root string, layers []Layer, places, routing []Index) error {
 	if err := removeGeneratedViewer(root); err != nil {
 		return err
 	}
 	path := filepath.Join(root, ManifestPath)
-	if len(layers) == 0 && len(places) == 0 {
+	if len(layers) == 0 && len(places) == 0 && len(routing) == 0 {
 		if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return err
 		}
@@ -79,7 +80,7 @@ func Sync(root string, layers []Layer, places []Index) error {
 	if layers == nil {
 		layers = []Layer{}
 	}
-	data, err := json.MarshalIndent(manifest{Version: ManifestVersion, Layers: layers, Places: places}, "", "  ")
+	data, err := json.MarshalIndent(manifest{Version: ManifestVersion, Layers: layers, Places: places, Routing: routing}, "", "  ")
 	if err != nil {
 		return err
 	}
