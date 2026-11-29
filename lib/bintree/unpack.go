@@ -82,8 +82,16 @@ func readLinks(archive string) ([]archiveLink, error) {
 // walkArchive calls file for each regular file and dir for each directory,
 // in archive order, and returns the links.
 func walkArchive(archive string, file func(name string, r io.Reader, mode os.FileMode) error, dir func(name string) error) ([]archiveLink, error) {
-	if strings.HasSuffix(archive, ".zip") {
+	return walkArchiveAs(archive, Format(archive), file, dir)
+}
+
+func walkArchiveAs(archive, format string, file func(name string, r io.Reader, mode os.FileMode) error, dir func(name string) error) ([]archiveLink, error) {
+	switch format {
+	case "zip":
 		return walkZip(archive, file, dir)
+	case "tar.gz", "tar.bz2":
+	default:
+		return nil, fmt.Errorf("%s: unknown archive format %q", filepath.Base(archive), format)
 	}
 	f, err := os.Open(archive)
 	if err != nil {
@@ -91,7 +99,7 @@ func walkArchive(archive string, file func(name string, r io.Reader, mode os.Fil
 	}
 	defer f.Close()
 	var r io.Reader
-	if strings.HasSuffix(archive, ".tar.bz2") {
+	if format == "tar.bz2" {
 		r = bzip2.NewReader(f)
 	} else {
 		gz, err := gzip.NewReader(f)

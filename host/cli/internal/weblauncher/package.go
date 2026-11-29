@@ -8,6 +8,7 @@ import (
 	"embed"
 	"errors"
 	"fmt"
+	"github.com/pkronstrom/svalbard/lib/bintree"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -314,15 +315,7 @@ const trayDir = ".svalbard/tray"
 
 func builtTrayFiles(platforms []string) ([]asset, error) {
 	if len(platforms) == 0 {
-		osName := runtime.GOOS
-		if osName == "darwin" {
-			osName = "macos"
-		}
-		arch := runtime.GOARCH
-		if arch == "amd64" {
-			arch = "x86_64"
-		}
-		platforms = []string{osName + "-" + arch}
+		platforms = []string{bintree.Platform()}
 	}
 	var files []asset
 	for _, platform := range platforms {

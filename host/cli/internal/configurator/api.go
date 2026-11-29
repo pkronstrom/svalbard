@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"github.com/pkronstrom/svalbard/lib/bintree"
 	"maps"
 	"net/http"
 	"os"
@@ -13,7 +14,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/pkronstrom/svalbard/host/cli/internal/apply"
 	"github.com/pkronstrom/svalbard/host/cli/internal/commands"
 	"github.com/pkronstrom/svalbard/host/cli/internal/manifest"
 	"github.com/pkronstrom/svalbard/host/cli/internal/volumes"
@@ -157,7 +157,7 @@ func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 			recents = append(recents, info)
 		}
 	}
-	writeJSON(w, 200, map[string]any{"volumes": vols, "vaults": vaults, "recents": recents, "drafts": drafts, "host_platform": apply.HostPlatform()})
+	writeJSON(w, 200, map[string]any{"volumes": vols, "vaults": vaults, "recents": recents, "drafts": drafts, "host_platform": bintree.Platform()})
 }
 
 func (s *Server) catalog(w http.ResponseWriter, r *http.Request) {
@@ -263,7 +263,7 @@ func (s *Server) newDraft(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if len(req.Platforms) == 0 {
-		req.Platforms = []string{apply.HostPlatform()}
+		req.Platforms = []string{bintree.Platform()}
 	}
 	if req.Region == "" {
 		req.Region = "default"

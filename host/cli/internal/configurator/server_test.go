@@ -3,8 +3,8 @@ package configurator
 import (
 	"context"
 	"encoding/json"
-	"github.com/pkronstrom/svalbard/host/cli/internal/apply"
 	"github.com/pkronstrom/svalbard/host/cli/internal/volumes"
+	"github.com/pkronstrom/svalbard/lib/bintree"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -460,7 +460,7 @@ func TestNewDraftDefaultsToThisComputer(t *testing.T) {
 	c := newTestServer(t, testDeps(vaultWith()))
 	var d DraftView
 	c.do("POST", "/api/drafts/new", `{}`, &d)
-	if !slices.Equal(d.Platforms, []string{apply.HostPlatform()}) || d.Region != "default" {
+	if !slices.Equal(d.Platforms, []string{bintree.Platform()}) || d.Region != "default" {
 		t.Fatalf("platforms %v region %q", d.Platforms, d.Region)
 	}
 }

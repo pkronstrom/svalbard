@@ -2,6 +2,7 @@ package platform
 
 import (
 	"fmt"
+	"github.com/pkronstrom/svalbard/lib/bintree"
 	"runtime"
 	"sort"
 )
@@ -17,17 +18,12 @@ func EnvList(values map[string]string) []string {
 	return out
 }
 
+// Detect names this machine's platform as the drive's bin/ folders do, and
+// fails on a platform drives carry no programs for.
 func Detect() (string, error) {
-	switch runtime.GOOS + "/" + runtime.GOARCH {
-	case "darwin/arm64":
-		return "macos-arm64", nil
-	case "darwin/amd64":
-		return "macos-x86_64", nil
-	case "linux/arm64":
-		return "linux-arm64", nil
-	case "linux/amd64":
-		return "linux-x86_64", nil
-	default:
+	platform := bintree.Platform()
+	if !bintree.Supported(platform) {
 		return "", fmt.Errorf("unsupported platform: %s/%s", runtime.GOOS, runtime.GOARCH)
 	}
+	return platform, nil
 }

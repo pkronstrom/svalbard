@@ -3,10 +3,10 @@ package builder
 import (
 	"context"
 	"fmt"
+	"github.com/pkronstrom/svalbard/lib/bintree"
 	"log/slog"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 
@@ -79,7 +79,7 @@ func buildPythonVenv(root string, recipe catalog.Item, cat *catalog.Catalog, opt
 	}
 	targets := opts.Platforms
 	if len(targets) == 0 {
-		targets = []string{hostPlatformStr()}
+		targets = []string{bintree.Platform()}
 	}
 	if len(pkgItems) == 0 {
 		for _, platform := range targets {
@@ -536,19 +536,6 @@ func removeOtherPythons(installDir, version string) {
 			slog.Warn("removing an earlier python", "path", name, "error", err)
 		}
 	}
-}
-
-// hostPlatformStr returns the svalbard platform string for the current machine.
-func hostPlatformStr() string {
-	osName := runtime.GOOS
-	if osName == "darwin" {
-		osName = "macos"
-	}
-	archName := runtime.GOARCH
-	if archName == "amd64" {
-		archName = "x86_64"
-	}
-	return osName + "-" + archName
 }
 
 // pythonVersionFromSpec extracts a major.minor version from a spec like

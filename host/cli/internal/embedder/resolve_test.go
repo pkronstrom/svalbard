@@ -4,6 +4,7 @@ import (
 	"archive/tar"
 	"bytes"
 	"compress/gzip"
+	"github.com/pkronstrom/svalbard/lib/bintree"
 	"os"
 	"path/filepath"
 	"testing"
@@ -44,9 +45,9 @@ func writeTarGz(t *testing.T, path string, entries []tarEntry) {
 
 func platformBin(t *testing.T) (string, string) {
 	t.Helper()
-	platform, err := detectPlatform()
-	if err != nil {
-		t.Skip(err)
+	platform := bintree.Platform()
+	if !bintree.Supported(platform) {
+		t.Skip("no drive programs for " + platform)
 	}
 	root := t.TempDir()
 	bin := filepath.Join(root, "bin", platform)

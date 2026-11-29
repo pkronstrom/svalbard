@@ -2,6 +2,7 @@ package commands
 
 import (
 	"fmt"
+	"github.com/pkronstrom/svalbard/lib/bintree"
 	"io"
 	"slices"
 	"strings"
@@ -158,7 +159,7 @@ func vaultPlatforms(m manifest.Manifest) []string {
 	if platforms := m.Desired.Options.HostPlatforms; len(platforms) > 0 {
 		return platforms
 	}
-	return []string{apply.HostPlatform()}
+	return []string{bintree.Platform()}
 }
 
 // OtherPlatformItems returns the selected items that cannot be installed on

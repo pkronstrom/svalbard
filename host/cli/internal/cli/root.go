@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/pkronstrom/svalbard/lib/bintree"
 	"io"
 	"os"
 	"os/signal"
@@ -446,7 +447,7 @@ func initWithoutWizard(cmd *cobra.Command, args []string, presetName string, add
 	supported := toolkit.SupportedPlatforms()
 	switch {
 	case len(platforms) == 0:
-		platforms = []string{apply.HostPlatform()}
+		platforms = []string{bintree.Platform()}
 	case len(platforms) == 1 && platforms[0] == "all":
 		platforms = supported
 	default:

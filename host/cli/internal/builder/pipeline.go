@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/pkronstrom/svalbard/lib/bintree"
 	"io"
 	"log/slog"
 	"os"
@@ -200,11 +201,9 @@ func stepExtract(archivePath, destDir string) error {
 		return err
 	}
 	slog.Info("extracting", "file", filepath.Base(archivePath))
-	switch {
-	case strings.HasSuffix(archivePath, ".zip"):
-		return extractZipToDir(archivePath, destDir)
-	case strings.HasSuffix(archivePath, ".tar.gz") || strings.HasSuffix(archivePath, ".tgz"):
-		return extractTarGzToDir(archivePath, destDir)
+	switch format := bintree.Format(archivePath); format {
+	case "zip", "tar.gz":
+		return bintree.Extract(archivePath, format, destDir)
 	}
 	// Downloads such as app-bundle's {workdir}/archive have no extension, and
 	// sources such as draw.war use one that names no format, so sniff it.
@@ -214,9 +213,9 @@ func stepExtract(archivePath, destDir string) error {
 	}
 	switch {
 	case bytes.HasPrefix(magic, []byte("PK\x03\x04")):
-		return extractZipToDir(archivePath, destDir)
+		return bintree.Extract(archivePath, "zip", destDir)
 	case bytes.HasPrefix(magic, []byte{0x1f, 0x8b}):
-		return extractTarGzToDir(archivePath, destDir)
+		return bintree.Extract(archivePath, "tar.gz", destDir)
 	default:
 		return fmt.Errorf("unsupported archive format: %s", filepath.Base(archivePath))
 	}
@@ -389,7 +388,7 @@ func hostToolAllowed(tool string) bool {
 
 // findTool looks for a tool binary on the drive, then on PATH.
 func findTool(root, name string) string {
-	platform := hostPlatformStr()
+	platform := bintree.Platform()
 	// Check drive bin directory.
 	drivePath := filepath.Join(root, "bin", platform, name)
 	if _, err := os.Stat(drivePath); err == nil {

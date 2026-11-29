@@ -10,7 +10,6 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -383,7 +382,7 @@ func RunWithCheckpoint(ctx context.Context, root string, m *manifest.Manifest, p
 	}
 	platforms := m.Desired.Options.HostPlatforms
 	if len(platforms) == 0 {
-		platforms = []string{hostPlatform()}
+		platforms = []string{bintree.Platform()}
 	}
 	if err := toolkit.Generate(root, m.Realized.Entries, presetName, toolkit.GenerateOpts{
 		EnvVars: envVars, Menus: menus, PlatformIORecipes: platformIORecipes, PlatformIOPlatforms: platforms, Recipes: recipes,
@@ -435,7 +434,7 @@ func pythonRepairJobs(root string, m *manifest.Manifest, cat *catalog.Catalog, d
 func PythonRepairs(root string, m manifest.Manifest, cat *catalog.Catalog) []string {
 	platforms := m.Desired.Options.HostPlatforms
 	if len(platforms) == 0 {
-		platforms = []string{hostPlatform()}
+		platforms = []string{bintree.Platform()}
 	}
 	var ids []string
 	for _, e := range m.Realized.Entries {
@@ -839,23 +838,6 @@ func pmtilesLayers(entries []manifest.RealizedEntry, recipes map[string]catalog.
 	return layers
 }
 
-// HostPlatform names the platform this process runs on, e.g. "macos-arm64".
-func HostPlatform() string { return hostPlatform() }
-
-func hostPlatform() string {
-	os := runtime.GOOS
-	arch := runtime.GOARCH
-	osName := os
-	if os == "darwin" {
-		osName = "macos"
-	}
-	archName := arch
-	if arch == "amd64" {
-		archName = "x86_64"
-	}
-	return osName + "-" + archName
-}
-
 // downloadItem handles url/url_pattern recipes.
 func downloadItem(ctx context.Context, root, id string, recipe catalog.Item, onProgress downloader.ProgressFunc) (manifest.RealizedEntry, error) {
 	resolvedURL, err := resolver.Resolve(recipe.URL, recipe.URLPattern)
@@ -870,7 +852,7 @@ func downloadItem(ctx context.Context, root, id string, recipe catalog.Item, onP
 func downloadPlatformItems(ctx context.Context, root, id string, recipe catalog.Item, targetPlatforms []string, onProgress downloader.ProgressFunc) ([]manifest.RealizedEntry, error) {
 	targets := targetPlatforms
 	if len(targets) == 0 {
-		targets = []string{hostPlatform()}
+		targets = []string{bintree.Platform()}
 	}
 
 	var entries []manifest.RealizedEntry
@@ -937,7 +919,7 @@ func fetchAndRecordAt(ctx context.Context, root, id string, recipe catalog.Item,
 	platformBinary := recipe.Type == "binary" && platform != ""
 	bareBinary := platformBinary && recipe.Filename == "" && filepath.Ext(filename) == ""
 	if platformBinary {
-		typeDir = filepath.Join(typeDir, drivePlatform(platform))
+		typeDir = filepath.Join(typeDir, bintree.NormalizePlatform(platform))
 	}
 	if bareBinary {
 		filename = id
@@ -984,25 +966,6 @@ func fetchAndRecordAt(ctx context.Context, root, id string, recipe catalog.Item,
 		ChecksumSHA256: result.SHA256,
 		SourceStrategy: recipe.Strategy,
 	}, nil
-}
-
-// drivePlatform returns the name the drive runtime uses for a target platform:
-// "darwin-arm64" and "macos-aarch64" are both "macos-arm64" on the drive.
-func drivePlatform(platform string) string {
-	osName, archName, ok := strings.Cut(platform, "-")
-	if !ok {
-		return platform
-	}
-	if osName == "darwin" {
-		osName = "macos"
-	}
-	switch archName {
-	case "aarch64":
-		archName = "arm64"
-	case "amd64":
-		archName = "x86_64"
-	}
-	return osName + "-" + archName
 }
 
 // fetchFile downloads dlURL to destPath, reusing a locally cached copy

@@ -2,7 +2,7 @@ package wizard
 
 import (
 	"fmt"
-	"runtime"
+	"github.com/pkronstrom/svalbard/lib/bintree"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -34,7 +34,7 @@ type platformPickerModel struct {
 }
 
 func newPlatformPicker() platformPickerModel {
-	host := detectHostPlatform()
+	host := bintree.Platform()
 	checked := map[string]bool{host: true}
 	return platformPickerModel{
 		checked:      checked,
@@ -164,19 +164,4 @@ func (m platformPickerModel) selectedCount() int {
 		}
 	}
 	return count
-}
-
-// detectHostPlatform returns the svalbard platform string for the current machine.
-func detectHostPlatform() string {
-	osName := runtime.GOOS
-	archName := runtime.GOARCH
-
-	if osName == "darwin" {
-		osName = "macos"
-	}
-	if archName == "amd64" {
-		archName = "x86_64"
-	}
-
-	return osName + "-" + archName
 }

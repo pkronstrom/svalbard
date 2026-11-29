@@ -1,24 +1,16 @@
 package binary
 
 import (
-	"fmt"
-	"os/exec"
-
 	"github.com/pkronstrom/svalbard/drive/internal/platform"
 	"github.com/pkronstrom/svalbard/lib/bintree"
 )
 
+// Resolve finds name on the drive for this platform, then on PATH.
 func Resolve(name, driveRoot string) (string, error) {
 	if _, err := platform.Detect(); err != nil {
 		return "", err
 	}
-	if path, err := ResolveOnDrive(name, driveRoot); err == nil {
-		return path, nil
-	}
-	if path, err := exec.LookPath(name); err == nil {
-		return path, nil
-	}
-	return "", fmt.Errorf("%s not found", name)
+	return bintree.Resolve(driveRoot, name)
 }
 
 // ResolveOnDrive is Resolve without the host's PATH, for a tool whose

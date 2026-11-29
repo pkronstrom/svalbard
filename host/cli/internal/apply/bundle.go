@@ -1,15 +1,14 @@
 package apply
 
 import (
-	"archive/tar"
 	"archive/zip"
 	"bytes"
-	"compress/gzip"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"github.com/pkronstrom/svalbard/lib/bintree"
 	"io"
 	"io/fs"
 	"os"
@@ -231,7 +230,7 @@ func extractArchive(archivePath, destDir, strip string, files, include []string)
 		wanted[filepath.ToSlash(clean)] = false
 	}
 	written := 0
-	write := func(name string, mode fs.FileMode, r io.Reader) error {
+	write := func(name string, r io.Reader, mode fs.FileMode) error {
 		// Cleaning against "/" drops any leading "..", so rel stays inside destDir.
 		rel := strings.TrimPrefix(path.Clean("/"+name), "/")
 		if strip != "" {
@@ -280,13 +279,7 @@ func extractArchive(archivePath, destDir, strip string, files, include []string)
 		return out.Close()
 	}
 
-	var err error
-	if strings.HasSuffix(archivePath, ".zip") {
-		err = walkZip(archivePath, write)
-	} else {
-		err = walkTarGz(archivePath, write)
-	}
-	if err != nil {
+	if err := bintree.WalkFiles(archivePath, bintree.Format(archivePath), write); err != nil {
 		return err
 	}
 	for name, found := range wanted {
@@ -335,60 +328,6 @@ func isArchive(filename string) bool {
 		}
 	}
 	return false
-}
-
-type archiveFileFunc func(name string, mode fs.FileMode, r io.Reader) error
-
-func walkTarGz(archivePath string, fn archiveFileFunc) error {
-	file, err := os.Open(archivePath)
-	if err != nil {
-		return err
-	}
-	defer file.Close()
-	gz, err := gzip.NewReader(file)
-	if err != nil {
-		return err
-	}
-	defer gz.Close()
-	tr := tar.NewReader(gz)
-	for {
-		hdr, err := tr.Next()
-		if err == io.EOF {
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-		if hdr.Typeflag != tar.TypeReg {
-			continue
-		}
-		if err := fn(hdr.Name, hdr.FileInfo().Mode(), tr); err != nil {
-			return err
-		}
-	}
-}
-
-func walkZip(archivePath string, fn archiveFileFunc) error {
-	reader, err := zip.OpenReader(archivePath)
-	if err != nil {
-		return err
-	}
-	defer reader.Close()
-	for _, file := range reader.File {
-		if !file.Mode().IsRegular() {
-			continue
-		}
-		rc, err := file.Open()
-		if err != nil {
-			return err
-		}
-		err = fn(file.Name, file.Mode(), rc)
-		rc.Close()
-		if err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 // localPath cleans a slash-separated recipe path and rejects anything that
