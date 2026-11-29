@@ -177,3 +177,18 @@ func TestCollectionsSaveLargeCollections(t *testing.T) {
 		t.Fatalf("saved = %v %v", info, err)
 	}
 }
+
+// Opening Maps lists the collections; on a drive without any that writes
+// nothing.
+func TestListingCollectionsCreatesNothing(t *testing.T) {
+	root, server := collectionServer(t)
+	if code, _, raw := call(t, server, "GET", "/api/maps/collections", nil); code != 200 || raw != "[]\n" {
+		t.Fatalf("list = %d %q", code, raw)
+	}
+	if code, _, _ := call(t, server, "GET", "/api/maps/collections/trip", nil); code != http.StatusNotFound {
+		t.Fatalf("read = %d", code)
+	}
+	if _, err := os.Stat(filepath.Join(root, "workspace")); !os.IsNotExist(err) {
+		t.Fatalf("browsing created the workspace: %v", err)
+	}
+}

@@ -9,6 +9,7 @@ import (
 	"io"
 	"io/fs"
 	"net/http"
+	"os"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -49,6 +50,8 @@ type collectionFile struct {
 	Collection json.RawMessage `json:"collection"`
 }
 
+// openCollections opens workspace/maps/, creating it: only saving does.
+// Reading a drive that has no collections yet must write nothing.
 func (d *dashboard) openCollections() (*workspace.Workspace, error) {
 	return workspace.OpenWith(filepath.Join(d.root, workspace.DirName, "maps"), workspace.Options{Place: "map collections folder", Example: "trip.geojson"})
 }
@@ -91,6 +94,10 @@ func checkCollection(data []byte) (int, error) {
 
 func (d *dashboard) listCollections(w http.ResponseWriter, _ *http.Request) {
 	list := []collectionSummary{}
+	if !d.hasCollections() {
+		writeJSON(w, list)
+		return
+	}
 	folder, err := d.openCollections()
 	if err != nil {
 		writeJSON(w, list)
@@ -128,6 +135,10 @@ func (d *dashboard) listCollections(w http.ResponseWriter, _ *http.Request) {
 func (d *dashboard) readCollection(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("name")
 	if !validCollectionName(name) {
+		http.NotFound(w, r)
+		return
+	}
+	if !d.hasCollections() {
 		http.NotFound(w, r)
 		return
 	}
@@ -256,4 +267,10 @@ func (d *dashboard) saveCollection(w http.ResponseWriter, r *http.Request) {
 		}
 		writeJSON(w, collectionFile{Name: name, Version: versionOf(pretty.Bytes())})
 	}
+}
+
+// hasCollections reports whether workspace/maps/ exists as a folder.
+func (d *dashboard) hasCollections() bool {
+	info, err := os.Stat(filepath.Join(d.root, workspace.DirName, "maps"))
+	return err == nil && info.IsDir()
 }

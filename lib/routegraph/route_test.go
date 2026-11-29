@@ -156,3 +156,87 @@ func TestRouteClimbsWithHeights(t *testing.T) {
 		t.Fatalf("plain = %+v", plain)
 	}
 }
+
+// buildGraph makes a graph from undirected streets between points given in
+// thousandths of a degree from 60 N 24 E, each with a speed for every
+// profile, both ways.
+func buildGraph(points [][2]int32, streets [][3]int) *Graph {
+	g := &Graph{Names: []string{""}}
+	for _, p := range points {
+		g.NodeLat = append(g.NodeLat, 60_000_000+p[0]*1000)
+		g.NodeLon = append(g.NodeLon, 24_000_000+p[1]*1000)
+	}
+	type edge struct {
+		to      uint32
+		speed   uint8
+		segment uint32
+	}
+	out := make([][]edge, len(points))
+	for i, s := range streets {
+		a, b, speed := s[0], s[1], uint8(s[2])
+		out[a] = append(out[a], edge{uint32(b), speed, uint32(i)})
+		out[b] = append(out[b], edge{uint32(a), speed, uint32(i) | Reversed})
+	}
+	g.FirstEdge = []uint32{0}
+	for p := range g.Speed {
+		g.Speed[p] = []uint8{}
+	}
+	for n, edges := range out {
+		for _, e := range edges {
+			g.Target = append(g.Target, e.to)
+			from := Point{micro(g.NodeLat[n]), micro(g.NodeLon[n])}
+			to := Point{micro(g.NodeLat[e.to]), micro(g.NodeLon[e.to])}
+			g.Length = append(g.Length, uint32(math.Round(Distance(from, to)*10)))
+			for p := range g.Speed {
+				g.Speed[p] = append(g.Speed[p], e.speed)
+			}
+			g.Class = append(g.Class, ClassResidential)
+			g.Name = append(g.Name, 0)
+			g.Segment = append(g.Segment, e.segment)
+		}
+		g.FirstEdge = append(g.FirstEdge, uint32(len(g.Target)))
+	}
+	g.ShapeStart = make([]uint32, len(streets)+1)
+	g.ShapeLat, g.ShapeLon = []int32{}, []int32{}
+	return g
+}
+
+// S reaches B fast through X and slowly through Y; from X a vehicle may not
+// turn at B towards T. The route must arrive by Y, not give up because the
+// fastest arrival at B cannot turn.
+func TestRouteTakesASlowerArrivalWhenTheFasterMayNotTurn(t *testing.T) {
+	g := buildGraph([][2]int32{{0, 0}, {1, 1}, {-1, 1}, {0, 2}, {0, 4}}, [][3]int{
+		{0, 1, 40}, // S-X, fast
+		{0, 2, 10}, // S-Y, slow
+		{1, 3, 40}, // X-B
+		{2, 3, 40}, // Y-B
+		{3, 4, 40}, // B-T
+	})
+	g.Restrictions = []Restriction{{Via: 3, From: 2, To: 4}} // no turn from X-B onto B-T
+	r := NewRouter(g)
+	s, t2 := Point{60, 24}, Point{60, 24.004}
+	route, err := r.Route([]Point{s, t2}, Car)
+	if err != nil {
+		t.Fatalf("car: %v", err)
+	}
+	// Whatever way it takes, it never turns from X-B straight onto B-T: the
+	// point before the last leg is not X (60.001 N).
+	geometry := route.Geometry
+	if before := geometry[len(geometry)-3]; before[1] > 60.0005 {
+		t.Fatalf("car turned from X onto B-T: %v", geometry)
+	}
+	direct, _ := r.Route([]Point{s, t2}, Foot)
+	// On foot the ban does not apply: the walker goes through X.
+	if direct.Geometry[1][1] < 60 {
+		t.Fatalf("foot = %v", direct.Geometry)
+	}
+}
+
+// A long straight road with no points between its ends is found from its
+// middle.
+func TestSnapFindsTheMiddleOfALongStraightRoad(t *testing.T) {
+	g := buildGraph([][2]int32{{0, 0}, {0, 200}}, [][3]int{{0, 1, 10}})
+	if _, err := NewRouter(g).Snap(Point{60.0001, 24.1}, Foot); err != nil {
+		t.Fatal(err)
+	}
+}

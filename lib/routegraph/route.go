@@ -89,6 +89,9 @@ type Router struct {
 	grid     map[[2]int32][]uint32
 	restrict map[uint32][]Restriction
 	reverse  []int32 // each edge's opposite edge, or -1
+	// fastest is each profile's top speed in the graph, in metres a second:
+	// the A* estimate divides distance by it, so it never overestimates.
+	fastest [Profiles]float64
 }
 
 // NewRouter indexes g for snapping and turn restrictions.
@@ -96,6 +99,13 @@ func NewRouter(g *Graph) *Router {
 	r := &Router{g: g, cell: 0.01, grid: map[[2]int32][]uint32{}, restrict: map[uint32][]Restriction{}}
 	for _, rule := range g.Restrictions {
 		r.restrict[rule.Via] = append(r.restrict[rule.Via], rule)
+	}
+	for p := 0; p < Profiles; p++ {
+		top := uint8(1)
+		for _, speed := range g.Speed[p] {
+			top = max(top, speed)
+		}
+		r.fastest[p] = float64(top) / 3.6
 	}
 	r.reverse = make([]int32, g.Edges())
 	for e := range r.reverse {
@@ -120,9 +130,21 @@ func NewRouter(g *Graph) *Router {
 			continue
 		}
 		seen[segment] = true
+		// Every cell the polyline crosses, not only those holding its
+		// points: a long straight ferry line has none in between.
 		cells := map[[2]int32]bool{}
-		for _, p := range r.polyline(e) {
+		points := r.polyline(e)
+		for i, p := range points {
 			cells[r.cellOf(p)] = true
+			if i == 0 {
+				continue
+			}
+			q := points[i-1]
+			steps := int(math.Ceil(math.Max(math.Abs(p.Lat-q.Lat)/r.cell, math.Abs(p.Lon-q.Lon)/(2*r.cell)) * 2))
+			for k := 1; k < steps; k++ {
+				t := float64(k) / float64(steps)
+				cells[r.cellOf(Point{q.Lat + (p.Lat-q.Lat)*t, q.Lon + (p.Lon-q.Lon)*t})] = true
+			}
 		}
 		for c := range cells {
 			r.grid[c] = append(r.grid[c], uint32(e))
@@ -286,10 +308,6 @@ func (r *Router) cost(e int, profile int, metres float64) float64 {
 	return metres / (speed / 3.6)
 }
 
-// fastest is each profile's top speed in metres a second, for the A*
-// estimate.
-var fastest = [Profiles]float64{5 / 3.6, 18 / 3.6, 130 / 3.6}
-
 type entry struct {
 	node     int
 	priority float64
@@ -357,62 +375,58 @@ func (r *Router) leg(a, b Snap, profile int) (leg, error) {
 	}
 	target := Point{b.At.Lat, b.At.Lon}
 	estimate := func(n int) float64 {
-		return Distance(Point{micro(g.NodeLat[n]), micro(g.NodeLon[n])}, target) / fastest[profile]
+		return Distance(Point{micro(g.NodeLat[n]), micro(g.NodeLon[n])}, target) / r.fastest[profile]
 	}
+	// The search runs over directed edges, not junctions: which turns are
+	// allowed at a junction depends on the edge the route arrived by, so a
+	// slower arrival must not be discarded for a faster one that may not
+	// turn where the route needs to. A state is "at the end of edge e".
 	dist := map[int]float64{}
-	via := map[int]int{} // node -> the edge that reached it (-1 for a start)
-	startOf := map[int]int{}
+	prev := map[int]int{} // edge -> the edge before it (-1 for a start)
+	alongOf := map[int]float64{}
 	q := &queue{}
 	for _, s := range starts {
-		node := int(g.Target[s.edge])
 		c := r.cost(s.edge, profile, r.edgeLength(s.edge)-s.along)
-		if old, ok := dist[node]; !ok || c < old {
-			dist[node], via[node], startOf[node] = c, -1, s.edge
-			heap.Push(q, &entry{node: node, priority: c + estimate(node)})
+		if old, ok := dist[s.edge]; !ok || c < old {
+			dist[s.edge], prev[s.edge], alongOf[s.edge] = c, -1, s.along
+			heap.Push(q, &entry{node: s.edge, priority: c + estimate(int(g.Target[s.edge]))})
 		}
 	}
 	ends := map[int][]finish{}
 	for _, f := range finishes {
 		ends[r.source(f.edge)] = append(ends[r.source(f.edge)], f)
 	}
-	endNode, endEdge := -1, -1
+	lastEdge, endEdge := -1, -1
 	done := map[int]bool{}
 	for q.Len() > 0 {
 		top := heap.Pop(q).(*entry)
-		u := top.node
-		if done[u] {
+		e := top.node
+		if done[e] {
 			continue
 		}
 		if top.priority >= best.cost {
 			break
 		}
-		done[u] = true
-		// Turn restrictions at u apply to the edge the route arrived by: the
-		// last edge, or its start edge when u is the first junction.
-		arrived := via[u]
-		if arrived < 0 {
-			arrived = startOf[u]
-		}
-		rules := r.restrict[uint32(u)]
+		done[e] = true
+		u := int(g.Target[e])
+		rules := r.rules(u, profile)
 		for _, f := range ends[u] {
-			if !r.turnAllowed(rules, arrived, f.edge) {
+			if !r.turnAllowed(rules, e, f.edge) {
 				continue
 			}
-			if c := dist[u] + r.cost(f.edge, profile, f.along); c < best.cost {
-				best.cost, endNode, endEdge = c, u, f.edge
+			if c := dist[e] + r.cost(f.edge, profile, f.along); c < best.cost {
+				best.cost, lastEdge, endEdge = c, e, f.edge
 				best.endEdge, best.endAlong, best.direct = f.edge, f.along, false
 			}
 		}
-		for e := int(g.FirstEdge[u]); e < int(g.FirstEdge[u+1]); e++ {
-			if g.Speed[profile][e] == 0 || !r.turnAllowed(rules, arrived, e) {
+		for next := int(g.FirstEdge[u]); next < int(g.FirstEdge[u+1]); next++ {
+			if g.Speed[profile][next] == 0 || !r.turnAllowed(rules, e, next) {
 				continue
 			}
-			v := int(g.Target[e])
-			c := dist[u] + r.cost(e, profile, r.edgeLength(e))
-			if old, ok := dist[v]; !ok || c < old {
-				dist[v], via[v] = c, e
-				startOf[v] = startOf[u]
-				heap.Push(q, &entry{node: v, priority: c + estimate(v)})
+			c := dist[e] + r.cost(next, profile, r.edgeLength(next))
+			if old, ok := dist[next]; !ok || c < old {
+				dist[next], prev[next] = c, e
+				heap.Push(q, &entry{node: next, priority: c + estimate(int(g.Target[next]))})
 			}
 		}
 	}
@@ -422,32 +436,39 @@ func (r *Router) leg(a, b Snap, profile int) (leg, error) {
 	if best.direct {
 		return best, nil
 	}
-	var edges []int
-	for n := endNode; via[n] >= 0; n = r.source(via[n]) {
-		edges = append(edges, via[n])
+	// Walk back from the last edge to the start edge; the edges between are
+	// travelled whole.
+	var path []int
+	for e := lastEdge; e >= 0; e = prev[e] {
+		path = append(path, e)
 	}
-	for i, j := 0, len(edges)-1; i < j; i, j = i+1, j-1 {
-		edges[i], edges[j] = edges[j], edges[i]
+	for i, j := 0, len(path)-1; i < j; i, j = i+1, j-1 {
+		path[i], path[j] = path[j], path[i]
 	}
-	best.edges = edges
-	best.startEdge = startOf[endNode]
-	for _, s := range starts {
-		if s.edge == best.startEdge {
-			best.startAlong = s.along
-		}
-	}
+	best.startEdge = path[0]
+	best.startAlong = alongOf[path[0]]
+	best.edges = path[1:]
 	best.endEdge = endEdge
 	best.metres = r.edgeLength(best.startEdge) - best.startAlong + best.endAlong
-	for _, e := range edges {
+	for _, e := range best.edges {
 		best.metres += r.edgeLength(e)
 	}
 	return best, nil
 }
 
+// rules are the turn restrictions at junction u that bind profile: they
+// bind vehicles; people on foot may turn anywhere.
+func (r *Router) rules(u, profile int) []Restriction {
+	if profile == Foot {
+		return nil
+	}
+	return r.restrict[uint32(u)]
+}
+
 // turnAllowed applies the turn restrictions at a junction to leaving by
 // edge next after arriving by edge from.
 func (r *Router) turnAllowed(rules []Restriction, from, next int) bool {
-	if len(rules) == 0 || from < 0 {
+	if len(rules) == 0 {
 		return true
 	}
 	in, out := r.g.Segment[from]&^Reversed, r.g.Segment[next]&^Reversed

@@ -12,6 +12,7 @@ let maps, api;
 let points = [null, null]; // {lng, lat, name}; the first is the start, the last the end
 let profile = "foot";
 let result, problem = "", busy = false, saved = "";
+let asked = 0; // the latest route request; older answers are dropped
 
 export function attach(view, extensionApi) {
   maps = view;
@@ -66,19 +67,25 @@ async function compute() {
   problem = "";
   saved = "";
   draw();
-  if (points.some(p => !p)) { api.refresh(); return; }
+  const ask = ++asked;
+  if (points.some(p => !p)) { busy = false; api.refresh(); return; }
   busy = true;
   api.refresh();
+  let answer, failure = "";
   try {
     const response = await fetch("/api/maps/route", {method: "POST",
       headers: {"Content-Type": "application/json", "X-Svalbard-Request": "1"},
       body: JSON.stringify({profile, points: points.map(p => [p.lat, p.lng])})});
     const reply = await response.json().catch(() => ({error: "The drive did not answer."}));
-    if (response.ok) result = reply;
-    else problem = reply.error || "No route.";
+    if (response.ok) answer = reply;
+    else failure = reply.error || "No route.";
   } catch {
-    problem = "The drive did not answer.";
+    failure = "The drive did not answer.";
   }
+  // A newer request (another profile, a moved point) answers instead.
+  if (ask !== asked) return;
+  result = answer;
+  problem = failure;
   busy = false;
   draw();
   api.refresh();
@@ -158,7 +165,7 @@ function render(panel) {
   const stop = node("button", "text-button", "Add a stop");
   stop.type = "button";
   stop.disabled = points.length >= 10;
-  stop.addEventListener("click", () => { points.splice(points.length - 1, 0, null); api.refresh(); });
+  stop.addEventListener("click", () => { points.splice(points.length - 1, 0, null); compute(); });
   const swap = node("button", "text-button", "Reverse");
   swap.type = "button";
   swap.addEventListener("click", () => { points.reverse(); compute(); });
@@ -199,7 +206,7 @@ function renderResult() {
   save.disabled = Boolean(saved);
   save.addEventListener("click", async () => {
     save.disabled = true;
-    const ok = await addToCollection("Routes", routeFeature()).catch(() => false);
+    const ok = await addToCollection("Routes", routeFeature()).catch(() => false) === true;
     saved = ok ? "Saved to Routes" : "";
     if (!ok) problem = "The route was not saved.";
     api.refresh();

@@ -89,13 +89,16 @@ function kindOf(feature) {
   return /Polygon/.test(type) ? "area" : /LineString/.test(type) ? "line" : "pin";
 }
 
-// save writes one open collection; a refused save keeps the edit here.
+// save writes one open collection and says whether it was written; a
+// refused save keeps the edit here.
 async function save(name) {
   const entry = open.get(name);
+  let written = false;
   try {
     const reply = await call(collectionPath(name), {version: entry.version, collection: entry.data});
     entry.version = reply.version;
     entry.conflict = false;
+    written = true;
   } catch (error) {
     if (error.status === 409) entry.conflict = true;
     else api.report("Not saved: " + error.message);
@@ -103,6 +106,7 @@ async function save(name) {
   await refreshList();
   redraw();
   api.refresh();
+  return written;
 }
 
 async function create(name, data = {type: "FeatureCollection", features: []}) {
@@ -397,6 +401,5 @@ export async function addToCollection(name, feature) {
   entry.visible = true;
   entry.data.features.push(feature);
   active = name;
-  await save(name);
-  return !entry.conflict;
+  return save(name);
 }
