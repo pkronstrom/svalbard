@@ -10,6 +10,9 @@ import (
 // to the first that is available.  If none of those work it falls back to an
 // OS-assigned ephemeral port.  The caller owns the returned listener.
 func Listen(host string, preferred int) (net.Listener, int, error) {
+	if ephemeralOnly {
+		preferred = 0
+	}
 	for port := preferred; preferred > 0 && port < preferred+20; port++ {
 		listener, err := net.Listen("tcp", fmt.Sprintf("%s:%d", host, port))
 		if err == nil {
@@ -22,6 +25,15 @@ func Listen(host string, preferred int) (net.Listener, int, error) {
 	}
 	return listener, listener.Addr().(*net.TCPAddr).Port, nil
 }
+
+// ephemeralOnly makes Listen skip the preferred ports.
+var ephemeralOnly bool
+
+// UseEphemeralPorts makes every later Listen and FindAvailablePort take an
+// OS-assigned port. For tests: packages tested in parallel all prefer
+// 8080-8099, and a fake server that loses its port between FindAvailablePort
+// and its own bind looks like a server that stopped.
+func UseEphemeralPorts() { ephemeralOnly = true }
 
 // FindAvailablePort returns an available port without holding it open.  Prefer
 // Listen when you intend to serve, to avoid a bind race.

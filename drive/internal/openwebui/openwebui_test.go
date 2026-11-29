@@ -20,7 +20,7 @@ import (
 
 	mcpclient "github.com/mark3labs/mcp-go/client"
 	gomcp "github.com/mark3labs/mcp-go/mcp"
-
+	"github.com/pkronstrom/svalbard/drive/internal/netutil"
 	"github.com/pkronstrom/svalbard/drive/internal/platform"
 )
 
@@ -36,6 +36,7 @@ func TestMain(m *testing.M) {
 		runFakeServer(role)
 		return
 	}
+	netutil.UseEphemeralPorts()
 	os.Exit(m.Run())
 }
 
