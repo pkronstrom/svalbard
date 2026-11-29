@@ -15,6 +15,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -26,9 +27,18 @@ type Instance struct{ Dir, Socket, Lock, Log string }
 
 // New returns the instance for key in the user's private directory
 // /tmp/<prefix>-<uid>, creating the directory with mode 0700.
+// SVALBARD_LAUNCH_DIR replaces /tmp, so test runs keep their servers apart
+// from the owner's.
 func New(prefix, key string) (Instance, error) {
 	// Keep sockaddr_un below Darwin's 104-byte limit even for long keys.
-	dir := filepath.Join("/tmp", prefix+"-"+strconv.Itoa(os.Getuid()))
+	base := "/tmp"
+	if dir := os.Getenv("SVALBARD_LAUNCH_DIR"); dir != "" {
+		base = dir
+	}
+	dir := filepath.Join(base, prefix+"-"+strconv.Itoa(os.Getuid()))
+	if socket := filepath.Join(dir, strings.Repeat("0", 32)+".sock"); len(socket) >= 104 {
+		return Instance{}, fmt.Errorf("SVALBARD_LAUNCH_DIR %s is too long for a socket path; use a shorter one", base)
+	}
 	if err := os.Mkdir(dir, 0o700); err != nil && !os.IsExist(err) {
 		return Instance{}, err
 	}
@@ -40,8 +50,8 @@ func New(prefix, key string) (Instance, error) {
 		return Instance{}, fmt.Errorf("private launch directory %s must belong to this user with mode 0700", dir)
 	}
 	digest := sha256.Sum256([]byte(key))
-	base := filepath.Join(dir, fmt.Sprintf("%x", digest[:16]))
-	return Instance{dir, base + ".sock", base + ".lock", base + ".log"}, nil
+	stem := filepath.Join(dir, fmt.Sprintf("%x", digest[:16]))
+	return Instance{dir, stem + ".sock", stem + ".lock", stem + ".log"}, nil
 }
 
 // DirectoryKey identifies the directory at path by device and inode, so

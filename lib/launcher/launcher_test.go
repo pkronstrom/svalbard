@@ -44,6 +44,26 @@ func TestNewIsPrivateAndKeyed(t *testing.T) {
 	}
 }
 
+// SVALBARD_LAUNCH_DIR moves the private directories, so a test run's servers
+// never meet the owner's own; a base that makes the socket path too long is
+// refused rather than failing later in bind.
+func TestNewHonorsLaunchDir(t *testing.T) {
+	base, err := os.MkdirTemp("/tmp", "sl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(base) })
+	t.Setenv("SVALBARD_LAUNCH_DIR", base)
+	inst := testInstance(t, t.Name())
+	if filepath.Dir(inst.Dir) != base {
+		t.Fatalf("instance dir %s, want one inside %s", inst.Dir, base)
+	}
+	t.Setenv("SVALBARD_LAUNCH_DIR", filepath.Join(base, strings.Repeat("x", 80)))
+	if _, err := New("svalbard-launcher-test", t.Name()); err == nil || !strings.Contains(err.Error(), "SVALBARD_LAUNCH_DIR") {
+		t.Fatalf("err = %v, want one naming SVALBARD_LAUNCH_DIR", err)
+	}
+}
+
 func TestTryLockExcludesSecondOwner(t *testing.T) {
 	inst := testInstance(t, t.Name())
 	f, free, err := inst.TryLock()
