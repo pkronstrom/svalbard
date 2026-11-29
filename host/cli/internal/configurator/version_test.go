@@ -63,3 +63,15 @@ func TestNewerComparesReleaseNumbers(t *testing.T) {
 		}
 	}
 }
+
+// A vault page opened directly, with no welcome page before it, still gets
+// this computer's version for the overview's Svalbard line.
+func TestVaultCarriesThisComputersVersion(t *testing.T) {
+	defer func(v string) { buildinfo.Version = v }(buildinfo.Version)
+	buildinfo.Version = "0.13.0"
+	c := newTestServer(t, testDeps(vaultWith("zim-wikem")))
+	var vault struct{ Version string }
+	if code := c.do("GET", "/api/vault?root=/v", "", &vault); code != 200 || vault.Version != "0.13.0" {
+		t.Fatalf("vault = %d %+v, want version 0.13.0", code, vault)
+	}
+}

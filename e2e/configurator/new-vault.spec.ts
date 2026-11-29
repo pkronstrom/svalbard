@@ -89,6 +89,10 @@ test.describe.serial('a new vault from scratch', () => {
     await expect(page.locator('.facts')).toContainText('4 installed items');
     await expect(page.locator('.facts')).toContainText('Keyword search · ');
     await expect(footer(page)).toContainText('no changes staged');
+    // Reloaded, the overview has no welcome page before it and still shows.
+    await page.reload();
+    await expect(page.getByRole('heading', { level: 1, name: 'new' })).toBeVisible();
+    await expect(page.locator('.facts')).toContainText('Svalbard');
 
     await nav(page, 'Recipes');
     await page.getByRole('button', { name: 'On the drive' }).click();

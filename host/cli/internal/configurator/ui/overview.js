@@ -19,7 +19,8 @@ export const platformNames = { "macos-arm64": "Mac, Apple silicon", "macos-x86_6
 
 // runtimeLine says which Svalbard is on the drive against this computer's.
 function runtimeLine(runtime) {
-  const host = /^\d/.test(app.state.version || "") ? app.state.version : "a development build";
+  const version = (app.vault && app.vault.version) || "";
+  const host = /^\d/.test(version) ? version : "a development build";
   const drive = runtime.version ? "Svalbard " + runtime.version : "An earlier Svalbard";
   if (!runtime.known) return drive + " is on the drive.";
   if (!runtime.behind) return (runtime.version ? "Svalbard " + runtime.version : "This computer's Svalbard") + ", the same as this computer.";

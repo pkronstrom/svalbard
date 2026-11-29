@@ -210,7 +210,9 @@ func (s *Server) catalog(w http.ResponseWriter, r *http.Request) {
 // vault reports an open vault's summary, updates and index state.
 func (s *Server) vault(w http.ResponseWriter, r *http.Request) {
 	root := r.URL.Query().Get("root")
-	out := map[string]any{}
+	// This computer's version, for the overview's Svalbard line: a vault page
+	// opened directly has no /api/state to read it from.
+	out := map[string]any{"version": buildinfo.Version}
 	if s.deps.Summary != nil {
 		sum, err := s.deps.Summary(root)
 		if err != nil {
