@@ -365,3 +365,22 @@ function showFeature(feature) {
   for (const pair of coordinates) bounds.extend(pair.split(",").map(Number));
   if (!bounds.isEmpty()) maps.map.fitBounds(bounds, {padding: 80, maxZoom: 15});
 }
+
+// findPins lists the open collections' items whose name or note contains
+// every typed word, with a point to show each at.
+export function findPins(query) {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  const found = [];
+  for (const [name, entry] of open) {
+    for (const feature of entry.data.features || []) {
+      const text = ((feature.properties?.name || "") + " " + (feature.properties?.note || "")).toLowerCase();
+      if (!words.every(word => text.includes(word))) continue;
+      const pair = JSON.stringify(feature.geometry?.coordinates || []).match(/-?\d+(?:\.\d+)?,-?\d+(?:\.\d+)?/);
+      if (!pair) continue;
+      const [lng, lat] = pair[0].split(",").map(Number);
+      found.push({name: feature.properties?.name || kinds[kindOf(feature)], collection: name, kind: kinds[feature.properties?.kind || kindOf(feature)], lngLat: {lng, lat}});
+    }
+  }
+  return found.slice(0, 10);
+}

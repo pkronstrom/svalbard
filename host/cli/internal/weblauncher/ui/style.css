@@ -715,6 +715,15 @@ body.maps-route:not(.rail) { grid-template-columns: var(--rail-width) max(var(--
 .pins-conflict .text-button + .text-button { margin-left: 10px; }
 .pins-export { margin-top: 10px; }
 
+.map-search { flex: none; padding-bottom: 8px; }
+.map-search input { width: 100%; }
+.map-results { flex: 1; min-height: 0; margin: 0; padding: 0; overflow: auto; list-style: none; }
+.map-result { display: grid; width: 100%; padding: 7px 4px; border: 0; border-bottom: 1px solid var(--line); background: transparent; text-align: left; }
+.map-result:hover, .map-result:focus-visible { background: var(--tint); }
+.map-result-name { font: 1.02rem/1.25 var(--serif); }
+.map-result-about { color: var(--muted); font: var(--caption)/1.5 var(--mono); }
+.map-result-note { padding: 8px 4px; color: var(--muted); font: italic .95rem/1.35 var(--serif); }
+
 /* ── Narrow screens: rail plus a dismissible index drawer ───────────── */
 @media (max-width: 768px) {
   body, body.rail { --rail-width: 44px; grid-template-columns: var(--rail-width) minmax(0, 1fr); }

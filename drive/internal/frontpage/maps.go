@@ -5,12 +5,16 @@ import (
 	"errors"
 	"io"
 	"io/fs"
+	"math"
 	"mime"
 	"net/http"
 	"os"
 	"path"
 	"path/filepath"
+	"strconv"
 	"strings"
+
+	"github.com/pkronstrom/svalbard/drive/internal/places"
 )
 
 // The Maps view draws the layers the host lists in .svalbard/maps.json, with
@@ -196,4 +200,41 @@ func readLimited(name string, limit int64) ([]byte, error) {
 		err = errors.New("too large")
 	}
 	return data, err
+}
+
+// searchPlaces answers the Maps view's search box from the drive's place
+// indexes. Without one it says which recipe adds them.
+func (d *dashboard) searchPlaces(w http.ResponseWriter, r *http.Request) {
+	query := r.URL.Query()
+	q := strings.TrimSpace(query.Get("q"))
+	if len(q) > 200 {
+		http.Error(w, "Search for a shorter name.", http.StatusBadRequest)
+		return
+	}
+	indexes := places.Listed(d.root)
+	reply := struct {
+		Places  []places.Place `json:"places"`
+		Problem string         `json:"problem,omitempty"`
+	}{Places: []places.Place{}}
+	if len(indexes) == 0 {
+		reply.Problem = "No place names on this drive. Add place search with the Svalbard host: svalbard add mml-places-fi"
+		writeJSON(w, reply)
+		return
+	}
+	var near *[2]float64
+	if lat, lon, ok := strings.Cut(query.Get("near"), ","); ok {
+		a, errA := strconv.ParseFloat(lat, 64)
+		b, errB := strconv.ParseFloat(lon, 64)
+		if errA == nil && errB == nil && math.Abs(a) <= 90 && math.Abs(b) <= 180 {
+			near = &[2]float64{a, b}
+		}
+	}
+	d.placesOnce.Do(func() { d.places = places.NewSearcher(d.root) })
+	found, err := d.places.Search(r.Context(), indexes, q, near, 20)
+	if err != nil {
+		reply.Problem = err.Error()
+	} else {
+		reply.Places = found
+	}
+	writeJSON(w, reply)
 }

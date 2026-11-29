@@ -161,6 +161,36 @@ test('a save over another tool\'s change is refused, and kept as a copy', async 
   fs.rmSync(collections, { recursive: true, force: true });
 });
 
+// The search box finds typed coordinates and the person's pins; without a
+// place index on the drive it says which recipe adds place names.
+test('map search finds coordinates and pins, and says how to add place names', async ({ page }) => {
+  fs.rmSync(collections, { recursive: true, force: true });
+  fs.mkdirSync(collections, { recursive: true });
+  fs.writeFileSync(path.join(collections, 'Trip.geojson'), JSON.stringify({ type: 'FeatureCollection', features: [
+    { type: 'Feature', geometry: { type: 'Point', coordinates: [24.5017, 60.3108] }, properties: { name: 'Haukkalampi camp', kind: 'pin' } }] }));
+  await open(page, '#maps');
+  const search = page.getByRole('searchbox', { name: 'Search places' });
+  const results = page.getByRole('list', { name: 'Search results' });
+
+  await search.fill('N 6672118 E 385611');
+  await expect(results.getByRole('button').first()).toContainText('60.16990° N');
+  await results.getByRole('button').first().click();
+  await expect(page.locator('.map-card')).toContainText('N 6672118  E 385611');
+
+  await search.fill('haukkala');
+  await expect(results.getByRole('button', { name: /Haukkalampi camp/ })).toBeVisible();
+  await expect(results).toContainText('svalbard add mml-places-fi');
+  await results.getByRole('button', { name: /Haukkalampi camp/ }).click();
+  await expect(page.locator('.map-card')).toContainText('Haukkalampi camp');
+
+  // Escape gives the panel back.
+  await search.fill('x');
+  await search.press('Escape');
+  await expect(results).toBeHidden();
+  await expect(page.getByRole('tab', { name: 'Layers' })).toBeVisible();
+  fs.rmSync(collections, { recursive: true, force: true });
+});
+
 test('a launch can open the atlas at Maps', async ({ page }) => {
   launch();
   const reply = await control(socket(), 'open maps');

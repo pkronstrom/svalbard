@@ -15,7 +15,10 @@ const helpCommands = `Usage: ./run [command]
 With no command, ./run opens the drive menu.
 
 Commands:
-  launch [--no-open | status | stop]  start the dashboard and open it in the browser
+  launch [--no-open | --at maps | status | stop]
+                                      start the dashboard and open it in the browser
+  maps                                open the dashboard at Maps
+  places <name>                       find a place on the drive's maps by name
   web [--no-open]                     run the dashboard in this terminal
   settings                            read and change the choices saved on this drive
   skills find <words...>              find the AI skills and libraries on the drive

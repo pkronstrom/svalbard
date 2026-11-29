@@ -32,9 +32,17 @@ type Layer struct {
 // the layers wrongly.
 const ManifestVersion = 1
 
+// Index is a place-search index the Maps view queries.
+type Index struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Path string `json:"path"`
+}
+
 type manifest struct {
 	Version int     `json:"version"`
 	Layers  []Layer `json:"layers"`
+	Places  []Index `json:"places,omitempty"`
 }
 
 // ManifestPath is where the drive's atlas reads the layer list.
@@ -52,23 +60,26 @@ var vendorFiles = []string{
 // when there are none. Unchanged bytes are left alone, so a re-apply does not
 // rewrite a removable drive. It also removes the page earlier versions
 // generated at apps/map/.
-func Sync(root string, layers []Layer) error {
+func Sync(root string, layers []Layer, places []Index) error {
 	if err := removeGeneratedViewer(root); err != nil {
 		return err
 	}
 	path := filepath.Join(root, ManifestPath)
-	if len(layers) == 0 {
+	if len(layers) == 0 && len(places) == 0 {
 		if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return err
 		}
 		return nil
 	}
 	for _, rel := range vendorFiles {
-		if _, err := os.Stat(filepath.Join(root, rel)); err != nil {
+		if _, err := os.Stat(filepath.Join(root, rel)); err != nil && len(layers) > 0 {
 			return err
 		}
 	}
-	data, err := json.MarshalIndent(manifest{Version: ManifestVersion, Layers: layers}, "", "  ")
+	if layers == nil {
+		layers = []Layer{}
+	}
+	data, err := json.MarshalIndent(manifest{Version: ManifestVersion, Layers: layers, Places: places}, "", "  ")
 	if err != nil {
 		return err
 	}

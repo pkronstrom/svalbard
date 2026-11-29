@@ -15,7 +15,7 @@ function node(tag, className, text) {
 // Each exports attach(maps, api) and adds what it offers through api: panel
 // tabs {id, label, render(panel, maps)}, card actions {label, run(lngLat,
 // feature, maps)}, and taps it wants before the card {(lngLat) => handled}.
-const extensions = ["/pins.js"];
+const extensions = ["/pins.js", "/map-search.js"];
 export const tabs = [];
 export const cardActions = [];
 export const tapHandlers = [];
@@ -633,6 +633,13 @@ function showCard(lngLat, point) {
       features.push({feature:named, archive:maps.base});
     }
   }
+  openCard(lngLat, sections, features);
+}
+
+// openCard pins a card at lngLat: the given sections, the place's
+// coordinates, and the actions other parts offer for it.
+function openCard(lngLat, sections, features) {
+  const map = maps.map;
   const body = node("div", "map-card");
   body.append(...sections);
   const place = node("section", "map-card-place");
@@ -692,6 +699,23 @@ export async function open(params) {
   const at = (params.get("at") || "").split(",").map(Number);
   if (at.length === 3 && at.every(Number.isFinite)) maps.map.jumpTo({center:[at[1], at[0]], zoom:at[2]});
   maps.remember();
+}
+
+// showPlace flies to a found place and opens its card. place has a name and
+// may have kind, area, elevation, source and zoom.
+export function showPlace(lngLat, place) {
+  if (!maps) return;
+  const section = node("section", "feature-details");
+  if (place.source) section.append(node("h2", "", place.source));
+  section.append(node("h3", "", place.name));
+  const list = node("dl");
+  for (const [term, value] of [["Kind", place.kind], ["Area", place.area], ["Also", place.names], ["Elevation", place.elevation != null ? place.elevation + " m" : ""]]) {
+    if (value) list.append(node("dt", "", term), node("dd", "", value));
+  }
+  if (list.childElementCount) section.append(list);
+  maps.map.flyTo({center:[lngLat.lng, lngLat.lat], zoom: place.zoom ?? Math.max(maps.map.getZoom(), 13), duration: 600});
+  const hit = {feature:{properties:{name:place.name, kind:place.kind, area:place.area}}, archive:{config:{name:place.source || "Search"}}};
+  maps.map.once("moveend", () => openCard(lngLat, [section], [hit]));
 }
 
 export function close() {

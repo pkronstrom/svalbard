@@ -14,7 +14,7 @@ func TypeSymbol(t string) string {
 		return "✦"
 	case "binary", "toolchain", "app", "sqlite", "python-package", "python-venv":
 		return "⚙"
-	case "pmtiles", "gpkg":
+	case "pmtiles", "gpkg", "places":
 		return "⊞"
 	case "gguf":
 		return "∿"

@@ -4,6 +4,7 @@ package catalog
 var TypeDirs = map[string]string{
 	"zim":            "zim",
 	"pmtiles":        "maps",
+	"places":         "maps",
 	"pdf":            "books",
 	"epub":           "books",
 	"gguf":           "models",

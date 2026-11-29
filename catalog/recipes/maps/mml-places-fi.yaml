@@ -1,0 +1,27 @@
+id: mml-places-fi
+type: places
+display_group: maps
+tags: [maps, search, places]
+depth: comprehensive
+size_gb: 0.065
+description: "Place-name search for all Finland: about 800 000 towns, villages, lakes, hills, mires and islands in Finnish, Swedish and Sámi, with their kind and municipality (MML)"
+strategy: build
+
+# The National Land Survey's place-name register as one GeoPackage (254 MB,
+# 2020: the newest on the funet mirror), indexed for the Maps view's search.
+# Measured 2026-11-29: 800 602 places, a 65 MB index, built in 5 s.
+build:
+  family: mml-places
+  estimated_download_gb: 0.25
+  assets:
+    - url: https://www.nic.funet.fi/index/geodata/mml/paikannimet/2020/gpkg/Paikannimet.gpkg
+      dest: Paikannimet.gpkg
+      sha256: 2b1c340066adbcdc0f0b4bdc83a07ae17647056ffc71ba6a56b8730de8f77fe1
+
+viewer:
+  name: Place names (MML)
+
+license:
+  id: CC-BY-4.0
+  attribution: "National Land Survey of Finland (Maanmittauslaitos), Place names 2020"
+  url: https://www.maanmittauslaitos.fi/en/opendata-licence-cc40

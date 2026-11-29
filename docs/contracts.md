@@ -97,6 +97,12 @@ here. Read the section for the area you touch before planning a change to it.
   save as a copy. Other writers are not coordinated. Unknown members and properties are kept; a
   file the atlas cannot parse is listed with its problem and never overwritten. Deleting moves the
   file to `workspace/maps/.deleted/` with a timestamp.
+- **Place indexes are SQLite files under `maps/`** listed in `maps.json`'s `places`, each with
+  `meta.schema` 1: `places(id, name, names, kind, area, lat, lon, rank, elevation)`, `kinds`,
+  `areas` and an FTS5 `places_fts` (unicode61, diacritics folded, prefixes 2–4). `rank` grows
+  with the map scale a name belongs on. The runtime opens them read-only, refuses a newer schema,
+  and reopens a file whose size or time changed. Every place source (MML names, later OSM
+  addresses) writes this schema.
 - **A launch may name a route.** The control socket's `open <route>` takes one lowercase word
   (at most 16 letters); the redeemed page opens at `/#<route>`.
 - **One app server, one origin, per app.** `{item_url}` is the item's absolute URL, escaped as a

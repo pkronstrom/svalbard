@@ -146,6 +146,12 @@ func run() error {
 		}
 		return json.NewEncoder(os.Stdout).Encode(results)
 	}
+	// Places subcommand: the Maps view's place search, for scripts and
+	// agents. One place per line: name, kind and municipality, then latitude
+	// and longitude.
+	if len(os.Args) > 1 && os.Args[1] == "places" {
+		return runPlaces(os.Stdout, driveRoot, os.Args[2:])
+	}
 	// Skills subcommand: the same fast path, for an agent that has a shell
 	// and no MCP client.
 	if len(os.Args) > 1 && os.Args[1] == "skills" {

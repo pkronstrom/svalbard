@@ -21,6 +21,7 @@ import (
 
 	"github.com/pkronstrom/svalbard/drive/internal/browse"
 	"github.com/pkronstrom/svalbard/drive/internal/config"
+	"github.com/pkronstrom/svalbard/drive/internal/places"
 	"github.com/pkronstrom/svalbard/drive/internal/search"
 	"github.com/pkronstrom/svalbard/drive/internal/search/engine"
 	"github.com/pkronstrom/svalbard/drive/internal/workspace"
@@ -40,7 +41,10 @@ type dashboard struct {
 	mu        sync.Mutex
 	readingMu sync.Mutex
 	// collectionsMu makes a map collection's version check and write one step.
-	collectionsMu  sync.Mutex
+	collectionsMu sync.Mutex
+	// places opens the place indexes on the first search.
+	places         *places.Searcher
+	placesOnce     sync.Once
 	jobs           map[string]*job
 	workers        sync.WaitGroup
 	wiki           wikiService
@@ -164,6 +168,9 @@ func runDashboard(ctx context.Context, out io.Writer, root string, cfg config.Ru
 		_ = server.Close()
 	}
 	d.kiwix.Close()
+	if d.places != nil {
+		d.places.Close()
+	}
 	d.mu.Lock()
 	d.mu.Unlock() // Synchronize with any launch already entering its critical section.
 	d.workers.Wait()
@@ -226,6 +233,7 @@ func (d *dashboard) handler(host string) http.Handler {
 	})
 	mux.HandleFunc("GET /api/terminal", d.serveTerminal)
 	mux.HandleFunc("GET /api/maps", d.mapLayers)
+	mux.HandleFunc("GET /api/maps/places", d.searchPlaces)
 	mux.HandleFunc("GET /api/maps/collections", d.listCollections)
 	mux.HandleFunc("GET /api/maps/collections/{name}", d.readCollection)
 	mux.HandleFunc("POST /api/maps/collections/{name}", d.saveCollection)

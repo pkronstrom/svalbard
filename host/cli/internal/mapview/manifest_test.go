@@ -47,7 +47,7 @@ func TestSyncWritesTheLayerManifest(t *testing.T) {
 		{ID: "water", Name: "Water posts", Category: "water", Path: "maps/water.pmtiles", Description: "Public water posts.",
 			Style: map[string]map[string]any{"points": {"circle-color": "#1f78b4"}}, Attribution: "HSY", LicenseURL: "https://www.hsy.fi/avoindata"},
 	}
-	if err := Sync(root, layers); err != nil {
+	if err := Sync(root, layers, nil); err != nil {
 		t.Fatal(err)
 	}
 	m := readManifest(t, root)
@@ -67,7 +67,7 @@ func TestSyncLeavesAnUnchangedManifestAlone(t *testing.T) {
 	root := t.TempDir()
 	writeVendorBundle(t, root)
 	layers := []Layer{{ID: "osm", Name: "OSM", Category: "basemap", Path: "maps/osm.pmtiles"}}
-	if err := Sync(root, layers); err != nil {
+	if err := Sync(root, layers, nil); err != nil {
 		t.Fatal(err)
 	}
 	path := filepath.Join(root, ManifestPath)
@@ -75,7 +75,7 @@ func TestSyncLeavesAnUnchangedManifestAlone(t *testing.T) {
 	if err := os.Chtimes(path, past, past); err != nil {
 		t.Fatal(err)
 	}
-	if err := Sync(root, layers); err != nil {
+	if err := Sync(root, layers, nil); err != nil {
 		t.Fatal(err)
 	}
 	if info, err := os.Stat(path); err != nil || !info.ModTime().Equal(past) {
@@ -86,7 +86,7 @@ func TestSyncLeavesAnUnchangedManifestAlone(t *testing.T) {
 func TestSyncRemovesTheManifestWithoutLayers(t *testing.T) {
 	root := t.TempDir()
 	writeFile(t, filepath.Join(root, ManifestPath), "{}")
-	if err := Sync(root, nil); err != nil {
+	if err := Sync(root, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(root, ManifestPath)); !os.IsNotExist(err) {
@@ -95,7 +95,7 @@ func TestSyncRemovesTheManifestWithoutLayers(t *testing.T) {
 }
 
 func TestSyncRequiresTheVendorBundle(t *testing.T) {
-	if err := Sync(t.TempDir(), []Layer{{ID: "osm", Name: "OSM", Path: "maps/osm.pmtiles"}}); err == nil {
+	if err := Sync(t.TempDir(), []Layer{{ID: "osm", Name: "OSM", Path: "maps/osm.pmtiles"}}, nil); err == nil {
 		t.Fatal("expected an error when the MapLibre bundle is missing")
 	}
 }
@@ -111,7 +111,7 @@ func TestSyncRemovesTheOldGeneratedViewer(t *testing.T) {
 	}
 	writeFile(t, filepath.Join(dir, "notes.txt"), "mine")
 	writeFile(t, filepath.Join(dir, "glyphs", "EB Garamond Regular", "mine.txt"), "mine")
-	if err := Sync(root, nil); err != nil {
+	if err := Sync(root, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	for _, rel := range []string{"index.html", "fonts", "glyphs/EB Garamond Regular/0-255.pbf", "glyphs/Plex Mono Regular"} {
@@ -130,10 +130,22 @@ func TestSyncRemovesTheEmptiedViewerFolder(t *testing.T) {
 	root := t.TempDir()
 	writeFile(t, filepath.Join(root, "apps", "map", "index.html"), "old")
 	writeFile(t, filepath.Join(root, "apps", "map", "glyphs", "EB Garamond Italic", "256-511.pbf"), "old")
-	if err := Sync(root, nil); err != nil {
+	if err := Sync(root, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(root, "apps", "map")); !os.IsNotExist(err) {
 		t.Fatalf("apps/map kept: %v", err)
+	}
+}
+
+func TestSyncListsPlaceIndexes(t *testing.T) {
+	root := t.TempDir()
+	places := []Index{{ID: "mml-places-fi", Name: "Place names (MML)", Path: "maps/mml-places-fi.db"}}
+	if err := Sync(root, nil, places); err != nil {
+		t.Fatalf("a place index alone needs no map library: %v", err)
+	}
+	m := readManifest(t, root)
+	if len(m.Places) != 1 || m.Places[0].Path != "maps/mml-places-fi.db" || m.Layers == nil {
+		t.Fatalf("manifest = %+v", m)
 	}
 }

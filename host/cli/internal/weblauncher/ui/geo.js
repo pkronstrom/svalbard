@@ -54,3 +54,41 @@ export function formatTM35(lon, lat) {
   const [east, north] = tm35(lon, lat);
   return "N " + Math.round(north) + "  E " + Math.round(east);
 }
+
+// parseCoordinate reads a typed position as [longitude, latitude], or null:
+// decimal degrees ("60.17, 24.94", "60.17N 24.94E"), degrees and minutes or
+// seconds ("60°10′12″N 24°56′18″E", "60 10.2 N 24 56.3 E"), or ETRS-TM35FIN
+// metres ("N 6672118 E 385611", "6672118 385611"). Latitude comes first
+// unless the letters say otherwise.
+export function parseCoordinate(text) {
+  const clean = text.trim().replace(/,(?=\d)/g, ".").replace(/[;,]/g, " ").replace(/\s+/g, " ");
+  const metres = clean.match(/^(?:([NE])\s*)?(\d{6,7}(?:\.\d+)?)\s+(?:([NE])\s*)?(\d{6,7}(?:\.\d+)?)$/i);
+  if (metres) {
+    let [a, b] = [Number(metres[2]), Number(metres[4])];
+    const first = (metres[1] || metres[3] || "").toUpperCase();
+    if (first === "E" || (!first && a < b)) [a, b] = [b, a];
+    if (a < 6.5e6 || a > 7.9e6 || b < 0 || b > 1e6) return null;
+    const [lon, lat] = lonLat(b, a);
+    return [lon, lat];
+  }
+  // Two plain numbers are decimal degrees, latitude first.
+  const pair = clean.match(/^(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)$/);
+  if (pair) {
+    const lat = Number(pair[1]), lon = Number(pair[2]);
+    return Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? [lon, lat] : null;
+  }
+  const parts = [...clean.matchAll(/(-?\d+(?:\.\d+)?)\s*[°º]?\s*(?:(\d+(?:\.\d+)?)\s*['′]?\s*(?:(\d+(?:\.\d+)?)\s*["″]?)?)?\s*([NSEWnsew])?/g)]
+    .filter(m => m[0].trim());
+  if (parts.length !== 2) return null;
+  const value = m => {
+    const degrees = Number(m[1]), minutes = Number(m[2] || 0), seconds = Number(m[3] || 0);
+    if (minutes >= 60 || seconds >= 60) return NaN;
+    const sign = degrees < 0 || /[SWsw]/.test(m[4] || "") ? -1 : 1;
+    return sign * (Math.abs(degrees) + minutes / 60 + seconds / 3600);
+  };
+  let [first, second] = parts;
+  if (/[EWew]/.test(first[4] || "") || /[NSns]/.test(second[4] || "")) [first, second] = [second, first];
+  const lat = value(first), lon = value(second);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
+  return [lon, lat];
+}
