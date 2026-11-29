@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"github.com/pkronstrom/svalbard/drive/internal/platform"
 )
 
 func Run(ctx context.Context, stdout io.Writer, driveRoot string) error {
@@ -48,14 +50,31 @@ func Prepare(ctx context.Context, driveRoot string) (*exec.Cmd, func(), error) {
 		return nil, nil, err
 	}
 
-	cmd, extraEnv, err := newInteractiveShellCommand(ctx, shellPath, tempDir)
+	// The drive's own programs come first, as ./activate puts them. A shell
+	// that can take values after its startup files gets them again there, so
+	// the user's PATH set-up cannot put the host's copies in front.
+	platformName, err := platform.Detect()
+	if err != nil {
+		cleanup()
+		return nil, nil, err
+	}
+	binDir := filepath.Join(driveRoot, "bin", platformName)
+	values := map[string]string{"DRIVE_ROOT": driveRoot, "SVALBARD_DATA": filepath.Join(driveRoot, "data")}
+	var cmd *exec.Cmd
+	var extraEnv []string
+	if CheckEmbeddedShell(shellPath) == nil {
+		cmd, extraEnv, err = NewInteractiveShellCommandWithEnvironment(ctx, shellPath, tempDir, values, binDir)
+	} else {
+		cmd, extraEnv, err = newInteractiveShellCommand(ctx, shellPath, tempDir)
+	}
 	if err != nil {
 		cleanup()
 		return nil, nil, err
 	}
 	cmd.Env = MergeEnvironment(os.Environ(), map[string]string{
-		"DRIVE_ROOT": driveRoot,
-		"PATH":       tempDir + string(os.PathListSeparator) + os.Getenv("PATH"),
+		"DRIVE_ROOT":    driveRoot,
+		"SVALBARD_DATA": values["SVALBARD_DATA"],
+		"PATH":          strings.Join([]string{tempDir, binDir, os.Getenv("PATH")}, string(os.PathListSeparator)),
 	})
 	cmd.Env = MergeEnvironment(cmd.Env, envMap(extraEnv))
 	return cmd, cleanup, nil

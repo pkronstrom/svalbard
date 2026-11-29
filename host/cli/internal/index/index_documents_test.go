@@ -474,6 +474,7 @@ func TestDocumentTitle(t *testing.T) {
 		{"", "Microsoft Word - notes_v3.docx", "books/m/notes.pdf", "notes"},
 		{"", "untitled", "books/m/workshop/hmmwv-operator.pdf", "hmmwv-operator"},
 		{"", "", "books/m/Timing.PDF", "Timing"},
+		{"", "", "books/WHO_Basic_Emergency_Care.pdf", "WHO Basic Emergency Care"},
 	}
 	for _, tc := range cases {
 		if got := documentTitle(tc.given, tc.own, tc.rel); got != tc.want {

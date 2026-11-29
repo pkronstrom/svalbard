@@ -190,7 +190,10 @@ func PrepareClientLaunchConfig(driveRoot, clientName, hostRoot, baseURL, modelNa
 		// No skill discovery: pi also walks the working folder's parents, so a
 		// host with ~/.agents/skills adds its whole skill list to every prompt
 		// (about 5,000 tokens for 80 skills, more than the Fast tier holds).
-		cfg.Args = []string{"--model", piProvider + "/" + modelName, "--no-skills"}
+		// The same walk made pi ask on every launch whether to trust the
+		// host's project files; the drive's own config is agent-level, so
+		// they are declined without asking.
+		cfg.Args = []string{"--model", piProvider + "/" + modelName, "--no-skills", "--no-approve"}
 		cfg.Env = map[string]string{
 			"HOME":                homeRoot,
 			"XDG_CONFIG_HOME":     configRoot,

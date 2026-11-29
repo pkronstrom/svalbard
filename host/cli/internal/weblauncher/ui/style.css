@@ -257,7 +257,8 @@ select { font: var(--label) var(--mono); }
 .coordinates span { display: block; }
 .coordinates small { display: block; margin-top: 5px; font: var(--caption)/1.5 var(--mono); letter-spacing: .035em; }
 .cover-head hgroup { margin: 0; text-align: center; }
-#masthead { margin: 0; font: 500 clamp(64px, 8.9cqw, 125px)/.94 var(--display); letter-spacing: .065em; text-transform: uppercase; }
+/* The name never breaks mid-word; narrow screens shrink it instead. */
+#masthead { margin: 0; font: 500 clamp(64px, 8.9cqw, 125px)/.94 var(--display); letter-spacing: .065em; text-transform: uppercase; white-space: nowrap; overflow-wrap: normal; }
 .cover-head hgroup p { margin-top: 6px; font: italic clamp(1.28rem, 2.45cqw, 2.4rem)/1.05 var(--serif); letter-spacing: .115em; }
 .survey-mark { justify-self: center; width: min(100%, 20vh, 188px); height: auto; }
 .cover-body { flex: 1; display: grid; grid-template-columns: clamp(206px, 26%, 350px) minmax(0, 1fr); min-height: 345px; margin-block: 6px; }
@@ -677,7 +678,7 @@ body.reader-focus :is(.spine, .sidebar, #crumbs) { display: none; }
   .cover-head { grid-template-columns: minmax(0, 1fr) 70px; min-height: 114px; padding: 14px 0; }
   .cover-head hgroup { text-align: left; }
   .coordinates { display: none; }
-  #masthead { font-size: clamp(2.65rem, 11.6vw, 4.7rem); }
+  #masthead { font-size: clamp(1.6rem, 8.4vw, 4.7rem); }
   .cover-head hgroup p { font-size: clamp(1rem, 3.8vw, 1.45rem); letter-spacing: .045em; }
   .survey-mark { justify-self: end; }
   .cover-foot { order: 1; flex-wrap: wrap; gap: 7px; margin-top: 4px; border-top: 0; border-bottom: 1px solid var(--rule); }

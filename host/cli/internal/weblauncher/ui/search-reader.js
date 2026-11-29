@@ -12,7 +12,8 @@ function searchResult(item, position) {
     history.pushState({query:shownQuery,position,fromSearch:true},"",title.hash);
     window.scrollTo(0,0);renderRoute();
   };
-  row.append(title, node("p", "quiet", item.label));
+  // The catalogue's name for the source, not its file name.
+  row.append(title, node("p", "quiet", owner ? displayTitle(owner) : item.label));
   if (item.snippet) row.append(node("p", "", item.snippet));
   return row;
 }

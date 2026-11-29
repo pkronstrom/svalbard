@@ -87,7 +87,7 @@ func TestPrepareClientLaunchConfigForPi(t *testing.T) {
 		t.Fatalf("PrepareClientLaunchConfig() error = %v", err)
 	}
 	// The host's own skills stay out of the prompt (--no-skills).
-	if want := []string{"--model", "svalbard/qwen", "--no-skills"}; !reflect.DeepEqual(cfg.Args, want) {
+	if want := []string{"--model", "svalbard/qwen", "--no-skills", "--no-approve"}; !reflect.DeepEqual(cfg.Args, want) {
 		t.Fatalf("Args = %v, want %v", cfg.Args, want)
 	}
 	piDir := cfg.Env["PI_CODING_AGENT_DIR"]

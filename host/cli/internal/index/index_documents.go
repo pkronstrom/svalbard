@@ -507,7 +507,8 @@ func unwrapPathError(err error) string {
 var titleFileSuffixRe = regexp.MustCompile(`(?i)\.(pdf|docx?|indd|qxd|dvi|tex|pptx?|pages|odt)$`)
 
 // documentTitle picks the title a document is cited by: the one given in the
-// collection file, else the file's own, else the file name. Many PDFs carry
+// collection file, else the file's own, else the file name with spaces for
+// its underscores (WHO_Basic_Emergency_Care.pdf). Many PDFs carry
 // the name of the file they were exported from as their title; that is no
 // better than the name on the vault.
 func documentTitle(given, own, rel string) string {
@@ -519,7 +520,7 @@ func documentTitle(given, own, rel string) string {
 		return own
 	}
 	base := path.Base(rel)
-	return strings.TrimSuffix(base, path.Ext(base))
+	return strings.ReplaceAll(strings.TrimSuffix(base, path.Ext(base)), "_", " ")
 }
 
 // documentArticles builds one article per part. The title carries the

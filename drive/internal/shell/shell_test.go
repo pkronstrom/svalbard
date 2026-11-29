@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/pkronstrom/svalbard/drive/internal/platform"
 )
 
 func TestNewInteractiveShellCommandForFish(t *testing.T) {
@@ -107,5 +109,28 @@ func TestEmbeddedFishEnvironmentUsesFishSyntax(t *testing.T) {
 	text := string(data)
 	if !strings.Contains(text, "set -gx DRIVE_ROOT") || !strings.Contains(text, "set -gx PATH") || strings.Contains(text, "export DRIVE_ROOT") {
 		t.Fatalf("fish after-RC environment = %q", text)
+	}
+}
+
+// The sb shell finds the drive's own programs first, as ./activate does.
+func TestPreparePutsTheDrivesProgramsOnPath(t *testing.T) {
+	platformName, err := platform.Detect()
+	if err != nil {
+		t.Skip(err)
+	}
+	t.Setenv("SHELL", "/bin/sh")
+	driveRoot := t.TempDir()
+	cmd, cleanup, err := Prepare(context.Background(), driveRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cleanup()
+	env := envMap(cmd.Env)
+	dirs := filepath.SplitList(env["PATH"])
+	if len(dirs) < 2 || dirs[1] != filepath.Join(driveRoot, "bin", platformName) {
+		t.Errorf("PATH = %s, want the sb launcher then %s first", env["PATH"], filepath.Join(driveRoot, "bin", platformName))
+	}
+	if env["SVALBARD_DATA"] != filepath.Join(driveRoot, "data") {
+		t.Errorf("SVALBARD_DATA = %q", env["SVALBARD_DATA"])
 	}
 }

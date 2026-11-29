@@ -2,13 +2,26 @@ package browser
 
 import (
 	"fmt"
+	"os"
 	"os/exec"
 	"runtime"
 	"strings"
 	"time"
 )
 
+// fromEnv is the program named by BROWSER, as on most Unix systems, given
+// target. Tests and other desktops use it to choose what opens pages.
+func fromEnv(target string) *exec.Cmd {
+	if program := os.Getenv("BROWSER"); program != "" {
+		return exec.Command(program, target)
+	}
+	return nil
+}
+
 func Open(url string) error {
+	if cmd := fromEnv(url); cmd != nil {
+		return cmd.Start()
+	}
 	var cmd *exec.Cmd
 	switch runtime.GOOS {
 	case "darwin":
@@ -24,9 +37,10 @@ func Open(url string) error {
 // OpenFile opens a local HTML browser handoff and catches immediate opener
 // errors. On Linux an opener can stay attached to a healthy browser.
 func OpenFile(path string) error {
-	var cmd *exec.Cmd
-	switch runtime.GOOS {
-	case "darwin":
+	cmd := fromEnv(path)
+	switch {
+	case cmd != nil:
+	case runtime.GOOS == "darwin":
 		// An editor may own .html even when a browser owns HTTP.
 		script := `ObjC.import("AppKit"); ObjC.unwrap($.NSWorkspace.sharedWorkspace.URLForApplicationToOpenURL($.NSURL.URLWithString("http://127.0.0.1")).path)`
 		app, err := exec.Command("/usr/bin/osascript", "-l", "JavaScript", "-e", script).Output()
@@ -34,7 +48,7 @@ func OpenFile(path string) error {
 			return fmt.Errorf("could not locate the default HTTP browser")
 		}
 		cmd = exec.Command("/usr/bin/open", "-a", strings.TrimSpace(string(app)), path)
-	case "linux":
+	case runtime.GOOS == "linux":
 		cmd = exec.Command("xdg-open", path)
 	default:
 		return fmt.Errorf("unsupported browser platform %s", runtime.GOOS)
