@@ -62,7 +62,19 @@ You don't pick from 300 items by hand. **Presets** bundle them by drive size, fr
 
 ## Ask the drive
 
-The assistant runs on your own computer and answers from what is on the drive. It searches the archives and your documents, reads the pages it finds and names them. Check those pages before you act on an answer: a small local model can misread one.
+The assistant runs on your own computer and answers from what is on the drive. It searches the archives and your documents, reads the pages it finds and names them, so you can check an answer against its source before you act on it.
+
+Say a storm took out the water and power for three days, the tap water has just come back brown, and there is no way to look up a boil notice. This is the drive's small local model (Qwen3.5 4B in pi, on a laptop with no network), with its answer shortened:
+
+> **You:** The tap water just came back brown and smells odd. How do I make it safe to drink with what's in the house? Search the drive first and tell me which pages you used.
+>
+> **Assistant:** Flush your pipes. Turn on the faucet at the highest point in your home first to let air into the plumbing, then run water from the lowest faucet until it runs clear. If the water remains brown or smelly, bring it to a rolling boil for at least 1 full minute, or use liquid household bleach that is 5.25–8.25% chlorine, without perfumes or dyes: 5 drops for 1 quart (1 liter), ¼ teaspoon for 1 gallon. Mix thoroughly and let it stand for at least 60 minutes. […]
+>
+> **Pages used:** DOH Pub 821-031 (Washington State Dept. of Health), water treatment guidelines with bleach dosage table. […]
+
+The dose table matches the Department of Health page in the post-disaster guides. Two other lines don't: the answer gives four drops per gallon for stored water where the page says two, and it guesses why no boil notice was issued. A small model misreads pages now and then, which is why it names them.
+
+Other questions a typical drive answers:
 
 > Car won't start. Old Toyota, petrol engine, the starter just clicks.
 
@@ -73,15 +85,6 @@ The assistant runs on your own computer and answers from what is on the drive. I
 > What tyre pressure does the manual for my 2012 Corolla give for a full load?
 
 The last question needs your car's manual on the drive: add it as one of [your own documents](#your-own-documents). The first-aid material is reference, not medical advice.
-
-Here a local Qwen3.5 4B model was asked how paper is made and how CARDIAC, a computer made of cardboard, works. It searched Wikiciv and Permacomputing, read both articles, and saved an interactive page that cites them.
-
-<table>
-  <tr>
-    <td width="50%"><img src="docs/images/open-webui-make-a-page.webp" alt="Open WebUI showing Qwen searching the vault, reading archived articles and writing an HTML page."></td>
-    <td width="50%"><img src="docs/images/offline-paper-visualization.webp" alt="The generated page opened as a local HTML file."></td>
-  </tr>
-</table>
 
 ## Make something
 
@@ -110,6 +113,12 @@ Download the host binary for your Mac or Linux computer from [Releases](https://
 3. **Apply while online.** Let the downloads and indexing finish. The drive keeps both your selections and a record of what was installed, so you can reopen it later to update or change its contents.
 
 <img src="docs/images/demo.gif" alt="Terminal setup wizard for choosing a vault and its contents" width="100%">
+
+### Or in the browser
+
+`svalbard launch` opens the Assembly Room, the same steps as a page on your computer. Search the whole catalogue, read what each recipe is, what it needs, its license and its size before you tick it, and see whether the selection fits. Nothing is written until you review it. Downloads run in the background with a bar for each item, and later the same page updates an existing drive, adds and removes items, and saves a selection to apply another time.
+
+<img src="docs/images/assembly-recipes.webp" alt="The Assembly Room's recipe page for a new Explorer vault: a search for 'water' lists matching recipes grouped by collection, with Water sourcing, purification, and safety reference opened to show its kind, the kiwix-serve it needs, the editions that include it, its license and size." width="100%">
 
 ### Use it offline
 
