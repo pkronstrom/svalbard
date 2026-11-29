@@ -87,12 +87,17 @@ func TestUpdateSwapsInTheNewCopyAndRecordsItsHash(t *testing.T) {
 
 func TestUpdateToANewFilenameRemovesTheOldFile(t *testing.T) {
 	root, m := installV1(t, "")
+	if _, err := os.Stat(filepath.Join(root, "zim", "v1.zim.download.json")); err != nil {
+		t.Fatalf("install left no download record: %v", err)
+	}
 	useMockHTTPResponses(t, map[string]string{"/v2.zim": "version two"})
 	if err := Run(context.Background(), root, &m, planner.Plan{ToUpdate: []string{"item"}}, zimCatalog(t, "http://example.test/v2.zim", "")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(root, "zim", "v1.zim")); !os.IsNotExist(err) {
-		t.Errorf("old file still present: %v", err)
+	for _, old := range []string{"v1.zim", "v1.zim.download.json"} {
+		if _, err := os.Stat(filepath.Join(root, "zim", old)); !os.IsNotExist(err) {
+			t.Errorf("old %s still present: %v", old, err)
+		}
 	}
 	if got := read(t, filepath.Join(root, "zim", "v2.zim")); got != "version two" || m.Realized.Entries[0].RelativePath != "zim/v2.zim" || len(m.Realized.Entries) != 1 {
 		t.Errorf("content = %q, entries = %+v", got, m.Realized.Entries)

@@ -36,16 +36,20 @@ func CacheDirs() []string {
 	return dirs
 }
 
-// FindInCache searches dirs recursively for a non-empty file whose basename
-// equals filename, returning the first match.
+// FindInCache searches dirs recursively for a non-empty file whose path ends
+// in filename, returning the first match. filename is a base name, or a
+// slash-separated tail such as bin/macos-arm64/jq for a file a vault keeps
+// under another name than its download's.
 func FindInCache(dirs []string, filename string) (string, bool) {
+	tail := string(filepath.Separator) + filepath.FromSlash(filename)
+	base := filepath.Base(filepath.FromSlash(filename))
 	for _, dir := range dirs {
 		var found string
 		_ = filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
 			if err != nil {
 				return nil // unreadable entry — skip, keep walking
 			}
-			if !d.IsDir() && d.Name() == filename {
+			if !d.IsDir() && d.Name() == base && strings.HasSuffix(path, tail) {
 				if info, statErr := d.Info(); statErr == nil && info.Size() > 0 {
 					found = path
 					return filepath.SkipAll

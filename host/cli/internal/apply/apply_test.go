@@ -971,3 +971,35 @@ func TestEmptyHostPlatformsFetchesOnce(t *testing.T) {
 		t.Fatalf("entries = %+v, want one", entries)
 	}
 }
+
+// A bare binary is kept under its recipe id, so another vault's copy is found
+// at bin/<platform>/<id> rather than under the download's name.
+func TestBareBinaryIsReusedFromAnotherVault(t *testing.T) {
+	useMockHTTPResponses(t, map[string]string{})
+	body := "cached tool"
+	sum := sha256.Sum256([]byte(body))
+	recipeYAML := "id: tool\ntype: binary\nstrategy: download\nplatforms:\n  linux-x86_64: http://example.test/tool-linux-amd64\n" +
+		"platform_sha256:\n  linux-x86_64: " + hex.EncodeToString(sum[:]) + "\n"
+	cat, err := catalog.LoadFromFS(fstest.MapFS{"tool.yaml": &fstest.MapFile{Data: []byte(recipeYAML)}}, fstest.MapFS{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	other := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(other, "bin", "linux-x86_64"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(other, "bin", "linux-x86_64", "tool"), []byte(body), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("SVALBARD_CACHE_DIRS", other)
+	root := t.TempDir()
+	m := manifest.New("test")
+	m.Desired.Items = []string{"tool"}
+	m.Desired.Options.HostPlatforms = []string{"linux-x86_64"}
+	if err := Run(context.Background(), root, &m, planner.Plan{ToDownload: []string{"tool"}}, cat); err != nil {
+		t.Fatalf("apply fetched instead of reusing the other vault's copy: %v", err)
+	}
+	if got := read(t, filepath.Join(root, "bin", "linux-x86_64", "tool")); got != body {
+		t.Fatalf("installed %q", got)
+	}
+}

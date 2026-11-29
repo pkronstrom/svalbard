@@ -52,6 +52,17 @@ func TestFindInCache(t *testing.T) {
 	if _, ok := FindInCache([]string{root}, "missing.gguf"); ok {
 		t.Error("missing file should not match")
 	}
+	// A path matches by its last parts: a vault's bin/<platform>/jq, never
+	// another platform's.
+	jq := filepath.Join(root, "vault", "bin", "macos-arm64", "jq")
+	os.MkdirAll(filepath.Dir(jq), 0o755)
+	os.WriteFile(jq, []byte("jq"), 0o755)
+	if got, ok := FindInCache([]string{root}, "bin/macos-arm64/jq"); !ok || got != jq {
+		t.Errorf("FindInCache by path = %q,%v, want %q", got, ok, jq)
+	}
+	if _, ok := FindInCache([]string{root}, "bin/linux-arm64/jq"); ok {
+		t.Error("another platform's jq matched")
+	}
 }
 
 func TestReuseFromCacheSizeMatch(t *testing.T) {

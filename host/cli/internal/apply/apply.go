@@ -603,6 +603,10 @@ func (s updateSwap) run(root, id string, job func() downloadResult) downloadResu
 		if err := os.RemoveAll(bintree.UnpackedDir(path) + asideSuffix); err != nil {
 			slog.Warn("removing the previous unpacked tree", "id", id, "error", err)
 		}
+		// A file the new copy does not replace keeps no download record.
+		if !slices.ContainsFunc(result.entries, func(n manifest.RealizedEntry) bool { return n.RelativePath == e.RelativePath }) {
+			os.Remove(path + ".download.json")
+		}
 	}
 	if id == "web-launcher" && len(old) > 0 {
 		if err := weblauncher.CleanBundle(root); err != nil {
@@ -931,7 +935,13 @@ func fetchAndRecordAt(ctx context.Context, root, id string, recipe catalog.Item,
 	}
 	destPath := filepath.Join(root, typeDir, filename)
 
-	result, err := fetchFile(ctx, id, dlURL, destPath, cacheName, recipe.SHA256, onProgress)
+	var alsoCachedAs []string
+	if bareBinary {
+		// Stored under the recipe id, so another vault holds it as
+		// bin/<platform>/<id>, not under the download's name.
+		alsoCachedAs = append(alsoCachedAs, filepath.ToSlash(filepath.Join(typeDir, filename)))
+	}
+	result, err := fetchFile(ctx, id, dlURL, destPath, cacheName, recipe.SHA256, onProgress, alsoCachedAs...)
 	if err != nil {
 		return manifest.RealizedEntry{}, err
 	}
@@ -969,10 +979,17 @@ func fetchAndRecordAt(ctx context.Context, root, id string, recipe catalog.Item,
 }
 
 // fetchFile downloads dlURL to destPath, reusing a locally cached copy
-// (SVALBARD_CACHE_DIRS) when one matches filename.
-func fetchFile(ctx context.Context, id, dlURL, destPath, filename, sha256 string, onProgress downloader.ProgressFunc) (downloader.Result, error) {
+// (SVALBARD_CACHE_DIRS) when one matches filename, or else one of
+// alsoCachedAs: the vault paths a copy may be kept under.
+func fetchFile(ctx context.Context, id, dlURL, destPath, filename, sha256 string, onProgress downloader.ProgressFunc, alsoCachedAs ...string) (downloader.Result, error) {
 	if dirs := downloader.CacheDirs(); len(dirs) > 0 {
-		if cached, ok := downloader.FindInCache(dirs, filename); ok {
+		cached, ok := downloader.FindInCache(dirs, filename)
+		for _, name := range alsoCachedAs {
+			if !ok {
+				cached, ok = downloader.FindInCache(dirs, name)
+			}
+		}
+		if ok {
 			res, used, err := downloader.ReuseFromCacheWithSHA256(ctx, cached, dlURL, destPath, sha256, onProgress)
 			if err != nil {
 				return downloader.Result{}, fmt.Errorf("reusing cached %s: %w", id, err)
