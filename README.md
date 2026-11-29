@@ -108,17 +108,19 @@ Download the host binary for your Mac or Linux computer from [Releases](https://
 
 ### Prepare the drive
 
-1. **Choose a destination.** Run `svalbard init` to open the guided setup. Pick a folder or mounted drive and the platforms you'll use it on. A USB stick works best formatted as exFAT with small (4 KB) clusters; `init` warns when a stick uses large ones.
-2. **Choose the contents.** Start with a preset for your drive's size, review it, then add or remove items. To ask questions, add Open WebUI and a model that fits your computer's memory; Qwen3.5 4B runs on an 8 GB machine.
-3. **Apply while online.** Let the downloads and indexing finish. The drive keeps both your selections and a record of what was installed, so you can reopen it later to update or change its contents.
+Run `svalbard launch`. It opens the Assembly Room, a page on your computer for building and keeping drives.
 
-<img src="docs/images/demo.gif" alt="Terminal setup wizard for choosing a vault and its contents" width="100%">
-
-### Or in the browser
-
-`svalbard launch` opens the Assembly Room, the same steps as a page on your computer. Search the whole catalogue, read what each recipe is, what it needs, its license and its size before you tick it, and see whether the selection fits. Nothing is written until you review it. Downloads run in the background with a bar for each item, and later the same page updates an existing drive, adds and removes items, and saves a selection to apply another time.
+1. **Choose a destination.** Pick a mounted drive or a folder, and the computers you'll use it on. A USB stick works best formatted as exFAT with small (4 KB) clusters.
+2. **Choose the contents.** Start from the edition for your drive's size, then search the catalogue and add or remove recipes. Each one says what it is, what it needs, its license and its size before you tick it, and the page shows whether the selection fits. To ask questions, add Open WebUI and a model that fits your computer's memory; Qwen3.5 4B runs on an 8 GB machine.
+3. **Create and download while online.** Nothing is written until you review it. Downloads run in the background with a bar for each item, then the drive is indexed for search. The drive keeps your selection and a record of what was installed, so you can open it again later to update it, add or remove items, or save a selection to apply another time.
 
 <img src="docs/images/assembly-recipes.webp" alt="The Assembly Room's recipe page for a new Explorer vault: a search for 'water' lists matching recipes grouped by collection, with Water sourcing, purification, and safety reference opened to show its kind, the kiwix-serve it needs, the editions that include it, its license and size." width="100%">
+
+### Or in the terminal
+
+`svalbard init` walks the same steps as a guided setup in the terminal, and `svalbard` alone opens a dashboard for an existing drive. `svalbard add`, `remove`, `plan`, `apply` and `update` do each step on its own, for scripts.
+
+<img src="docs/images/demo.gif" alt="Terminal setup wizard for choosing a vault and its contents" width="100%">
 
 ### Use it offline
 
