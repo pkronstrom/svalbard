@@ -13,6 +13,7 @@ import (
 	"github.com/pkronstrom/svalbard/host/cli/internal/catalog"
 	"github.com/pkronstrom/svalbard/host/cli/internal/manifest"
 	"github.com/pkronstrom/svalbard/host/cli/internal/planner"
+	"github.com/pkronstrom/svalbard/host/cli/internal/vaultlock"
 	"github.com/pkronstrom/svalbard/host/cli/internal/volumes"
 	"github.com/pkronstrom/svalbard/lib/tui"
 )
@@ -88,7 +89,7 @@ func AvailableUpdates(cat *catalog.Catalog, m manifest.Manifest) []PlanItem {
 // with replace it is deleted first, for vaults without room for both.
 func UpdateVault(ctx context.Context, root string, cat *catalog.Catalog, ids []string, replace bool, onProgress ...apply.ProgressFunc) error {
 	slog.Info("update vault", "root", root, "ids", ids, "replace", replace)
-	ctx, release, err := LockVault(ctx, root)
+	ctx, release, err := vaultlock.Lock(ctx, root)
 	if err != nil {
 		return err
 	}
@@ -174,7 +175,7 @@ func installedAsRecipe(recipe catalog.Item, entries []manifest.RealizedEntry) bo
 // such item when ids is empty. An item whose recipe pins a checksum that the
 // installed file does not have is returned in differing and left unknown.
 func MarkCurrent(ctx context.Context, root string, cat *catalog.Catalog, ids []string) (marked, differing []string, err error) {
-	_, release, err := LockVault(ctx, root)
+	_, release, err := vaultlock.Lock(ctx, root)
 	if err != nil {
 		return nil, nil, err
 	}

@@ -2,6 +2,7 @@ package wizard
 
 import (
 	"context"
+
 	"github.com/pkronstrom/svalbard/lib/tui"
 )
 

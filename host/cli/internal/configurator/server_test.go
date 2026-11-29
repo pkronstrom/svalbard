@@ -3,8 +3,6 @@ package configurator
 import (
 	"context"
 	"encoding/json"
-	"github.com/pkronstrom/svalbard/host/cli/internal/volumes"
-	"github.com/pkronstrom/svalbard/lib/bintree"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -18,6 +16,8 @@ import (
 
 	"github.com/pkronstrom/svalbard/host/cli/internal/commands"
 	"github.com/pkronstrom/svalbard/host/cli/internal/manifest"
+	"github.com/pkronstrom/svalbard/host/cli/internal/volumes"
+	"github.com/pkronstrom/svalbard/lib/bintree"
 )
 
 const testKey = "test-session-key"

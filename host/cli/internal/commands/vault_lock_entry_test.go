@@ -9,7 +9,9 @@ import (
 	"testing"
 
 	"github.com/pkronstrom/svalbard/host/cli/internal/catalog"
+	"github.com/pkronstrom/svalbard/host/cli/internal/index"
 	"github.com/pkronstrom/svalbard/host/cli/internal/manifest"
+	"github.com/pkronstrom/svalbard/host/cli/internal/vaultlock"
 )
 
 // TestEntryPointsHonourVaultLock calls each command that changes a vault
@@ -42,13 +44,13 @@ func TestEntryPointsHonourVaultLock(t *testing.T) {
 			return err
 		}},
 		{"keyword index", func(ctx context.Context, root string) error {
-			return IndexVaultContext(ctx, root, false, io.Discard, nil)
+			return index.IndexVaultContext(ctx, root, false, io.Discard, nil)
 		}},
 		{"semantic index", func(ctx context.Context, root string) error {
-			return IndexSemanticSelected(ctx, root, false, io.Discard, nil, nil, "")
+			return index.IndexSemanticSelected(ctx, root, false, io.Discard, nil, nil, "")
 		}},
 		{"configured index", func(ctx context.Context, root string) error {
-			return RunConfiguredIndex(ctx, root, "keyword", io.Discard, nil, nil)
+			return index.RunConfiguredIndex(ctx, root, "keyword", io.Discard, nil, nil)
 		}},
 	}
 	for _, tc := range cases {
@@ -57,17 +59,17 @@ func TestEntryPointsHonourVaultLock(t *testing.T) {
 			if err := manifest.Save(filepath.Join(root, "manifest.yaml"), manifest.New("vault")); err != nil {
 				t.Fatal(err)
 			}
-			holder, release, err := LockVault(context.Background(), root)
+			holder, release, err := vaultlock.Lock(context.Background(), root)
 			if err != nil {
 				t.Fatal(err)
 			}
 			defer release()
-			if err := tc.run(context.Background(), root); !errors.Is(err, ErrVaultBusy) {
-				t.Fatalf("while locked elsewhere: got %v, want ErrVaultBusy", err)
+			if err := tc.run(context.Background(), root); !errors.Is(err, vaultlock.ErrBusy) {
+				t.Fatalf("while locked elsewhere: got %v, want vaultlock.ErrBusy", err)
 			}
 			ctx, cancel := context.WithCancel(holder)
 			cancel() // the holder may proceed; stop long work before it starts
-			if err := tc.run(ctx, root); errors.Is(err, ErrVaultBusy) {
+			if err := tc.run(ctx, root); errors.Is(err, vaultlock.ErrBusy) {
 				t.Fatalf("with the holder's context: %v", err)
 			}
 		})
@@ -76,14 +78,14 @@ func TestEntryPointsHonourVaultLock(t *testing.T) {
 
 func TestInitHonoursVaultLock(t *testing.T) {
 	path := t.TempDir()
-	_, release, err := LockVault(context.Background(), path)
+	_, release, err := vaultlock.Lock(context.Background(), path)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer release()
 	err = InitVaultWithOptions(context.Background(), path, []string{"a"}, "", "", nil)
-	if !errors.Is(err, ErrVaultBusy) {
-		t.Fatalf("init while locked: got %v, want ErrVaultBusy", err)
+	if !errors.Is(err, vaultlock.ErrBusy) {
+		t.Fatalf("init while locked: got %v, want vaultlock.ErrBusy", err)
 	}
 	if _, statErr := os.Stat(filepath.Join(path, "manifest.yaml")); !os.IsNotExist(statErr) {
 		t.Fatal("init wrote a manifest while the vault was locked")

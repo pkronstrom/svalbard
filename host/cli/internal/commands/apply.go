@@ -8,13 +8,14 @@ import (
 	"github.com/pkronstrom/svalbard/host/cli/internal/apply"
 	"github.com/pkronstrom/svalbard/host/cli/internal/catalog"
 	"github.com/pkronstrom/svalbard/host/cli/internal/manifest"
+	"github.com/pkronstrom/svalbard/host/cli/internal/vaultlock"
 )
 
 // ApplyVault loads the manifest, builds a reconciliation plan, executes it,
 // and saves the updated manifest back to disk.
 func ApplyVault(ctx context.Context, root string, cat *catalog.Catalog, onProgress ...apply.ProgressFunc) error {
 	slog.Info("apply vault", "root", root)
-	ctx, release, err := LockVault(ctx, root)
+	ctx, release, err := vaultlock.Lock(ctx, root)
 	if err != nil {
 		return err
 	}

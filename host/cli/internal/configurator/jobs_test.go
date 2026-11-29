@@ -6,8 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/pkronstrom/svalbard/host/cli/internal/manifest"
-	"github.com/pkronstrom/svalbard/host/cli/internal/volumes"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -21,6 +19,9 @@ import (
 
 	"github.com/pkronstrom/svalbard/host/cli/internal/apply"
 	"github.com/pkronstrom/svalbard/host/cli/internal/commands"
+	"github.com/pkronstrom/svalbard/host/cli/internal/manifest"
+	"github.com/pkronstrom/svalbard/host/cli/internal/vaultlock"
+	"github.com/pkronstrom/svalbard/host/cli/internal/volumes"
 )
 
 func waitState(t *testing.T, r *Runner, root, want string) JobView {
@@ -93,9 +94,9 @@ func TestRunnerCancels(t *testing.T) {
 func TestRunnerReportsAnotherWindow(t *testing.T) {
 	r := NewRunner()
 	root := t.TempDir()
-	r.Start("apply", root, func(context.Context, func(Event)) error { return commands.ErrVaultBusy })
+	r.Start("apply", root, func(context.Context, func(Event)) error { return vaultlock.ErrBusy })
 	job := waitState(t, r, root, "failed")
-	if job.Err != commands.ErrVaultBusy.Error() {
+	if job.Err != vaultlock.ErrBusy.Error() {
 		t.Fatalf("error %q", job.Err)
 	}
 }
@@ -222,7 +223,7 @@ func TestReplacedVaultKeepsItsDraft(t *testing.T) {
 
 func TestApplyOnAVaultLockedElsewhereIsRefusedAtOnce(t *testing.T) {
 	deps := testDeps(vaultWith("zim-wikem"))
-	deps.Lock = func(context.Context, string) (context.Context, func(), error) { return nil, nil, commands.ErrVaultBusy }
+	deps.Lock = func(context.Context, string) (context.Context, func(), error) { return nil, nil, vaultlock.ErrBusy }
 	deps.Sync = func(context.Context, string, []string, apply.ProgressFunc, commands.IndexReport) error {
 		t.Error("apply ran on a vault locked elsewhere")
 		return nil

@@ -2,15 +2,14 @@ package inspect_test
 
 import (
 	"database/sql"
-	"github.com/pkronstrom/svalbard/lib/tui"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	_ "github.com/ncruces/go-sqlite3/driver"
-
 	"github.com/pkronstrom/svalbard/drive/internal/inspect"
+	"github.com/pkronstrom/svalbard/lib/tui"
 )
 
 func TestSourcesReturnsZIMAndSQLiteFiles(t *testing.T) {

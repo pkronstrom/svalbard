@@ -3,7 +3,6 @@ package commands
 import (
 	"context"
 	"errors"
-	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -12,6 +11,7 @@ import (
 	"github.com/pkronstrom/svalbard/host/cli/internal/apply"
 	"github.com/pkronstrom/svalbard/host/cli/internal/catalog"
 	"github.com/pkronstrom/svalbard/host/cli/internal/manifest"
+	"github.com/pkronstrom/svalbard/host/cli/internal/vaultlock"
 )
 
 func syncVault(t *testing.T) (string, *catalog.Catalog) {
@@ -29,7 +29,7 @@ func TestSyncVaultHoldsOneLockSpan(t *testing.T) {
 	var updated []string
 	old := updateVault
 	updateVault = func(ctx context.Context, root string, _ *catalog.Catalog, ids []string, _ bool, _ ...apply.ProgressFunc) error {
-		if _, _, err := LockVault(context.Background(), root); !errors.Is(err, ErrVaultBusy) {
+		if _, _, err := vaultlock.Lock(context.Background(), root); !errors.Is(err, vaultlock.ErrBusy) {
 			t.Errorf("update ran without the vault lock: %v", err)
 		}
 		updated = ids
@@ -37,13 +37,13 @@ func TestSyncVaultHoldsOneLockSpan(t *testing.T) {
 	}
 	t.Cleanup(func() { updateVault = old })
 	indexed := false
-	withConfiguredIndexSeams(t, func(ctx context.Context, root string, _ bool, _ io.Writer, _ func(IndexProgress)) error {
+	withIndexer(t, func(ctx context.Context, root string) error {
 		indexed = true
-		if _, _, err := LockVault(context.Background(), root); !errors.Is(err, ErrVaultBusy) {
+		if _, _, err := vaultlock.Lock(context.Background(), root); !errors.Is(err, vaultlock.ErrBusy) {
 			t.Errorf("indexing ran without the vault lock: %v", err)
 		}
 		return nil
-	}, nil)
+	})
 	if err := SyncVault(context.Background(), root, cat, []string{"kiwix-serve"}, nil, IndexReport{}); err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +60,7 @@ func TestSyncVaultSkipsUpdateWithoutIds(t *testing.T) {
 		return nil
 	}
 	t.Cleanup(func() { updateVault = old })
-	withConfiguredIndexSeams(t, func(context.Context, string, bool, io.Writer, func(IndexProgress)) error { return nil }, nil)
+	withIndexer(t, func(context.Context, string) error { return nil })
 	if err := SyncVault(context.Background(), root, cat, nil, nil, IndexReport{}); err != nil {
 		t.Fatal(err)
 	}

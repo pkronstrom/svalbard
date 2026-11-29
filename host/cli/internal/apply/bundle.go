@@ -8,7 +8,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"github.com/pkronstrom/svalbard/lib/bintree"
 	"io"
 	"io/fs"
 	"os"
@@ -22,6 +21,7 @@ import (
 	"github.com/pkronstrom/svalbard/host/cli/internal/catalog"
 	"github.com/pkronstrom/svalbard/host/cli/internal/downloader"
 	"github.com/pkronstrom/svalbard/host/cli/internal/manifest"
+	"github.com/pkronstrom/svalbard/lib/bintree"
 )
 
 // assembleBundle downloads each pinned source of a recipe's bundle, checks its

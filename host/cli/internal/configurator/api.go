@@ -6,7 +6,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"github.com/pkronstrom/svalbard/lib/bintree"
 	"maps"
 	"net/http"
 	"os"
@@ -17,6 +16,7 @@ import (
 	"github.com/pkronstrom/svalbard/host/cli/internal/commands"
 	"github.com/pkronstrom/svalbard/host/cli/internal/manifest"
 	"github.com/pkronstrom/svalbard/host/cli/internal/volumes"
+	"github.com/pkronstrom/svalbard/lib/bintree"
 )
 
 func (s *Server) routes(mux *http.ServeMux) {

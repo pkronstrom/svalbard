@@ -4,10 +4,11 @@ import (
 	"archive/tar"
 	"bytes"
 	"compress/gzip"
-	"github.com/pkronstrom/svalbard/lib/bintree"
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/pkronstrom/svalbard/lib/bintree"
 )
 
 type tarEntry struct {

@@ -2,7 +2,6 @@ package commands
 
 import (
 	"fmt"
-	"github.com/pkronstrom/svalbard/lib/tui"
 	"io"
 	"slices"
 	"strings"
@@ -10,6 +9,7 @@ import (
 
 	"github.com/pkronstrom/svalbard/host/cli/internal/catalog"
 	"github.com/pkronstrom/svalbard/host/cli/internal/manifest"
+	"github.com/pkronstrom/svalbard/lib/tui"
 )
 
 // StatusItem is one desired item and whether the vault holds it yet.

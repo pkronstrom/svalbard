@@ -2,7 +2,6 @@ package inspect
 
 import (
 	"database/sql"
-	"github.com/pkronstrom/svalbard/lib/tui"
 	"os"
 	"path/filepath"
 	"sort"
@@ -10,6 +9,7 @@ import (
 
 	_ "github.com/ncruces/go-sqlite3/driver"
 	"github.com/pkronstrom/svalbard/drive/internal/sqlitefts"
+	"github.com/pkronstrom/svalbard/lib/tui"
 )
 
 // SourceInfo describes a single content source on the drive.

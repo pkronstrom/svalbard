@@ -3,7 +3,6 @@ package builder
 import (
 	"context"
 	"fmt"
-	"github.com/pkronstrom/svalbard/lib/bintree"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -12,6 +11,7 @@ import (
 
 	"github.com/pkronstrom/svalbard/host/cli/internal/catalog"
 	"github.com/pkronstrom/svalbard/host/cli/internal/manifest"
+	"github.com/pkronstrom/svalbard/lib/bintree"
 )
 
 // pythonTarget maps a svalbard platform to what uv needs to provision it

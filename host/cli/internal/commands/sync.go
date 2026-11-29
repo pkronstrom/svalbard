@@ -5,13 +5,14 @@ import (
 
 	"github.com/pkronstrom/svalbard/host/cli/internal/apply"
 	"github.com/pkronstrom/svalbard/host/cli/internal/catalog"
+	"github.com/pkronstrom/svalbard/host/cli/internal/vaultlock"
 )
 
 // SyncVault reconciles the vault with its desired items, acquires the
 // installed items updates names again, and runs the vault's configured
 // indexing, all under one hold of the vault's change lock.
 func SyncVault(ctx context.Context, root string, cat *catalog.Catalog, updates []string, onApply apply.ProgressFunc, idx IndexReport) error {
-	ctx, release, err := LockVault(ctx, root)
+	ctx, release, err := vaultlock.Lock(ctx, root)
 	if err != nil {
 		return err
 	}

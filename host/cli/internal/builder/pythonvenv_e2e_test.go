@@ -1,7 +1,6 @@
 package builder
 
 import (
-	"github.com/pkronstrom/svalbard/lib/bintree"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -10,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/pkronstrom/svalbard/host/cli/internal/catalog"
+	"github.com/pkronstrom/svalbard/lib/bintree"
 )
 
 // TestBuildPythonVenvE2E builds the real python-package recipes with Docker

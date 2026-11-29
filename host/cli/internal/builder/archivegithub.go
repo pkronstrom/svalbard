@@ -8,7 +8,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"github.com/pkronstrom/svalbard/lib/tui"
 	"io"
 	"net/url"
 	"os"
@@ -20,6 +19,7 @@ import (
 	"strings"
 
 	"github.com/andybalholm/cascadia"
+	"github.com/pkronstrom/svalbard/lib/tui"
 	"golang.org/x/net/html"
 )
 

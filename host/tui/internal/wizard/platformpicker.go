@@ -2,10 +2,10 @@ package wizard
 
 import (
 	"fmt"
-	"github.com/pkronstrom/svalbard/lib/bintree"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/pkronstrom/svalbard/lib/bintree"
 	"github.com/pkronstrom/svalbard/lib/tui"
 )
 

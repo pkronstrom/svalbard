@@ -1,4 +1,6 @@
-package commands
+// Package vaultlock holds the change lock every command that changes a
+// vault takes, so that one change runs at a time.
+package vaultlock
 
 import (
 	"context"
@@ -10,18 +12,18 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// ErrVaultBusy reports that another process holds a vault's change lock.
-var ErrVaultBusy = errors.New("another Svalbard window is changing this vault")
+// ErrBusy reports that another process holds a vault's change lock.
+var ErrBusy = errors.New("another Svalbard window is changing this vault")
 
 // vaultLockKey marks a context that already holds the change lock of the
 // vault whose canonical root it names.
 type vaultLockKey string
 
-// LockVault takes the vault's change lock, which every command that changes
+// Lock takes the vault's change lock, which every command that changes
 // the vault holds so that one change runs at a time. The returned context
-// carries the lock: a nested LockVault with it for the same vault returns it
+// carries the lock: a nested Lock with it for the same vault returns it
 // with a release that does nothing. Callers must call release on every path.
-func LockVault(ctx context.Context, root string) (context.Context, func(), error) {
+func Lock(ctx context.Context, root string) (context.Context, func(), error) {
 	canonical, err := canonicalRoot(root)
 	if err != nil {
 		return nil, nil, err
@@ -41,7 +43,7 @@ func LockVault(ctx context.Context, root string) (context.Context, func(), error
 	if err := unix.Flock(int(file.Fd()), unix.LOCK_EX|unix.LOCK_NB); err != nil {
 		file.Close()
 		if errors.Is(err, unix.EWOULDBLOCK) {
-			return nil, nil, ErrVaultBusy
+			return nil, nil, ErrBusy
 		}
 		return nil, nil, fmt.Errorf("taking vault change lock: %w", err)
 	}

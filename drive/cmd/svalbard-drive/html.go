@@ -4,13 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/pkronstrom/svalbard/lib/tui"
 	"io"
 	"os"
 	"path/filepath"
 	"strings"
 
 	"github.com/pkronstrom/svalbard/drive/internal/htmlpack"
+	"github.com/pkronstrom/svalbard/lib/tui"
 )
 
 const htmlUsage = `  %[1]s html pack <page.html> [-o out.html] [--dir]

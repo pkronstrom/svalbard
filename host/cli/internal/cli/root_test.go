@@ -18,10 +18,10 @@ import (
 	"time"
 
 	"github.com/pkronstrom/svalbard/host/cli/internal/catalog"
+	"github.com/pkronstrom/svalbard/host/cli/internal/commands"
+	"github.com/pkronstrom/svalbard/host/cli/internal/index"
 	"github.com/pkronstrom/svalbard/host/cli/internal/manifest"
 	hosttui "github.com/pkronstrom/svalbard/host/tui"
-
-	"github.com/pkronstrom/svalbard/host/cli/internal/commands"
 )
 
 func TestApplyCommandPreservesDurableApplyWhenIndexingFails(t *testing.T) {
@@ -96,7 +96,7 @@ func TestNewRootCommandHasHardResetCommands(t *testing.T) {
 }
 
 func TestMapSemanticIndexEventPreservesGlobalEvents(t *testing.T) {
-	ev := mapSemanticIndexEvent(commands.SemanticProgress{
+	ev := mapSemanticIndexEvent(index.SemanticProgress{
 		Status: "starting",
 		Detail: "Starting embedding server...",
 	}, true)

@@ -14,6 +14,7 @@ import (
 
 	"github.com/pkronstrom/svalbard/host/cli/internal/apply"
 	"github.com/pkronstrom/svalbard/host/cli/internal/commands"
+	"github.com/pkronstrom/svalbard/host/cli/internal/index"
 	"github.com/pkronstrom/svalbard/host/cli/internal/manifest"
 )
 
@@ -508,10 +509,10 @@ func applyEvents(emit func(Event)) apply.ProgressFunc {
 func indexEvents(emit func(Event)) commands.IndexReport {
 	return commands.IndexReport{
 		Out: lineWriter(func(line string) { emit(Event{Kind: "log", Message: line}) }),
-		Keyword: func(p commands.IndexProgress) {
+		Keyword: func(p index.IndexProgress) {
 			emit(Event{Kind: "index", ID: p.File, Status: p.Status, Message: p.Detail})
 		},
-		Semantic: func(p commands.SemanticProgress) {
+		Semantic: func(p index.SemanticProgress) {
 			emit(Event{Kind: "index", ID: p.File, Status: p.Status, Message: p.Detail})
 		},
 	}

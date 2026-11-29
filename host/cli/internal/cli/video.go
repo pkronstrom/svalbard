@@ -1,7 +1,7 @@
 package cli
 
 import (
-	"github.com/pkronstrom/svalbard/host/cli/internal/commands"
+	"github.com/pkronstrom/svalbard/host/cli/internal/index"
 	"github.com/spf13/cobra"
 )
 
@@ -11,10 +11,10 @@ func addVideoOptions(cmd *cobra.Command) {
 	cmd.Flags().Int("video-limit", 0, "maximum new video transcriptions this run (0 for all)")
 }
 
-func videoOptions(cmd *cobra.Command) (commands.VideoIndexOptions, error) {
+func videoOptions(cmd *cobra.Command) (index.VideoIndexOptions, error) {
 	mode, _ := cmd.Flags().GetString("video-index")
 	archive, _ := cmd.Flags().GetString("video-zim")
 	limit, _ := cmd.Flags().GetInt("video-limit")
-	options := commands.VideoIndexOptions{Mode: mode, Archive: archive, Limit: limit}
+	options := index.VideoIndexOptions{Mode: mode, Archive: archive, Limit: limit}
 	return options, options.Validate()
 }

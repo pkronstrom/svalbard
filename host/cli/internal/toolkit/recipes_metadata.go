@@ -3,10 +3,10 @@ package toolkit
 import (
 	"context"
 	"encoding/json"
-	"github.com/pkronstrom/svalbard/host/cli/internal/atomicfile"
 	"os"
 	"path/filepath"
 
+	"github.com/pkronstrom/svalbard/host/cli/internal/atomicfile"
 	"github.com/pkronstrom/svalbard/host/cli/internal/catalog"
 	"github.com/pkronstrom/svalbard/host/cli/internal/manifest"
 )

@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/pkronstrom/svalbard/host/cli/internal/catalog"
+	"github.com/pkronstrom/svalbard/host/cli/internal/index"
 	"github.com/pkronstrom/svalbard/host/cli/internal/manifest"
 	"github.com/pkronstrom/svalbard/host/cli/internal/searchdb"
 	"github.com/pkronstrom/svalbard/host/cli/internal/volumes"
@@ -100,7 +101,7 @@ func ReadIndexState(root string) (IndexState, error) {
 			}
 		}
 	}
-	s.NothingToIndex = !s.Keyword && !HasSearchSources(root)
+	s.NothingToIndex = !s.Keyword && !index.HasSearchSources(root)
 	if entries, err := os.ReadDir(filepath.Join(root, "models", "embed")); err == nil {
 		for _, e := range entries {
 			if !e.IsDir() && strings.HasSuffix(e.Name(), ".gguf") {

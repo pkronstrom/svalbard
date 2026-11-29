@@ -12,6 +12,7 @@ import (
 	"github.com/pkronstrom/svalbard/host/cli/internal/apply"
 	"github.com/pkronstrom/svalbard/host/cli/internal/catalog"
 	"github.com/pkronstrom/svalbard/host/cli/internal/manifest"
+	"github.com/pkronstrom/svalbard/host/cli/internal/vaultlock"
 )
 
 func TestDescribeDraftDoesNotTouchDisk(t *testing.T) {
@@ -99,7 +100,7 @@ func TestSetPlatformsRemovalReplaces(t *testing.T) {
 	old := updateVault
 	updateVault = func(ctx context.Context, root string, cat *catalog.Catalog, ids []string, replace bool, _ ...apply.ProgressFunc) error {
 		gotIDs, gotReplace = ids, replace
-		if _, _, err := LockVault(context.Background(), root); err == nil {
+		if _, _, err := vaultlock.Lock(context.Background(), root); err == nil {
 			t.Error("update ran outside the platform change's lock span")
 		}
 		return nil

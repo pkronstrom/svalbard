@@ -9,6 +9,7 @@ import (
 
 	"github.com/pkronstrom/svalbard/host/cli/internal/importer"
 	"github.com/pkronstrom/svalbard/host/cli/internal/manifest"
+	"github.com/pkronstrom/svalbard/host/cli/internal/vaultlock"
 )
 
 // ImportAndMaybeAdd imports a local file into the workspace library or a
@@ -20,7 +21,7 @@ func ImportAndMaybeAdd(ctx context.Context, workspace string, source string, out
 	if add {
 		var release func()
 		var err error
-		if ctx, release, err = LockVault(ctx, vaultRoot); err != nil {
+		if ctx, release, err = vaultlock.Lock(ctx, vaultRoot); err != nil {
 			return "", err
 		}
 		defer release()

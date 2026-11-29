@@ -1,4 +1,4 @@
-package commands
+package index
 
 import (
 	"context"
@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/pkronstrom/svalbard/host/cli/internal/manifest"
+	"github.com/pkronstrom/svalbard/host/cli/internal/vaultlock"
 )
 
 var (
@@ -42,7 +43,7 @@ func RunConfiguredIndexWithVideos(ctx context.Context, root, strategy string, w 
 	default:
 		return fmt.Errorf("unknown index strategy %q", strategy)
 	}
-	ctx, releaseVault, err := LockVault(ctx, root)
+	ctx, releaseVault, err := vaultlock.Lock(ctx, root)
 	if err != nil {
 		return err
 	}

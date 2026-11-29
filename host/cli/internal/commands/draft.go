@@ -8,6 +8,7 @@ import (
 	"github.com/pkronstrom/svalbard/host/cli/internal/apply"
 	"github.com/pkronstrom/svalbard/host/cli/internal/catalog"
 	"github.com/pkronstrom/svalbard/host/cli/internal/manifest"
+	"github.com/pkronstrom/svalbard/host/cli/internal/vaultlock"
 	"github.com/pkronstrom/svalbard/host/cli/internal/volumes"
 )
 
@@ -68,7 +69,7 @@ var updateVault = UpdateVault
 // a platform is dropped, the installed copies are replaced so that its
 // payloads go.
 func SetPlatforms(ctx context.Context, root string, cat *catalog.Catalog, platforms []string, onProgress apply.ProgressFunc) error {
-	ctx, release, err := LockVault(ctx, root)
+	ctx, release, err := vaultlock.Lock(ctx, root)
 	if err != nil {
 		return err
 	}

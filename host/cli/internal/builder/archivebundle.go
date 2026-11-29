@@ -3,13 +3,14 @@ package builder
 import (
 	"archive/zip"
 	"fmt"
-	"github.com/pkronstrom/svalbard/lib/tui"
 	"html/template"
 	"io"
 	"os"
 	"path"
 	"path/filepath"
 	"strings"
+
+	"github.com/pkronstrom/svalbard/lib/tui"
 )
 
 // archiveBundleAfter is how many attached files a project may have before

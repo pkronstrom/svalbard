@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/pkronstrom/svalbard/host/cli/internal/manifest"
+	"github.com/pkronstrom/svalbard/host/cli/internal/vaultlock"
 )
 
 func desiredVault(t *testing.T, items ...string) string {
@@ -26,7 +27,7 @@ func desiredVault(t *testing.T, items ...string) string {
 func TestEditDesiredSavesUnderLock(t *testing.T) {
 	root := desiredVault(t, "a")
 	saved, err := EditDesired(context.Background(), root, func(m *manifest.Manifest) error {
-		if _, _, err := LockVault(context.Background(), root); !errors.Is(err, ErrVaultBusy) {
+		if _, _, err := vaultlock.Lock(context.Background(), root); !errors.Is(err, vaultlock.ErrBusy) {
 			t.Errorf("edit ran without the vault lock: %v", err)
 		}
 		m.Desired.Items = append(m.Desired.Items, "b")
@@ -46,7 +47,7 @@ func TestEditDesiredSavesUnderLock(t *testing.T) {
 
 func TestEditDesiredBusy(t *testing.T) {
 	root := desiredVault(t, "a")
-	_, release, err := LockVault(context.Background(), root)
+	_, release, err := vaultlock.Lock(context.Background(), root)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,8 +56,8 @@ func TestEditDesiredBusy(t *testing.T) {
 		t.Error("edit ran while another holder had the lock")
 		return nil
 	})
-	if !errors.Is(err, ErrVaultBusy) {
-		t.Fatalf("got %v, want ErrVaultBusy", err)
+	if !errors.Is(err, vaultlock.ErrBusy) {
+		t.Fatalf("got %v, want vaultlock.ErrBusy", err)
 	}
 }
 

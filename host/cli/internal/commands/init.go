@@ -11,6 +11,7 @@ import (
 
 	"github.com/pkronstrom/svalbard/host/cli/internal/catalog"
 	"github.com/pkronstrom/svalbard/host/cli/internal/manifest"
+	"github.com/pkronstrom/svalbard/host/cli/internal/vaultlock"
 )
 
 // InitVault creates a new vault directory at path, seeded from the named preset.
@@ -66,7 +67,7 @@ func writeNewManifest(ctx context.Context, path string, m manifest.Manifest) err
 	if err := os.MkdirAll(path, 0o755); err != nil {
 		return fmt.Errorf("creating vault directory: %w", err)
 	}
-	_, release, err := LockVault(ctx, path)
+	_, release, err := vaultlock.Lock(ctx, path)
 	if err != nil {
 		return err
 	}

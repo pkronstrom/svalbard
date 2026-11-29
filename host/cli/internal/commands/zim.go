@@ -13,6 +13,7 @@ import (
 	"github.com/pkronstrom/svalbard/host/cli/internal/catalog"
 	"github.com/pkronstrom/svalbard/host/cli/internal/downloader"
 	"github.com/pkronstrom/svalbard/host/cli/internal/manifest"
+	"github.com/pkronstrom/svalbard/host/cli/internal/vaultlock"
 )
 
 // DefaultZimName derives an item id from the site hostname:
@@ -91,7 +92,7 @@ type ZimOptions struct {
 // manifest as a desired + realized item, so plan/apply treat it as already
 // reconciled.
 func BuildZim(ctx context.Context, vaultRoot, sourceURL string, opts ZimOptions, onStatus func(string)) (string, error) {
-	ctx, release, err := LockVault(ctx, vaultRoot)
+	ctx, release, err := vaultlock.Lock(ctx, vaultRoot)
 	if err != nil {
 		return "", err
 	}

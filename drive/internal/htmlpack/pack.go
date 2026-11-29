@@ -15,7 +15,6 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"github.com/pkronstrom/svalbard/lib/tui"
 	"io"
 	"mime"
 	"os"
@@ -27,10 +26,10 @@ import (
 	"sync"
 
 	"github.com/evanw/esbuild/pkg/api"
+	"github.com/pkronstrom/svalbard/drive/internal/atomicfile"
+	"github.com/pkronstrom/svalbard/lib/tui"
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
-
-	"github.com/pkronstrom/svalbard/drive/internal/atomicfile"
 )
 
 // Options says what to pack.

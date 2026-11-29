@@ -3,13 +3,13 @@ package toolkit
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/pkronstrom/svalbard/host/cli/internal/atomicfile"
 	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 
+	"github.com/pkronstrom/svalbard/host/cli/internal/atomicfile"
 	"github.com/pkronstrom/svalbard/host/cli/internal/catalog"
 	"github.com/pkronstrom/svalbard/host/cli/internal/manifest"
 )

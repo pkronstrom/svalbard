@@ -4,11 +4,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/pkronstrom/svalbard/host/cli/internal/atomicfile"
 	"os"
 	"path/filepath"
 	"slices"
 	"time"
+
+	"github.com/pkronstrom/svalbard/host/cli/internal/atomicfile"
 )
 
 // Store keeps drafts and recently opened vaults on this computer, one JSON

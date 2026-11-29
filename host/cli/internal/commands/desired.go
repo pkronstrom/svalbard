@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 
 	"github.com/pkronstrom/svalbard/host/cli/internal/manifest"
+	"github.com/pkronstrom/svalbard/host/cli/internal/vaultlock"
 )
 
 // ErrNoChange is returned by an EditDesired edit that leaves the manifest as
@@ -16,7 +17,7 @@ var ErrNoChange = errors.New("nothing to change")
 // change it, and saves the result. It returns the manifest as saved, or as
 // loaded when edit returns ErrNoChange, which EditDesired passes on.
 func EditDesired(ctx context.Context, root string, edit func(m *manifest.Manifest) error) (manifest.Manifest, error) {
-	_, release, err := LockVault(ctx, root)
+	_, release, err := vaultlock.Lock(ctx, root)
 	if err != nil {
 		return manifest.Manifest{}, err
 	}

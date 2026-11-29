@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/pkronstrom/svalbard/host/cli/internal/atomicfile"
 	"io"
 	"log/slog"
 	"net/http"
@@ -17,6 +16,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/pkronstrom/svalbard/host/cli/internal/atomicfile"
 )
 
 const (

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/pkronstrom/svalbard/host/cli/internal/commands"
+	"github.com/pkronstrom/svalbard/host/cli/internal/vaultlock"
 )
 
 // Server is the configurator's HTTP side: the page, its JSON API and the
@@ -96,7 +96,7 @@ func writeError(w http.ResponseWriter, err error) {
 	case errors.As(err, &conflict):
 		writeJSON(w, http.StatusConflict, map[string]any{"error": err.Error(), "outside": conflict.Outside})
 		return
-	case errors.Is(err, errStaleDraft), errors.Is(err, errNotCreated), errors.Is(err, ErrJobRunning), errors.Is(err, commands.ErrVaultBusy),
+	case errors.Is(err, errStaleDraft), errors.Is(err, errNotCreated), errors.Is(err, ErrJobRunning), errors.Is(err, vaultlock.ErrBusy),
 		errors.Is(err, ErrVaultReplaced), errors.Is(err, errEditionOfExisting), errors.Is(err, errVaultAtTarget), errors.Is(err, errNoTarget),
 		errors.Is(err, errOtherVault), errors.Is(err, errVaultMissing):
 		status = http.StatusConflict

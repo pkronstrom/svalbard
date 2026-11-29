@@ -1,4 +1,4 @@
-package commands
+package index
 
 import (
 	"context"
@@ -16,6 +16,7 @@ import (
 	"github.com/pkronstrom/svalbard/host/cli/internal/catalog"
 	"github.com/pkronstrom/svalbard/host/cli/internal/embedder"
 	"github.com/pkronstrom/svalbard/host/cli/internal/searchdb"
+	"github.com/pkronstrom/svalbard/host/cli/internal/vaultlock"
 )
 
 const embeddingBatchSize = 32
@@ -111,7 +112,7 @@ func IndexSemantic(ctx context.Context, root string, force bool, w io.Writer, on
 // IndexSemanticSelected limits embeddings to already indexed source paths.
 // A subsequent run without selectors resumes the selection on disk.
 func IndexSemanticSelected(ctx context.Context, root string, force bool, w io.Writer, onProgress func(SemanticProgress), selectors []string, model string) error {
-	ctx, releaseVault, err := LockVault(ctx, root)
+	ctx, releaseVault, err := vaultlock.Lock(ctx, root)
 	if err != nil {
 		return err
 	}

@@ -2,9 +2,10 @@ package platform
 
 import (
 	"fmt"
-	"github.com/pkronstrom/svalbard/lib/bintree"
 	"runtime"
 	"sort"
+
+	"github.com/pkronstrom/svalbard/lib/bintree"
 )
 
 // EnvList turns a key→value map into a sorted "KEY=value" slice suitable for

@@ -1,10 +1,10 @@
 package manifest
 
 import (
-	"github.com/pkronstrom/svalbard/host/cli/internal/atomicfile"
 	"os"
 	"time"
 
+	"github.com/pkronstrom/svalbard/host/cli/internal/atomicfile"
 	"gopkg.in/yaml.v3"
 )
 

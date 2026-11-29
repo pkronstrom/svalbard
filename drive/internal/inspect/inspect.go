@@ -3,7 +3,6 @@ package inspect
 import (
 	"bufio"
 	"fmt"
-	"github.com/pkronstrom/svalbard/lib/tui"
 	"io"
 	"io/fs"
 	"os"
@@ -11,6 +10,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/pkronstrom/svalbard/lib/tui"
 )
 
 func Run(w io.Writer, driveRoot string) error {

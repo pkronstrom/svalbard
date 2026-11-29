@@ -1,4 +1,7 @@
-package commands
+// Package index builds the vault's search database from its archives,
+// documents and videos: keyword indexing, semantic embeddings and the
+// configured strategy that runs after an apply or update.
+package index
 
 import (
 	"context"
@@ -14,6 +17,7 @@ import (
 
 	"github.com/pkronstrom/svalbard/host/cli/internal/manifest"
 	"github.com/pkronstrom/svalbard/host/cli/internal/searchdb"
+	"github.com/pkronstrom/svalbard/host/cli/internal/vaultlock"
 	"github.com/pkronstrom/svalbard/host/cli/internal/zimext"
 )
 
@@ -61,7 +65,7 @@ func IndexVault(root string, force bool, w io.Writer, onProgress func(IndexProgr
 // searchable articles. It preserves prior sources until each replacement has
 // been fully extracted and its identity has been rechecked.
 func IndexVaultContext(ctx context.Context, root string, force bool, w io.Writer, onProgress func(IndexProgress)) error {
-	ctx, releaseVault, err := LockVault(ctx, root)
+	ctx, releaseVault, err := vaultlock.Lock(ctx, root)
 	if err != nil {
 		return err
 	}

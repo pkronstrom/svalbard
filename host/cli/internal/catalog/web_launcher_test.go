@@ -1,8 +1,9 @@
 package catalog
 
 import (
-	"github.com/pkronstrom/svalbard/host/cli/internal/weblauncher"
 	"testing"
+
+	"github.com/pkronstrom/svalbard/host/cli/internal/weblauncher"
 )
 
 func TestStandardPresetsOfferWebLauncher(t *testing.T) {

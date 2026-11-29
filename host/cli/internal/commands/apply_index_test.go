@@ -12,7 +12,9 @@ import (
 
 	"github.com/pkronstrom/svalbard/host/cli/internal/apply"
 	"github.com/pkronstrom/svalbard/host/cli/internal/catalog"
+	"github.com/pkronstrom/svalbard/host/cli/internal/index"
 	"github.com/pkronstrom/svalbard/host/cli/internal/manifest"
+	"github.com/pkronstrom/svalbard/host/cli/internal/vaultlock"
 )
 
 func applyIndexVault(t *testing.T, strategy string) string {
@@ -32,13 +34,13 @@ func applyIndexVault(t *testing.T, strategy string) string {
 func TestApplyAndIndexHoldsOneLockSpan(t *testing.T) {
 	root := applyIndexVault(t, "keyword")
 	probed := false
-	withConfiguredIndexSeams(t, func(ctx context.Context, root string, _ bool, _ io.Writer, _ func(IndexProgress)) error {
+	withIndexer(t, func(ctx context.Context, root string) error {
 		probed = true
-		if _, _, err := LockVault(context.Background(), root); !errors.Is(err, ErrVaultBusy) {
+		if _, _, err := vaultlock.Lock(context.Background(), root); !errors.Is(err, vaultlock.ErrBusy) {
 			t.Errorf("index phase ran without the vault lock: %v", err)
 		}
 		return nil
-	}, nil)
+	})
 	var out bytes.Buffer
 	if err := ApplyAndIndex(context.Background(), root, catalog.NewTestCatalog(t), nil, IndexReport{Out: &out}); err != nil {
 		t.Fatal(err)
@@ -63,9 +65,9 @@ func TestApplyAndIndexSkipsNone(t *testing.T) {
 
 func TestIndexAfterNamesTheOperationOnFailure(t *testing.T) {
 	root := applyIndexVault(t, "keyword")
-	withConfiguredIndexSeams(t, func(context.Context, string, bool, io.Writer, func(IndexProgress)) error {
+	withIndexer(t, func(context.Context, string) error {
 		return errors.New("boom")
-	}, nil)
+	})
 	err := IndexAfter(context.Background(), root, "Update", IndexReport{Out: io.Discard})
 	if err == nil || !strings.HasPrefix(err.Error(), "update completed but indexing failed") {
 		t.Fatalf("got %v", err)
@@ -84,17 +86,27 @@ func TestUpdateAndIndexHoldsOneLockSpan(t *testing.T) {
 	}
 	t.Cleanup(func() { updateVault = old })
 	probed := false
-	withConfiguredIndexSeams(t, func(ctx context.Context, root string, _ bool, _ io.Writer, _ func(IndexProgress)) error {
+	withIndexer(t, func(ctx context.Context, root string) error {
 		probed = true
-		if _, _, err := LockVault(context.Background(), root); !errors.Is(err, ErrVaultBusy) {
+		if _, _, err := vaultlock.Lock(context.Background(), root); !errors.Is(err, vaultlock.ErrBusy) {
 			t.Errorf("indexing after an update ran without the vault lock: %v", err)
 		}
 		return nil
-	}, nil)
+	})
 	if err := UpdateAndIndex(context.Background(), root, cat, []string{"kiwix-serve"}, false, nil, IndexReport{}); err != nil {
 		t.Fatal(err)
 	}
 	if !probed {
 		t.Fatal("no indexing after the update")
 	}
+}
+
+// withIndexer replaces the indexer that runs after an apply or update.
+func withIndexer(t *testing.T, run func(ctx context.Context, root string) error) {
+	t.Helper()
+	old := runConfiguredIndex
+	runConfiguredIndex = func(ctx context.Context, root, _ string, _ io.Writer, _ func(index.IndexProgress), _ func(index.SemanticProgress), _ index.VideoIndexOptions) error {
+		return run(ctx, root)
+	}
+	t.Cleanup(func() { runConfiguredIndex = old })
 }

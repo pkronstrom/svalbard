@@ -5,7 +5,6 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"github.com/pkronstrom/svalbard/drive/internal/search"
 	"io"
 	"net/http"
 	"os"
@@ -17,6 +16,7 @@ import (
 
 	"github.com/pkronstrom/svalbard/drive/internal/apps"
 	"github.com/pkronstrom/svalbard/drive/internal/config"
+	"github.com/pkronstrom/svalbard/drive/internal/search"
 )
 
 func TestDashboardServesInstalledAppsAndReapsThem(t *testing.T) {

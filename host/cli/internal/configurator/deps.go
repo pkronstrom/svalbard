@@ -12,6 +12,7 @@ import (
 	"github.com/pkronstrom/svalbard/host/cli/internal/catalog"
 	"github.com/pkronstrom/svalbard/host/cli/internal/commands"
 	"github.com/pkronstrom/svalbard/host/cli/internal/manifest"
+	"github.com/pkronstrom/svalbard/host/cli/internal/vaultlock"
 	"github.com/pkronstrom/svalbard/host/cli/internal/volumes"
 )
 
@@ -108,7 +109,7 @@ func NewDeps() (Deps, error) {
 			return p.Sources, nil
 		},
 		Edit: commands.EditDesired,
-		Lock: commands.LockVault,
+		Lock: vaultlock.Lock,
 		Init: commands.InitVaultWithOptions,
 		Sync: func(ctx context.Context, root string, updates []string, onApply apply.ProgressFunc, idx commands.IndexReport) error {
 			cat, err := vaultCatalog(root)
@@ -136,7 +137,7 @@ func NewDeps() (Deps, error) {
 			if err != nil {
 				return err
 			}
-			ctx, release, err := commands.LockVault(ctx, root)
+			ctx, release, err := vaultlock.Lock(ctx, root)
 			if err != nil {
 				return err
 			}

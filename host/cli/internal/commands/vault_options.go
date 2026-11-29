@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/pkronstrom/svalbard/host/cli/internal/manifest"
+	"github.com/pkronstrom/svalbard/host/cli/internal/vaultlock"
 )
 
 // IndexStrategies are the values a vault's index strategy may take.
@@ -16,7 +17,7 @@ var IndexStrategies = []string{"keyword", "semantic", "full", "none"}
 // SetVaultLabel names the vault for people, under its change lock. An empty
 // label clears it, and the vault is shown by its name again.
 func SetVaultLabel(ctx context.Context, root, label string) error {
-	ctx, release, err := LockVault(ctx, root)
+	ctx, release, err := vaultlock.Lock(ctx, root)
 	if err != nil {
 		return err
 	}

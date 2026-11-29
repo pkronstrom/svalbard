@@ -7,7 +7,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"github.com/pkronstrom/svalbard/host/cli/internal/atomicfile"
 	"io/fs"
 	"os"
 	"path"
@@ -16,10 +15,10 @@ import (
 	"sort"
 	"strings"
 
-	"gopkg.in/yaml.v3"
-
+	"github.com/pkronstrom/svalbard/host/cli/internal/atomicfile"
 	"github.com/pkronstrom/svalbard/host/cli/internal/catalog"
 	"github.com/pkronstrom/svalbard/host/cli/internal/manifest"
+	"gopkg.in/yaml.v3"
 )
 
 // embeddedSkills holds the Svalbard-authored agent skills, one directory per
