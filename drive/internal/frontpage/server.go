@@ -22,6 +22,7 @@ import (
 	"github.com/pkronstrom/svalbard/drive/internal/browse"
 	"github.com/pkronstrom/svalbard/drive/internal/config"
 	"github.com/pkronstrom/svalbard/drive/internal/places"
+	"github.com/pkronstrom/svalbard/drive/internal/routing"
 	"github.com/pkronstrom/svalbard/drive/internal/search"
 	"github.com/pkronstrom/svalbard/drive/internal/search/engine"
 	"github.com/pkronstrom/svalbard/drive/internal/workspace"
@@ -43,8 +44,11 @@ type dashboard struct {
 	// collectionsMu makes a map collection's version check and write one step.
 	collectionsMu sync.Mutex
 	// places opens the place indexes on the first search.
-	places         *places.Searcher
-	placesOnce     sync.Once
+	places     *places.Searcher
+	placesOnce sync.Once
+	// routing loads the routing graphs on the first route.
+	routing        *routing.Service
+	routingOnce    sync.Once
 	jobs           map[string]*job
 	workers        sync.WaitGroup
 	wiki           wikiService
@@ -234,6 +238,7 @@ func (d *dashboard) handler(host string) http.Handler {
 	mux.HandleFunc("GET /api/terminal", d.serveTerminal)
 	mux.HandleFunc("GET /api/maps", d.mapLayers)
 	mux.HandleFunc("GET /api/maps/places", d.searchPlaces)
+	mux.HandleFunc("POST /api/maps/route", d.route)
 	mux.HandleFunc("GET /api/maps/collections", d.listCollections)
 	mux.HandleFunc("GET /api/maps/collections/{name}", d.readCollection)
 	mux.HandleFunc("POST /api/maps/collections/{name}", d.saveCollection)

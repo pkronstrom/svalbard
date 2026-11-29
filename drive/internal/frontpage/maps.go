@@ -15,6 +15,8 @@ import (
 	"strings"
 
 	"github.com/pkronstrom/svalbard/drive/internal/places"
+	"github.com/pkronstrom/svalbard/drive/internal/routing"
+	"github.com/pkronstrom/svalbard/lib/routegraph"
 )
 
 // The Maps view draws the layers the host lists in .svalbard/maps.json, with
@@ -237,4 +239,34 @@ func (d *dashboard) searchPlaces(w http.ResponseWriter, r *http.Request) {
 		reply.Places = found
 	}
 	writeJSON(w, reply)
+}
+
+// route answers the Maps view's route tab: {profile, points: [[lat, lon]…]}.
+// A route that cannot be found is a 422 whose error says why.
+func (d *dashboard) route(w http.ResponseWriter, r *http.Request) {
+	var input struct {
+		Profile string       `json:"profile"`
+		Points  [][2]float64 `json:"points"`
+	}
+	if !readJSON(w, r, &input) {
+		return
+	}
+	points := make([]routegraph.Point, 0, len(input.Points))
+	for _, p := range input.Points {
+		if math.Abs(p[0]) > 90 || math.Abs(p[1]) > 180 {
+			http.Error(w, "A point is not on the map.", http.StatusBadRequest)
+			return
+		}
+		points = append(points, routegraph.Point{Lat: p[0], Lon: p[1]})
+	}
+	d.routingOnce.Do(func() { d.routing = routing.NewService(d.root) })
+	result, err := d.routing.Route(input.Profile, points)
+	if err != nil {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusUnprocessableEntity)
+		message := err.Error()
+		_ = json.NewEncoder(w).Encode(map[string]string{"error": strings.ToUpper(message[:1]) + message[1:] + "."})
+		return
+	}
+	writeJSON(w, result)
 }

@@ -103,6 +103,11 @@ here. Read the section for the area you touch before planning a change to it.
   with the map scale a name belongs on. The runtime opens them read-only, refuses a newer schema,
   and reopens a file whose size or time changed. Every place source (MML names, later OSM
   addresses) writes this schema.
+- **Routing graphs are `lib/routegraph` files under `maps/`** listed in `maps.json`'s `routing`
+  (format version 1, with a build ID). The host's osm-routing family writes them; the drive
+  answers `POST /api/maps/route` and `./run route` on the smallest graph covering every point,
+  reloads a graph whose file changed, refuses a newer version, and says in a sentence why a
+  route cannot be found.
 - **A launch may name a route.** The control socket's `open <route>` takes one lowercase word
   (at most 16 letters); the redeemed page opens at `/#<route>`.
 - **One app server, one origin, per app.** `{item_url}` is the item's absolute URL, escaped as a
