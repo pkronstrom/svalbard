@@ -902,3 +902,32 @@ func TestHumanizeLabelsAnImportedItemByItsName(t *testing.T) {
 		}
 	}
 }
+
+// SVALBARD_DRIVE_RUNTIME_DIR names prebuilt runtimes, which are used instead
+// of compiling them, and must hold one for every platform.
+func TestRuntimeDirIsUsedInsteadOfABuild(t *testing.T) {
+	dir := t.TempDir()
+	for _, platform := range supportedPlatforms {
+		path := filepath.Join(dir, platform, runtimeBinaryName)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte("stub"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("SVALBARD_DRIVE_RUNTIME_DIR", dir)
+	bins, err := loadRuntimeBinaries()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, platform := range supportedPlatforms {
+		if want := filepath.Join(dir, platform, runtimeBinaryName); bins[platform] != want {
+			t.Errorf("%s runtime = %s, want %s", platform, bins[platform], want)
+		}
+	}
+	os.Remove(filepath.Join(dir, supportedPlatforms[0], runtimeBinaryName))
+	if _, err := loadRuntimeBinaries(); err == nil {
+		t.Error("a runtime folder missing a platform was accepted")
+	}
+}

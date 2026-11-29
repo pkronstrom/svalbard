@@ -48,6 +48,20 @@ var runtimeBuildTargets = map[string]struct {
 var runtimeBinarySources = loadRuntimeBinaries
 
 func loadRuntimeBinaries() (map[string]string, error) {
+	// SVALBARD_DRIVE_RUNTIME_DIR names prebuilt runtimes, laid out as
+	// <platform>/svalbard-drive: tests point it at stubs, and development at
+	// runtimes built once, instead of compiling four on every apply.
+	if dir := os.Getenv("SVALBARD_DRIVE_RUNTIME_DIR"); dir != "" {
+		binaries := make(map[string]string, len(supportedPlatforms))
+		for _, platform := range supportedPlatforms {
+			path := filepath.Join(dir, platform, runtimeBinaryName)
+			if _, err := os.Stat(path); err != nil {
+				return nil, fmt.Errorf("SVALBARD_DRIVE_RUNTIME_DIR has no runtime for %s: %w", platform, err)
+			}
+			binaries[platform] = path
+		}
+		return binaries, nil
+	}
 	// Try embedded binaries first (release mode).
 	if bins, err := extractEmbeddedBinaries(); err == nil {
 		return bins, nil
