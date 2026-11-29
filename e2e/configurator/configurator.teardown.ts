@@ -1,8 +1,6 @@
 import { test as teardown } from '@playwright/test';
-import { configuratorSocket, request, running } from '../support/handoff';
+import { stopServer } from './helpers';
 
 teardown('stop the configurator', async () => {
-  if (await running(configuratorSocket())) {
-    await request(configuratorSocket(), 'stop');
-  }
+  stopServer();
 });

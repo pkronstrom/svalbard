@@ -2,13 +2,13 @@
 // vaults from an earlier run.
 import { test as setup } from '@playwright/test';
 import fs from 'node:fs';
-import { configuratorSocket, request, running } from '../support/handoff';
+import { stopServer } from './helpers';
 import { configuratorHome, workVaults } from '../support/env';
 
 setup('reset the configurator', async () => {
-  if (await running(configuratorSocket())) {
-    await request(configuratorSocket(), 'stop');
-  }
+  // svalbard launch stop waits until the server lets go of its lock, so
+  // the first launch never joins a server still shutting down.
+  stopServer();
   for (const dir of [configuratorHome, workVaults]) {
     fs.rmSync(dir, { recursive: true, force: true });
     fs.mkdirSync(dir, { recursive: true });
