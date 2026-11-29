@@ -1,7 +1,7 @@
 // Managing an existing vault: staging updates, its own files, and the
 // settings that apply to the whole vault.
-import { app, el, icon, gb, bytes, api, banner, fail, shell, change, plural, action, draftStatus, startJob, refreshVault, render, kindIcon } from "/app.js";
-import { platformNames, strategyNames, searchLine } from "/overview.js";
+import { app, el, icon, gb, bytes, api, banner, fail, shell, change, plural, action, draftStatus, startJob, render, kindIcon } from "/app.js";
+import { platformNames, searchLine } from "/overview.js";
 
 const reviewAction = (d) => action("#/d/" + d.id + "/review", d.changes ? "Review " + plural(d.changes, "change") : "Nothing to review", { primary: true, disabled: !d.changes });
 
@@ -115,11 +115,6 @@ export function renderConfig() {
   applyPlatforms.addEventListener("click", () => startJob("platforms", { platforms: [...chosen] }));
   refresh();
   const strategy = sum.IndexStrategy || "keyword";
-  const select = el("select", { class: "input" }, Object.entries(strategyNames).map(([value, label]) => el("option", { value, selected: value === strategy }, label)));
-  const saveStrategy = async () => {
-    await api("POST", "/api/vault/index-strategy", { root: d.root, strategy: select.value });
-    await refreshVault();
-  };
   return shell({
     page: "config", folio: ["Vault / Configuration", ""],
     title: "Configuration", subtitle: "Settings for the whole vault. Each one says when it writes.",
@@ -136,12 +131,10 @@ export function renderConfig() {
         estimate, el("div", { class: "section-actions" }, applyPlatforms)),
       el("section", { class: "config-section" },
         el("h2", { class: "label section-label" }, "Search index"),
-        el("p", {}, searchLine(strategy, index)),
-        index.Semantic ? null : el("p", { class: "note" }, "Meaning search needs an embedding model on the vault."),
-        el("label", { class: "field strategy" }, el("span", {}, "After each change, build"), select),
+        el("p", {}, searchLine(strategy, index, d.index)),
         el("div", { class: "section-actions" },
-          el("button", { class: "ghost", type: "button", onclick: async () => { try { await saveStrategy(); banner("Search setting saved."); render(); } catch (error) { fail(error); } } }, "Save"),
-          el("button", { class: "btn", type: "button", onclick: async () => { try { await saveStrategy(); startJob("index"); } catch (error) { fail(error); } } }, "Save and rebuild now"))),
+          action("#/d/" + d.id + "/search", "Meaning search and video speech"),
+          el("button", { class: "btn", type: "button", onclick: () => startJob("index") }, "Rebuild now"))),
     ],
     status: draftStatus(), actions: [],
   });

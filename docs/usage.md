@@ -266,9 +266,20 @@ Teach a coding agent to create and manage vaults with the commands above. The sk
 
 Installing again replaces the previous copy, which is how you pick up a newer version after upgrading `svalbard`.
 
-### `svalbard index --vault <path> [--type keyword|semantic|full]`
+### `svalbard index --vault <path> [--type keyword|semantic|full] [--plan]`
 
 Build the SQLite search index from the vault's ZIM files and documents: the keyword index by default, `semantic` for embeddings (needs an embedding model on the vault), `full` for both.
+
+`--plan` builds nothing. It says what meaning search and video speech would cover on this vault with its saved exclusions, and how long each takes on this computer:
+
+```text
+Meaning search (off): embeddinggemma-2, 107247 of about 108693 passages left, about 60 min (estimate)
+Video speech (off): 106 of 330 videos transcribed, 224 left, about 2 h 29 min (estimate)
+  Wikibooks                                  54329 passages left    0 videos  about 30 min (estimate)
+  Wikipedia                                   1069 passages left    0 videos  under a minute
+```
+
+Estimates become measurements after the first real run on a computer. To turn meaning search or video speech on, or to leave archives out of them, use the Search page in `svalbard launch`: both are off until chosen, and the choice is kept in the manifest (`desired.options.index`) for every later apply and update. Large archives searched through their own index, such as Wikipedia, are keyword only; the documents and videos inside them can still be chosen.
 
 The generated database is written under `data/search.db`.
 

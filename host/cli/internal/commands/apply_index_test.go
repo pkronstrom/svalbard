@@ -105,7 +105,7 @@ func TestUpdateAndIndexHoldsOneLockSpan(t *testing.T) {
 func withIndexer(t *testing.T, run func(ctx context.Context, root string) error) {
 	t.Helper()
 	old := runConfiguredIndex
-	runConfiguredIndex = func(ctx context.Context, root, _ string, _ io.Writer, _ func(index.IndexProgress), _ func(index.SemanticProgress), _ index.VideoIndexOptions) error {
+	runConfiguredIndex = func(ctx context.Context, root string, _ index.Configured, _ io.Writer, _ func(index.IndexProgress), _ func(index.SemanticProgress), _ index.VideoIndexOptions) error {
 		return run(ctx, root)
 	}
 	t.Cleanup(func() { runConfiguredIndex = old })

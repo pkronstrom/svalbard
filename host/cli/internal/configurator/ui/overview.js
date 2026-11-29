@@ -14,7 +14,6 @@ export function downloadOnly(d) {
 }
 
 export const platformNames = { "macos-arm64": "Mac, Apple silicon", "macos-x86_64": "Mac, Intel", "linux-x86_64": "Linux, x86-64", "linux-arm64": "Linux, ARM" };
-export const strategyNames = { keyword: "Keyword search", semantic: "Keyword and meaning search", full: "Full search with all embeddings", none: "No search index" };
 
 // hasAtlas reports whether the vault has its atlas (web-launcher) on the
 // drive, which the atlas action opens.
@@ -32,10 +31,11 @@ export async function openAtlas() {
 
 // searchLine says how the vault searches, without implying an index it
 // will not rebuild.
-export function searchLine(strategy, index) {
+export function searchLine(strategy, index, settings = {}) {
   const articles = index.Keyword ? index.Articles.toLocaleString() + " articles" : "";
   if (strategy === "none") return articles ? "Not rebuilt after changes · " + articles + " indexed earlier" : "No search index";
-  return (strategyNames[strategy] || strategy) + " · " + (articles || "not built yet");
+  const kinds = ["Keyword", settings.meaning ? "meaning" : "", settings.speech ? "video speech" : ""].filter(Boolean);
+  return kinds.join(kinds.length > 2 ? ", " : " and ").replace(/, ([^,]*)$/, " and $1") + " search · " + (articles || "not built yet");
 }
 
 const date = (iso) => iso ? new Date(iso).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : "never";
@@ -118,7 +118,7 @@ export function renderOverview() {
           el("dt", { class: "label" }, "Edition"), el("dd", {}, preset ? (preset.Label || preset.Name) + " (" + gb(preset.TargetGB) + ")" : "Custom selection"),
           el("dt", { class: "label" }, "Recipes"), el("dd", {}, plural(sum.Realized || 0, "installed item") + (sum.Pending ? " · " + sum.Pending + " not installed yet" : "")),
           el("dt", { class: "label" }, "Runs on"), el("dd", {}, (sum.Platforms || d.platforms || []).map((p) => platformNames[p] || p).join("; ")),
-          el("dt", { class: "label" }, "Search"), el("dd", {}, searchLine(strategy, index)),
+          el("dt", { class: "label" }, "Search"), el("dd", {}, searchLine(strategy, index, d.index)),
           el("dt", { class: "label" }, "Last written"), el("dd", {}, date(sum.LastApplied))),
         el("nav", { class: "intents", "aria-label": "Next actions" },
           el("h2", { class: "label" }, "Next actions"),

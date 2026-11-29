@@ -2,6 +2,7 @@
 // written, the work while it runs, and what the vault holds afterwards.
 import { app, el, icon, gb, bytes, api, banner, fail, shell, plural, action, startJob, go, presetOf, render, refreshVault, collectionOf, kindIcon, notice } from "/app.js";
 import { openAtlas, downloadOnly, hasAtlas } from "/overview.js";
+import { loadIndexPlan, indexSection } from "/search.js";
 
 function byCollection(items) {
   const groups = new Map();
@@ -11,6 +12,12 @@ function byCollection(items) {
     groups.get(name).push(it);
   }
   return [...groups.entries()].sort(([a], [b]) => a.localeCompare(b));
+}
+
+// isMeaningModel says an item is the embedding model meaning search needs.
+function isMeaningModel(id) {
+  const index = app.draft.index || {};
+  return index.meaning && id === (index.model || "embeddinggemma-2");
 }
 
 function planSection(kind, title, items, note) {
@@ -25,7 +32,8 @@ function planSection(kind, title, items, note) {
         const st = app.draft.states[it.id] || {};
         const label = (app.catalog.Items[it.id] || {}).Label || it.id;
         return el("li", {}, el("span", { class: "plan-item" }, kindIcon(it.id, it.type || (app.catalog.Items[it.id] || {}).Type), label,
-          st.state === "auto" && st.needed_by ? el("span", { class: "why" }, " · for " + st.needed_by.join(", ")) : null),
+          st.state === "auto" && st.needed_by ? el("span", { class: "why" }, " · for " + st.needed_by.join(", ")) : null,
+          isMeaningModel(it.id) ? el("span", { class: "why" }, " · for meaning search") : null),
           el("span", { class: "num" }, gb(it.size_gb || 0)));
       })))));
 }
@@ -55,6 +63,8 @@ export async function renderReview() {
   // saw it: another tab may have changed it.
   app.draft = await api("GET", "/api/drafts/" + app.draft.id);
   const d = app.draft;
+  // The plan for indexing is a help, not a gate: Review works without it.
+  const indexPlan = await loadIndexPlan(d).catch(() => null);
   const detail = (d.plan && d.plan.Detail) || {};
   const download = detail.download || [];
   const remove = detail.remove || [];
@@ -103,6 +113,7 @@ export async function renderReview() {
       planSection("add", "Add", download, null),
       planSection("replace", "Replace", replace, "Acquired again from the current recipe; the installed copy stays until the new one is in place."),
       planSection("remove", "Remove", remove, null),
+      indexSection(d, indexPlan),
       retained.length || !d.new ? el("section", { class: "plan-section retained" },
         el("h2", {}, el("span", { class: "plan-kind" }, "Retained")),
         el("p", { class: "note" }, retained.length ? "Your " + plural(retained.length, "custom file") + " and any files Svalbard did not put on the drive are left alone." : "Files on the drive that Svalbard did not put there are left alone.")) : null,
@@ -157,6 +168,7 @@ export function renderOps() {
       : stopped ? "Everything finished so far is kept, and a half-downloaded file carries on from where it stopped when you continue." : job.error || "",
     body: [
       el("ol", { class: "phases" }, ["Prepare", "Download", "Index"].map((p) => el("li", { class: p === phase ? "current" : "" }, p))),
+      job.state === "running" ? etaLine(job) : null,
       rows.length ? el("section", { class: "overall", "aria-label": "All downloads" },
         el("p", { class: "overall-line" }, el("span", {}, doneCount + " of " + plural(rows.length, "item")), el("span", { class: "num" }, bytes(gotBytes) + " of " + bytes(totalBytes))),
         el("div", { class: "bar big", role: "progressbar", "aria-label": "All downloads", "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": Math.round(pct) }, el("span", { style: `width:${pct}%` }))) : null,
@@ -186,6 +198,13 @@ export function renderOps() {
   });
 }
 
+// etaLine is the indexer's latest word on how long meaning search and
+// video speech still take.
+function etaLine(job) {
+  const last = [...job.log].reverse().find((line) => /^(Meaning search|Video speech):/.test(line));
+  return last ? el("p", { class: "note eta" }, last) : null;
+}
+
 const retryLabel = (kind) => ({ import: "Retry the import", index: "Rebuild again", platforms: "Retry the change" })[kind] || "Try again";
 
 function retry(job) {
@@ -197,11 +216,12 @@ function retry(job) {
 // turn it on when it cannot.
 function meaningLine() {
   const d = app.draft;
-  const index = (app.vault && app.vault.index) || {};
   const strategy = (app.vault && app.vault.summary && app.vault.summary.IndexStrategy) || "keyword";
-  if (index.Semantic && strategy !== "keyword" && strategy !== "none") return el("p", { class: "note" }, "Meaning search is ready too.");
-  return el("p", { class: "note" }, "Meaning search is off: keyword search finds words, meaning search also finds related articles. It needs an embedding model on the vault and builds after the keyword index. ",
-    el("a", { class: "link", href: "#/d/" + d.id + "/config" }, "Set it up in Configuration"));
+  if (strategy === "none") return null;
+  if (d.index && d.index.meaning) return el("p", { class: "note" }, "Meaning search is on: it also finds related articles, not only matching words. ",
+    el("a", { class: "link", href: "#/d/" + d.id + "/search" }, "See what it covers"));
+  return el("p", { class: "note" }, "Meaning search is off: keyword search finds words, meaning search also finds related articles. ",
+    el("a", { class: "link", href: "#/d/" + d.id + "/search" }, "Turn it on in Search"));
 }
 
 export async function renderDone() {

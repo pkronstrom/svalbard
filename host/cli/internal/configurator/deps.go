@@ -41,8 +41,11 @@ type Deps struct {
 	PickFile         func(ctx context.Context, prompt string) (string, error) // the system's open-file dialog; "" when cancelled, nil when there is none
 	Index            func(ctx context.Context, root string, idx commands.IndexReport) error
 	IndexState       func(root string) (commands.IndexState, error)
-	Preview          func(ctx context.Context, id string) (string, error)
-	OpenAtlas        func(root string) error
+	// IndexPlan says what indexing under settings would do on the vault at
+	// root, or on a vault not yet created when root holds none.
+	IndexPlan func(ctx context.Context, root string, settings manifest.IndexSettings, adding, removing []string) (commands.IndexPlan, error)
+	Preview   func(ctx context.Context, id string) (string, error)
+	OpenAtlas func(root string) error
 }
 
 // NewDeps wires the commands functions. Operations on a vault load the
@@ -155,6 +158,9 @@ func NewDeps() (Deps, error) {
 			return commands.IndexAfter(ctx, root, "Indexing", idx)
 		},
 		IndexState: commands.ReadIndexState,
+		IndexPlan: func(ctx context.Context, root string, settings manifest.IndexSettings, adding, removing []string) (commands.IndexPlan, error) {
+			return commands.PlanIndex(ctx, root, withCatalog(root), settings, adding, removing)
+		},
 		Preview: func(ctx context.Context, id string) (string, error) {
 			recipe, ok := base.RecipeByID(id)
 			if !ok {

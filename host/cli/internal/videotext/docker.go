@@ -40,15 +40,30 @@ type Runner struct {
 	progress io.Writer
 }
 
+// ErrNoDocker says this computer cannot run video transcription now.
+var ErrNoDocker = errors.New("video transcription needs Docker on this computer")
+
+// Available checks that Docker is installed and its daemon answers, without
+// building or downloading anything.
+func Available(ctx context.Context) (string, error) {
+	docker, err := exec.LookPath("docker")
+	if err != nil {
+		return "", fmt.Errorf("%w; install Docker or use --video-index captions", ErrNoDocker)
+	}
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	if info, err := exec.CommandContext(ctx, docker, "info", "--format", "{{.ServerVersion}}").CombinedOutput(); err != nil {
+		return "", fmt.Errorf("%w running; start Docker: %s", ErrNoDocker, strings.TrimSpace(string(info)))
+	}
+	return docker, nil
+}
+
 // NewRunner provisions the optional tools and host cache only when a video
 // actually needs speech recognition.
 func NewRunner(ctx context.Context, progress io.Writer) (*Runner, error) {
-	docker, err := exec.LookPath("docker")
+	docker, err := Available(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("video transcription needs Docker; start Docker or use --video-index captions")
-	}
-	if info, err := exec.CommandContext(ctx, docker, "info", "--format", "{{.ServerVersion}}").CombinedOutput(); err != nil {
-		return nil, fmt.Errorf("video transcription needs a running Docker daemon: %s: %w", strings.TrimSpace(string(info)), err)
+		return nil, err
 	}
 	if err := exec.CommandContext(ctx, docker, "image", "inspect", image).Run(); err != nil {
 		fmt.Fprintln(progress, "Building the optional FFmpeg and Parakeet image")

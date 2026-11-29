@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/ncruces/go-sqlite3"
@@ -665,6 +666,57 @@ func TestSemanticContractResumesMatchingBuildingWork(t *testing.T) {
 	}
 }
 
+func TestSemanticContractSelectionChangeKeepsCoveredVectors(t *testing.T) {
+	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	ctx := context.Background()
+	a := seedSource(t, db, "a.zim", "A", []Article{{Path: "/a", Title: "A", Body: "body"}})
+	b := seedSource(t, db, "b.zim", "B", []Article{{Path: "/b", Title: "B", Body: "body"}})
+	all := SemanticContract{Version: 1, Model: "models/embed/model.gguf", ModelSHA256: "hash", Dimensions: 2}
+	if _, err := db.BeginSemanticContract(ctx, all, false); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []int64{a, b} {
+		if err := db.InsertChunkEmbeddings([]ChunkEmbedding{{ArticleID: id, ChunkIndex: 0, Header: "x", Vector: make([]byte, 8)}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := db.CompleteSemanticContract(ctx, all, SemanticCompletionMetadata{}); err != nil {
+		t.Fatal(err)
+	}
+
+	onlyA := all
+	onlyA.SourceSelectors = `["a.zim"]`
+	if _, err := db.BeginSemanticContract(ctx, onlyA, false); err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := db.EmbeddingCountBySource(a); n != 1 {
+		t.Fatalf("kept vectors of a.zim = %d, want 1", n)
+	}
+	if n, _ := db.EmbeddingCountBySource(b); n != 0 {
+		t.Fatalf("vectors of deselected b.zim = %d, want 0", n)
+	}
+	if state, _ := db.SemanticState(); state != "building" {
+		t.Fatalf("state after reselection = %q, want building", state)
+	}
+	if err := db.CompleteSemanticContract(ctx, onlyA, SemanticCompletionMetadata{}); err != nil {
+		t.Fatalf("completing the narrower selection: %v", err)
+	}
+
+	if _, err := db.BeginSemanticContract(ctx, all, false); err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := db.EmbeddingCountBySource(a); n != 1 {
+		t.Fatalf("widening the selection dropped a.zim's vectors: %d", n)
+	}
+	if err := db.CompleteSemanticContract(ctx, all, SemanticCompletionMetadata{}); err == nil {
+		t.Fatal("completed the wider selection before b.zim was embedded")
+	}
+}
+
 func TestSemanticCompletionCancellationRollsBackAllPublicationMetadata(t *testing.T) {
 	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
 	if err != nil {
@@ -844,4 +896,28 @@ func TestClosedIndexIsOneFileThatReadsWriteNothing(t *testing.T) {
 	only("while reading")
 	reader.Close()
 	only("after reading")
+}
+
+func TestCoverageCountsPendingPassagesWithoutReadingVectors(t *testing.T) {
+	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	long := strings.Repeat("x", 2*passageChars)
+	a := seedSource(t, db, "a.zim", "A", []Article{{Path: "/1", Title: "1", Body: long}, {Path: "/2", Title: "2", Body: "short"}})
+	seedSource(t, db, "native.zim", "Native", nil)
+	if err := db.InsertChunkEmbeddings([]ChunkEmbedding{{ArticleID: a, ChunkIndex: 0, Header: "1", Vector: make([]byte, 8)}}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := db.Coverage(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got[0].Filename != "a.zim" || got[0].Articles != 2 || got[0].Passages != 4 || got[0].PendingPassages != 1 {
+		t.Fatalf("a.zim coverage = %+v", got)
+	}
+	if got[1].Articles != 0 || got[1].Passages != 0 {
+		t.Fatalf("native.zim coverage = %+v", got[1])
+	}
 }

@@ -534,8 +534,36 @@ func (d *DB) LoadSemanticContract() (SemanticContract, string, error) {
 	return contract, state, nil
 }
 
+// ClearSemantic removes every vector and the semantic contract in one
+// transaction, so readers search by keyword alone, without a fallback notice.
+func (d *DB) ClearSemantic(ctx context.Context) error {
+	tx, err := d.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("searchdb: begin semantic clear: %w", err)
+	}
+	defer tx.Rollback()
+	for _, stmt := range []string{
+		"DELETE FROM embeddings",
+		"DELETE FROM meta WHERE key IN ('semantic_state', 'semantic_contract')",
+	} {
+		if _, err := tx.ExecContext(ctx, stmt); err != nil {
+			return fmt.Errorf("searchdb: clear semantic data: %w", err)
+		}
+	}
+	return tx.Commit()
+}
+
+// Identity is the contract without its source selection. Vectors stay
+// compatible while it holds, so a changed selection only adds and drops
+// sources; a changed identity clears every vector.
+func (c SemanticContract) Identity() SemanticContract {
+	c.SourceSelectors = ""
+	return c
+}
+
 // BeginSemanticContract atomically publishes a building contract and clears
-// incompatible vectors. Matching building work is retained for resume.
+// incompatible vectors. Matching building work is retained for resume, and
+// a selection change under the same model keeps the vectors it still covers.
 func (d *DB) BeginSemanticContract(ctx context.Context, contract SemanticContract, force bool) (bool, error) {
 	current, state, err := d.LoadSemanticContract()
 	if err != nil {
@@ -547,6 +575,7 @@ func (d *DB) BeginSemanticContract(ctx context.Context, contract SemanticContrac
 	if !force && current == contract && state == "complete" {
 		return false, nil
 	}
+	reselect := !force && state != "" && current.Identity() == contract.Identity()
 	raw, err := json.Marshal(contract)
 	if err != nil {
 		return false, fmt.Errorf("searchdb: encode semantic contract: %w", err)
@@ -556,8 +585,22 @@ func (d *DB) BeginSemanticContract(ctx context.Context, contract SemanticContrac
 		return false, fmt.Errorf("searchdb: begin semantic contract: %w", err)
 	}
 	defer tx.Rollback()
-	if _, err := tx.ExecContext(ctx, "DELETE FROM embeddings"); err != nil {
-		return false, fmt.Errorf("searchdb: clear incompatible embeddings: %w", err)
+	switch {
+	case !reselect:
+		if _, err := tx.ExecContext(ctx, "DELETE FROM embeddings"); err != nil {
+			return false, fmt.Errorf("searchdb: clear incompatible embeddings: %w", err)
+		}
+	case contract.SourceSelectors != "":
+		// Selective readers search every stored vector, so a source left out
+		// of the selection must lose its vectors, not only stop gaining them.
+		if _, err := tx.ExecContext(ctx, `DELETE FROM embeddings WHERE article_id IN (
+			SELECT a.id FROM articles a JOIN sources s ON s.id=a.source_id
+			WHERE NOT EXISTS (SELECT 1 FROM json_each(?) selected
+				WHERE s.filename=selected.value OR
+					(substr(selected.value, -1)='/' AND substr(s.filename, 1, length(selected.value))=selected.value)))`,
+			contract.SourceSelectors); err != nil {
+			return false, fmt.Errorf("searchdb: drop deselected embeddings: %w", err)
+		}
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO meta (key, value) VALUES ('semantic_contract', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`, string(raw)); err != nil {
 		return false, fmt.Errorf("searchdb: store semantic contract: %w", err)
@@ -751,6 +794,53 @@ func (d *DB) Sources() ([]SourceInfo, error) {
 		sources = append(sources, s)
 	}
 	return sources, rows.Err()
+}
+
+// passageChars estimates the characters in one embedded passage: the chunker
+// splits at 500 words, and this matches its count within a few percent on
+// the books it was measured on.
+const passageChars = 3400
+
+// SourceCoverage is a source's text and how much of it has vectors, with
+// passage counts estimated from the text's length.
+type SourceCoverage struct {
+	ID              int64
+	Filename        string
+	Title           string
+	ReaderVersion   int
+	Articles        int64
+	Passages        int64 // estimated passages in all its articles
+	PendingPassages int64 // estimated passages in articles without vectors
+}
+
+// Coverage lists every source with its semantic coverage, without reading
+// any vectors.
+func (d *DB) Coverage(ctx context.Context) ([]SourceCoverage, error) {
+	rows, err := d.db.QueryContext(ctx, fmt.Sprintf(
+		`SELECT s.id, s.filename, s.title, COALESCE(s.reader_version, 0), COUNT(a.id),
+			COALESCE(SUM(1 + length(a.body)/%[1]d), 0),
+			COALESCE(SUM(CASE WHEN a.id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM embeddings e WHERE e.article_id = a.id)
+				THEN 1 + length(a.body)/%[1]d ELSE 0 END), 0)
+		 FROM sources s
+		 LEFT JOIN articles a ON a.source_id = s.id
+		 GROUP BY s.id
+		 ORDER BY s.filename`, passageChars))
+	if err != nil {
+		return nil, fmt.Errorf("searchdb: query coverage: %w", err)
+	}
+	defer rows.Close()
+	var out []SourceCoverage
+	for rows.Next() {
+		var c SourceCoverage
+		if err := rows.Scan(&c.ID, &c.Filename, &c.Title, &c.ReaderVersion, &c.Articles, &c.Passages, &c.PendingPassages); err != nil {
+			return nil, fmt.Errorf("searchdb: scan coverage: %w", err)
+		}
+		if c.Articles == 0 {
+			c.Passages, c.PendingPassages = 0, 0
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
 }
 
 // UnembeddedArticlesBySource returns articles without embeddings for a given
