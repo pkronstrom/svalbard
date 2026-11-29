@@ -1,0 +1,34 @@
+id: osm-routing-finland
+type: routing
+display_group: maps
+tags: [maps, routing, navigation]
+depth: comprehensive
+size_gb: 0.51
+description: "Offline routes on foot, by bike and by car across Finland, with street addresses and points of interest for the map search (OpenStreetMap)"
+strategy: build
+
+# Built from Geofabrik's 1 January Finland extract (700 MB, kept on this
+# computer for the next build): the whole country.
+# Measured 2026-11-29: 3.38 million junctions and 8.4 million edges, a
+# 404 MB graph with heights and 101 MB of addresses; 52 s and 5 GB of
+# memory to build. Helsinki to Rovaniemi by car (827 km) takes 2.4 s to find.
+build:
+  family: osm-routing
+  estimated_download_gb: 0.7
+  bbox: "19.0,59.5,31.6,70.1"
+  # Heights for climb and profiles: the National Land Survey's 25 m model
+  # (2000), read over HTTP for just this area's tiles.
+  dem: https://www.nic.funet.fi/index/geodata/mml/dem25m/tif_cog/2000/
+  dem_tiles: "18M,18N,19K,19L,19M,19N,19O,19P,19Q,20K,20L,20M,20N,20O,20P,20Q,20R,21M,21N,21O,21P,21Q,21R,21S,22M,22N,22O,22P,22Q,22R,22S,23M,23N,23O,23P,23Q,23R,23S,24M,24N,24O,24P,24Q,24R,24S,25N,25O,25P,25Q,25R,25S,26O,26P,26Q,26R,27O,27P,27Q,27R,28O,28P,28Q,28R,29O,29P,29Q,29R,30N,30O,30P,30Q,30R,31M,31N,31O,31P,31Q,32M,32N,32P,32Q,32R,33P,33Q"
+  assets:
+    - url: https://download.geofabrik.de/europe/finland/finland-260101.osm.pbf
+      dest: finland-260101.osm.pbf
+      sha256: fbd7881ea05656b667404a2ca7d058289666a16efc4275890cbd799e85e050c2
+
+viewer:
+  name: Routes and addresses, Finland (OpenStreetMap)
+
+license:
+  id: ODbL-1.0
+  attribution: "© OpenStreetMap contributors"
+  url: https://www.openstreetmap.org/copyright

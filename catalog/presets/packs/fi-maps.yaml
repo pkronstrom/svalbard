@@ -18,6 +18,8 @@ sources:
 - virtavesien-lohikalakannat
 - lipas-recreation
 - maplibre-vendor
+- mml-places-fi
+- osm-routing-finland
 - dufs
 - foraging-habitats-fi
 - osm-uusimaa

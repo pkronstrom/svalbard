@@ -25,6 +25,8 @@ type inventory struct {
 	Models    []model `json:"models,omitempty"`
 	Workspace string  `json:"workspace"`
 	HasSearch bool    `json:"hasSearch"`
+	// HasMaps puts Maps in the rail: the drive lists map layers.
+	HasMaps bool `json:"hasMaps"`
 }
 
 type group struct {
@@ -146,10 +148,14 @@ func buildInventory(root string, cfg config.RuntimeConfig) (inventory, map[strin
 				view.TerminalMode = "sb"
 			case "chat":
 				modelLabels[filepath.Base(action.Args["model"])] = item.Label
+			case "maps":
+				// A map layer opens in the atlas's own Maps view.
+				view.Kind = "map"
+				inv.HasMaps = true
 			case "open-webui":
 				usesModels = true
 				fallthrough
-			case "browse", "apps", "documents", "maps", "wiki", "workspace", "inspect", "serve-all", "share", "mcp-serve":
+			case "browse", "apps", "documents", "wiki", "workspace", "inspect", "serve-all", "share", "mcp-serve":
 				view.Kind = "launch"
 				spec := specFor(action)
 				view.Service = keyFor(spec)

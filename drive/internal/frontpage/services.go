@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"path"
 	"path/filepath"
 	"strings"
@@ -15,7 +14,6 @@ import (
 	"github.com/pkronstrom/svalbard/drive/internal/browse"
 	"github.com/pkronstrom/svalbard/drive/internal/folder"
 	"github.com/pkronstrom/svalbard/drive/internal/inspect"
-	"github.com/pkronstrom/svalbard/drive/internal/maps"
 	"github.com/pkronstrom/svalbard/drive/internal/mcp"
 	"github.com/pkronstrom/svalbard/drive/internal/netutil"
 	"github.com/pkronstrom/svalbard/drive/internal/openwebui"
@@ -78,11 +76,6 @@ func (d *dashboard) runService(ctx context.Context, spec serviceSpec, model stri
 		return "", apps.Run(ctx, io.Discard, root, spec.target, "", opener("Open app"))
 	case "documents":
 		return "", folder.DocumentsForDashboard(ctx, io.Discard, root, spec.target, d.port, opener("Open documents"))
-	case "maps":
-		if _, err := os.Stat(filepath.Join(root, "apps", "map", "index.html")); err != nil {
-			return "", fmt.Errorf("the map viewer is missing from this drive")
-		}
-		return "", maps.Run(ctx, io.Discard, root, opener("Open map"))
 	case "workspace":
 		if _, missing := folder.WorkspaceMissing(root); missing {
 			return "The workspace folder appears when an assistant saves a file there.", nil

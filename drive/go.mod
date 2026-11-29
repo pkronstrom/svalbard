@@ -42,6 +42,7 @@ require (
 	github.com/muesli/termenv v0.16.0 // indirect
 	github.com/ncruces/go-sqlite3-wasm/v6 v6.7.35401 // indirect
 	github.com/ncruces/julianday v1.0.0 // indirect
+	github.com/pkronstrom/svalbard/lib/routegraph v0.0.0-00010101000000-000000000000
 	github.com/rivo/uniseg v0.4.7 // indirect
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.2 // indirect
 	github.com/spf13/cast v1.7.1 // indirect
@@ -56,3 +57,5 @@ replace github.com/pkronstrom/svalbard/lib/tui => ../lib/tui
 replace github.com/pkronstrom/svalbard/lib/bintree => ../lib/bintree
 
 replace github.com/pkronstrom/svalbard/lib/launcher => ../lib/launcher
+
+replace github.com/pkronstrom/svalbard/lib/routegraph => ../lib/routegraph

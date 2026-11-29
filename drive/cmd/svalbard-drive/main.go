@@ -26,7 +26,6 @@ import (
 	"github.com/pkronstrom/svalbard/drive/internal/embedded"
 	"github.com/pkronstrom/svalbard/drive/internal/folder"
 	"github.com/pkronstrom/svalbard/drive/internal/inspect"
-	"github.com/pkronstrom/svalbard/drive/internal/maps"
 	"github.com/pkronstrom/svalbard/drive/internal/mcp"
 	"github.com/pkronstrom/svalbard/drive/internal/menu"
 	"github.com/pkronstrom/svalbard/drive/internal/netutil"
@@ -147,6 +146,16 @@ func run() error {
 		}
 		return json.NewEncoder(os.Stdout).Encode(results)
 	}
+	// Places subcommand: the Maps view's place search, for scripts and
+	// agents. One place per line: name, kind and municipality, then latitude
+	// and longitude.
+	if len(os.Args) > 1 && os.Args[1] == "places" {
+		return runPlaces(os.Stdout, driveRoot, os.Args[2:])
+	}
+	// Route subcommand: the Maps view's routes, from a terminal.
+	if len(os.Args) > 1 && os.Args[1] == "route" {
+		return runRoute(os.Stdout, driveRoot, os.Args[2:])
+	}
 	// Skills subcommand: the same fast path, for an agent that has a shell
 	// and no MCP client.
 	if len(os.Args) > 1 && os.Args[1] == "skills" {
@@ -228,7 +237,8 @@ func runNativeInvocation(invocation actions.NativeInvocation, driveRoot string) 
 	case "apps":
 		return apps.Run(ctx, os.Stdout, driveRoot, invocation.Args["app"], invocation.Args["path"], nil)
 	case "maps":
-		return maps.Run(ctx, os.Stdout, driveRoot, nil)
+		// Maps open in the atlas, at its Maps view.
+		return runDesktop([]string{"--at", "maps"})
 	case "chat":
 		return chat.Run(ctx, os.Stdout, driveRoot, invocation.Args["model"], nil)
 	case "open-webui":

@@ -21,24 +21,34 @@ import (
 
 	"github.com/pkronstrom/svalbard/drive/internal/browse"
 	"github.com/pkronstrom/svalbard/drive/internal/config"
+	"github.com/pkronstrom/svalbard/drive/internal/places"
+	"github.com/pkronstrom/svalbard/drive/internal/routing"
 	"github.com/pkronstrom/svalbard/drive/internal/search"
 	"github.com/pkronstrom/svalbard/drive/internal/search/engine"
 	"github.com/pkronstrom/svalbard/drive/internal/workspace"
 )
 
 type dashboard struct {
-	ui             fs.FS
-	desktop        *desktopSession
-	ctx            context.Context
-	root           string
-	port           int
-	inv            inventory
-	specs          map[string]serviceSpec
-	previews       map[string]bool
-	archives       map[string]string // installed ZIM filename to its dashboard service key
-	kiwix          *browse.Library
-	mu             sync.Mutex
-	readingMu      sync.Mutex
+	ui        fs.FS
+	desktop   *desktopSession
+	ctx       context.Context
+	root      string
+	port      int
+	inv       inventory
+	specs     map[string]serviceSpec
+	previews  map[string]bool
+	archives  map[string]string // installed ZIM filename to its dashboard service key
+	kiwix     *browse.Library
+	mu        sync.Mutex
+	readingMu sync.Mutex
+	// collectionsMu makes a map collection's version check and write one step.
+	collectionsMu sync.Mutex
+	// places opens the place indexes on the first search.
+	places     *places.Searcher
+	placesOnce sync.Once
+	// routing loads the routing graphs on the first route.
+	routing        *routing.Service
+	routingOnce    sync.Once
 	jobs           map[string]*job
 	workers        sync.WaitGroup
 	wiki           wikiService
@@ -103,6 +113,9 @@ func runDashboard(ctx context.Context, out io.Writer, root string, cfg config.Ru
 	defer cancel()
 
 	inv, specs := buildInventory(root, cfg)
+	if _, err := fs.Stat(archive, "maps.js"); err != nil {
+		withoutMapsView(&inv)
+	}
 	d := &dashboard{
 		ui: archive, desktop: desktop, ctx: ctx, root: root, port: listener.Addr().(*net.TCPAddr).Port,
 		inv: inv, specs: specs, previews: installedPreviewFiles(inv), jobs: make(map[string]*job),
@@ -159,6 +172,9 @@ func runDashboard(ctx context.Context, out io.Writer, root string, cfg config.Ru
 		_ = server.Close()
 	}
 	d.kiwix.Close()
+	if d.places != nil {
+		d.places.Close()
+	}
 	d.mu.Lock()
 	d.mu.Unlock() // Synchronize with any launch already entering its critical section.
 	d.workers.Wait()
@@ -220,6 +236,14 @@ func (d *dashboard) handler(host string) http.Handler {
 		w.WriteHeader(http.StatusNoContent)
 	})
 	mux.HandleFunc("GET /api/terminal", d.serveTerminal)
+	mux.HandleFunc("GET /api/maps", d.mapLayers)
+	mux.HandleFunc("GET /api/maps/places", d.searchPlaces)
+	mux.HandleFunc("POST /api/maps/route", d.route)
+	mux.HandleFunc("GET /api/maps/collections", d.listCollections)
+	mux.HandleFunc("GET /api/maps/collections/{name}", d.readCollection)
+	mux.HandleFunc("POST /api/maps/collections/{name}", d.saveCollection)
+	mux.HandleFunc("GET "+mapTilesPrefix+"{file}", d.serveMapTiles)
+	mux.HandleFunc("GET "+mapVendorPrefix+"{file}", d.serveMapVendor)
 	archiveHost := fmt.Sprintf("localhost:%d", d.port)
 	archiveFrames := d.archiveFrameHandler("http://" + host)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -229,7 +253,7 @@ func (d *dashboard) handler(host string) http.Handler {
 		}
 		w.Header().Set("Cache-Control", "no-store")
 		// xterm.js calculates dynamic font and cell styles in its DOM renderer.
-		w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'self' ws://"+host+"; frame-src http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' ws://"+host+"; frame-src http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 		w.Header().Set("Cross-Origin-Resource-Policy", "same-origin")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Referrer-Policy", "no-referrer")

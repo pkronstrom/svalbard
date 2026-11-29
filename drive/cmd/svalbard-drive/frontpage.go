@@ -33,7 +33,7 @@ func runFrontpage(cfg config.RuntimeConfig, driveRoot string, args []string) err
 
 func runDesktop(args []string) error {
 	if len(args) == 1 && (args[0] == "--help" || args[0] == "-h") {
-		fmt.Fprintln(os.Stdout, "Usage: ./run launch [--no-open | status | stop]")
+		fmt.Fprintln(os.Stdout, "Usage: ./run launch [--no-open | --at maps | status | stop]")
 		return nil
 	}
 	// The installed run wrapper sets DRIVE_ROOT. A direct executable invocation

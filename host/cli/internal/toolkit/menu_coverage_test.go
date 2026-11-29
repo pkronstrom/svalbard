@@ -43,6 +43,8 @@ var supportOnlyTypes = map[string]string{
 	"js-lib":      "browser libraries the AI clients' HTML skills pack into pages with svalbard-drive html pack",
 	"dataset":     noEntryYet, // word lists and templates for the command-line tools
 	"gpkg":        "map layers in data/, which the AI clients query with query_sql and the geodata skill exports",
+	"places":      "place-name indexes the Maps view's search box and ./run places query",
+	"routing":     "routing graphs and address indexes the Maps view's route tab and ./run route use",
 	"sqlite":      noEntryYet, // gets a row only when the SQLiteViz app is installed too, and nothing installs it for it
 }
 

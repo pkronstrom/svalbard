@@ -1,12 +1,12 @@
 id: maplibre-vendor
 type: app
 serves: [pmtiles]
-deps: [go-pmtiles, dufs]
+deps: [go-pmtiles, dufs, web-launcher]
 display_group: tools
 tags: [maps, viewer]
 depth: reference-only
 size_gb: 0.001
-description: MapLibre GL JS and PMTiles JS for the drive's map viewer
+description: MapLibre GL JS and PMTiles JS for the atlas's Maps view
 menu:
   hidden: true
 # The same npm tarballs and versions as js-maps (a catalog test checks

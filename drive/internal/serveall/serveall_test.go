@@ -12,18 +12,17 @@ func TestPlanServicesIncludesAvailableContentAndTooling(t *testing.T) {
 	driveRoot := t.TempDir()
 	mustWriteFile(t, filepath.Join(driveRoot, "zim", "wiki.zim"))
 	mustWriteFile(t, filepath.Join(driveRoot, "models", "gemma.gguf"))
-	mustWriteFile(t, filepath.Join(driveRoot, "apps", "map", "index.html"))
 
 	plan := serveall.PlanServices(driveRoot, map[string]string{
 		"kiwix-serve":  "/tmp/bin/kiwix-serve",
 		"llama-server": "/tmp/bin/llama-server",
 	})
 
-	if len(plan) != 4 {
-		t.Fatalf("len(plan) = %d, want 4", len(plan))
+	if len(plan) != 3 {
+		t.Fatalf("len(plan) = %d, want 3", len(plan))
 	}
-	if plan[0].Name != "kiwix" || plan[1].Name != "llm" || plan[2].Name != "files" || plan[3].Name != "map" {
-		t.Fatalf("plan = %#v, want kiwix/llm/files/map order", plan)
+	if plan[0].Name != "kiwix" || plan[1].Name != "llm" || plan[2].Name != "files" {
+		t.Fatalf("plan = %#v, want kiwix/llm/files order", plan)
 	}
 }
 

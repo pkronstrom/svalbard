@@ -14,6 +14,7 @@ sources:
 # ── Finnish reference and guides in place of English and UK ones ──
 - -wikipedia-en-simple
 - -beready-uk
-# ── Full Finland basemap from 64GB; Uusimaa until then ──
+# ── Full Finland basemap and routing at larger sizes; Uusimaa until then ──
 - -osm-finland
+- -osm-routing-finland
 - -openstreetmap-wiki

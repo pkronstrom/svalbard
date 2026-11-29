@@ -80,9 +80,36 @@ here. Read the section for the area you touch before planning a change to it.
 - **Servers bind loopback only.** The atlas and the configurator check the exact Host and Origin;
   every change is a same-origin POST. The session key comes from a one-use launch handoff (a
   local file that POSTs a grant) and never appears in a URL or a log.
-- **App, map and document servers are read-only and confined:** GET and HEAD only, a Host of
+- **App and document servers are read-only and confined:** GET and HEAD only, a Host of
   `localhost` or `127.0.0.1` with the server's port, no dot segments, files read through
   `os.Root`. The drive's file server never serves `wiki/`, `workspace/` or hidden folders.
+- **Maps open in the atlas.** Apply lists the installed map layers in `.svalbard/maps.json`
+  (version 1) and writes no viewer page. The atlas serves tile archives directly under `maps/`
+  with byte ranges and the three `maplibre-vendor` files by name, all through `os.Root` and its
+  usual Host checks. Its content security policy allows `worker-src 'self' blob:` and
+  `img-src 'self' data: blob:`, which MapLibre needs and nothing else uses. Basemap cartography
+  is code in the atlas page, chosen from the tile schema; recipes style overlays. A runtime that
+  finds an atlas page without `maps.js` says to update web-launcher instead of offering Maps.
+- **Map collections are the person's GeoJSON** in `workspace/maps/<name>.geojson`, one
+  FeatureCollection each, readable and writable by assistants and other tools. The atlas saves one
+  only when the save names the version (a hash of the bytes) it started from, checked and written
+  under one lock, atomically; a stale save is refused and the edit stays in the page, to reload or
+  save as a copy. Other writers are not coordinated. Unknown members and properties are kept; a
+  file the atlas cannot parse is listed with its problem and never overwritten. Deleting moves the
+  file to `workspace/maps/.deleted/` with a timestamp.
+- **Place indexes are SQLite files under `maps/`** listed in `maps.json`'s `places`, each with
+  `meta.schema` 1: `places(id, name, names, kind, area, lat, lon, rank, elevation)`, `kinds`,
+  `areas` and an FTS5 `places_fts` (unicode61, diacritics folded, prefixes 2–4). `rank` grows
+  with the map scale a name belongs on. The runtime opens them read-only, refuses a newer schema,
+  and reopens a file whose size or time changed. Every place source (MML names, later OSM
+  addresses) writes this schema.
+- **Routing graphs are `lib/routegraph` files under `maps/`** listed in `maps.json`'s `routing`
+  (format version 1, with a build ID, and heights per junction and shape point when the recipe names a height model). The host's osm-routing family writes them; the drive
+  answers `POST /api/maps/route` and `./run route` on the smallest graph covering every point,
+  reloads a graph whose file changed, refuses a newer version, and says in a sentence why a
+  route cannot be found.
+- **A launch may name a route.** The control socket's `open <route>` takes one lowercase word
+  (at most 16 letters); the redeemed page opens at `/#<route>`.
 - **One app server, one origin, per app.** `{item_url}` is the item's absolute URL, escaped as a
   query value, and valid only in a launch path's query. `{origin}` is filled by the drive
   (`apps.LaunchURL`, `appAddress` in `frontpage.js`), never by the host.

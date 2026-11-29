@@ -28,7 +28,7 @@ type Session struct {
 	url, key             string
 	stop                 context.CancelFunc
 	// Browser handoffs live only until first use, expiry or server shutdown.
-	grants map[string]string
+	grants map[string]grant
 	closed bool
 }
 
@@ -70,7 +70,7 @@ func (s *Session) Ready(ctx context.Context, url, key string, cancel context.Can
 	s.url = url
 	s.key = key
 	s.stop = cancel
-	s.grants = map[string]string{}
+	s.grants = map[string]grant{}
 	s.mu.Unlock()
 	s.inst.Record("Server ready at " + url)
 	go func() {
@@ -82,10 +82,13 @@ func (s *Session) Ready(ctx context.Context, url, key string, cancel context.Can
 			conn.SetDeadline(time.Now().Add(2 * time.Second))
 			line, _ := bufio.NewReader(io.LimitReader(conn, 48)).ReadString('\n')
 			reply := Reply{URL: url}
-			op := strings.TrimSpace(line)
+			op, route, _ := strings.Cut(strings.TrimSpace(line), " ")
+			if route != "" && (op != "open" || !validRoute(route)) {
+				op = ""
+			}
 			switch op {
 			case "open":
-				file, err := s.handoff()
+				file, err := s.handoff(route)
 				if err != nil {
 					reply.Error = err.Error()
 				} else {
@@ -110,7 +113,25 @@ func (s *Session) Ready(ctx context.Context, url, key string, cancel context.Can
 // address, browser history nor process arguments contain a terminal credential.
 var handoffPage = template.Must(template.New("handoff").Parse(`<!doctype html><meta charset="utf-8"><title>Opening Svalbard</title><form method="post" action="{{.URL}}browser-launch"><input type="hidden" name="grant" value="{{.Grant}}"><button>Open Svalbard</button></form><script>document.forms[0].submit()</script>`))
 
-func (s *Session) handoff() (string, error) {
+// A grant is one handoff: its file, and the atlas route the redeemed page
+// opens at ("" for the front page).
+type grant struct{ file, route string }
+
+// validRoute accepts the route names a launch may open at: one lowercase
+// word, which the page reads as its #route.
+func validRoute(route string) bool {
+	if len(route) == 0 || len(route) > 16 {
+		return false
+	}
+	for _, c := range route {
+		if c < 'a' || c > 'z' {
+			return false
+		}
+	}
+	return true
+}
+
+func (s *Session) handoff(route string) (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.closed {
@@ -120,8 +141,8 @@ func (s *Session) handoff() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	grant := rand.Text()
-	err = handoffPage.Execute(f, struct{ URL, Grant string }{s.url, grant})
+	key := rand.Text()
+	err = handoffPage.Execute(f, struct{ URL, Grant string }{s.url, key})
 	if closeErr := f.Close(); err == nil {
 		err = closeErr
 	}
@@ -129,15 +150,15 @@ func (s *Session) handoff() (string, error) {
 		os.Remove(f.Name())
 		return "", err
 	}
-	s.grants[grant] = f.Name()
-	time.AfterFunc(time.Minute, func() { s.mu.Lock(); defer s.mu.Unlock(); s.forget(grant) })
+	s.grants[key] = grant{f.Name(), route}
+	time.AfterFunc(time.Minute, func() { s.mu.Lock(); defer s.mu.Unlock(); s.forget(key) })
 	return f.Name(), nil
 }
 
-func (s *Session) forget(grant string) {
-	if name, ok := s.grants[grant]; ok {
-		_ = os.Remove(name)
-		delete(s.grants, grant)
+func (s *Session) forget(key string) {
+	if g, ok := s.grants[key]; ok {
+		_ = os.Remove(g.file)
+		delete(s.grants, key)
 	}
 }
 
@@ -153,10 +174,10 @@ func (s *Session) Redeem(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Invalid handoff", 400)
 		return
 	}
-	grant := r.PostForm.Get("grant")
+	posted := r.PostForm.Get("grant")
 	s.mu.Lock()
-	_, ok := s.grants[grant]
-	s.forget(grant)
+	g, ok := s.grants[posted]
+	s.forget(posted)
 	key := s.key
 	s.mu.Unlock()
 	if !ok {
@@ -167,10 +188,15 @@ func (s *Session) Redeem(w http.ResponseWriter, r *http.Request) {
 	nonce := rand.Text()
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'nonce-"+nonce+"'; frame-ancestors 'none'; base-uri 'none'")
-	// Key and nonce come from crypto/rand.Text's base32 alphabet; the storage
-	// key and link text are constants chosen by the server.
-	fmt.Fprintf(w, `<!doctype html><title>Svalbard</title><script nonce="%s">try{sessionStorage.setItem(%q,%q)}catch{}location.replace("/")</script><a href="/">%s</a>`,
-		nonce, s.storageKey, key, template.HTMLEscapeString(s.linkText))
+	target := "/"
+	if g.route != "" {
+		target = "/#" + g.route
+	}
+	// Key and nonce come from crypto/rand.Text's base32 alphabet, the route is
+	// one lowercase word, and the storage key and link text are constants
+	// chosen by the server.
+	fmt.Fprintf(w, `<!doctype html><title>Svalbard</title><script nonce="%s">try{sessionStorage.setItem(%q,%q)}catch{}location.replace(%q)</script><a href="%s">%s</a>`,
+		nonce, s.storageKey, key, target, target, template.HTMLEscapeString(s.linkText))
 }
 
 // Stop asks the server to shut down, as a stop request does.
