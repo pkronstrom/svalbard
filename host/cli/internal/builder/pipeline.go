@@ -278,7 +278,7 @@ func stepExec(ctx context.Context, root, workdir, tool string, args []string, do
 	}
 	dockerArgs = append(dockerArgs, image)
 	dockerArgs = append(dockerArgs, ContainerCommand(image, tool, translated, written)...)
-	cmd, err := dockerRun(ctx, dockerArgs...)
+	cmd, err := DockerRun(ctx, dockerArgs...)
 	if err != nil {
 		return err
 	}

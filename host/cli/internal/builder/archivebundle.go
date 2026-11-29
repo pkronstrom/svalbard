@@ -3,6 +3,7 @@ package builder
 import (
 	"archive/zip"
 	"fmt"
+	"github.com/pkronstrom/svalbard/lib/tui"
 	"html/template"
 	"io"
 	"os"
@@ -116,15 +117,15 @@ func archiveFilesBox(entry string, files []archiveStoredFile, bundle *archiveSto
 	case len(files) == 0:
 	case bundle != nil:
 		fmt.Fprintf(&box, `<p><a class="download" href="%s">Download all %d files</a> <span class="size">zip, %s</span></p><ul>`,
-			template.HTMLEscapeString(archiveRelative(entry, bundle.Local)), len(files), archiveSize(bundle.Size))
+			template.HTMLEscapeString(archiveRelative(entry, bundle.Local)), len(files), tui.FormatBytes(int64(bundle.Size)))
 		for _, file := range files {
-			fmt.Fprintf(&box, `<li>%s <span class="size">%s</span></li>`, template.HTMLEscapeString(file.Name), archiveSize(file.Size))
+			fmt.Fprintf(&box, `<li>%s <span class="size">%s</span></li>`, template.HTMLEscapeString(file.Name), tui.FormatBytes(int64(file.Size)))
 		}
 	default:
 		box.WriteString("<ul>")
 		for _, file := range files {
 			fmt.Fprintf(&box, `<li><a href="%s">%s</a> <span class="size">%s</span></li>`,
-				template.HTMLEscapeString(archiveRelative(entry, file.Local)), template.HTMLEscapeString(file.Name), archiveSize(file.Size))
+				template.HTMLEscapeString(archiveRelative(entry, file.Local)), template.HTMLEscapeString(file.Name), tui.FormatBytes(int64(file.Size)))
 		}
 	}
 	if len(files) > 0 {
@@ -134,20 +135,10 @@ func archiveFilesBox(entry string, files []archiveStoredFile, bundle *archiveSto
 		box.WriteString("<h3>Repositories</h3><ul>")
 		for _, repo := range repos {
 			fmt.Fprintf(&box, `<li><a href="%s">%s</a> <span class="size">zip, %s; %s</span></li>`,
-				template.HTMLEscapeString(archiveRelative(entry, repo.Local)), template.HTMLEscapeString(repo.Repo), archiveSize(repo.Size), template.HTMLEscapeString(repo.Note))
+				template.HTMLEscapeString(archiveRelative(entry, repo.Local)), template.HTMLEscapeString(repo.Repo), tui.FormatBytes(int64(repo.Size)), template.HTMLEscapeString(repo.Note))
 		}
 		box.WriteString("</ul>")
 	}
 	box.WriteString("</div>")
 	return box.String()
-}
-
-func archiveSize(bytes int) string {
-	switch {
-	case bytes >= 1<<20:
-		return fmt.Sprintf("%.1f MB", float64(bytes)/(1<<20))
-	case bytes >= 1<<10:
-		return fmt.Sprintf("%d kB", bytes>>10)
-	}
-	return fmt.Sprintf("%d B", bytes)
 }

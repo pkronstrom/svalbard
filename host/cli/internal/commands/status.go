@@ -2,6 +2,7 @@ package commands
 
 import (
 	"fmt"
+	"github.com/pkronstrom/svalbard/lib/tui"
 	"io"
 	"slices"
 	"strings"
@@ -165,26 +166,6 @@ func WriteStatusReport(w io.Writer, r StatusReport, m manifest.Manifest) error {
 	return nil
 }
 
-// humanSize converts a byte count to a human-readable string.
-func humanSize(bytes int64) string {
-	if bytes == 0 {
-		return "—"
-	}
-	const (
-		KB = 1024
-		MB = 1024 * KB
-		GB = 1024 * MB
-	)
-	switch {
-	case bytes >= GB:
-		return fmt.Sprintf("%.1f GB", float64(bytes)/float64(GB))
-	case bytes >= MB:
-		return fmt.Sprintf("%.1f MB", float64(bytes)/float64(MB))
-	default:
-		return fmt.Sprintf("%.1f KB", float64(bytes)/float64(KB))
-	}
-}
-
 // WriteSkipped tells w which selected items an apply of m will leave out,
 // and why, so that a skipped item is never a silent one.
 func WriteSkipped(w io.Writer, cat *catalog.Catalog, m manifest.Manifest) {
@@ -195,4 +176,12 @@ func WriteSkipped(w io.Writer, cat *catalog.Catalog, m manifest.Manifest) {
 	if len(r.Unavailable) > 0 {
 		fmt.Fprintf(w, "note: skipping %s: not in the catalog on this computer\n", strings.Join(r.Unavailable, ", "))
 	}
+}
+
+// humanSize is tui.FormatBytes, with a dash for an item that takes no space.
+func humanSize(bytes int64) string {
+	if bytes == 0 {
+		return "—"
+	}
+	return tui.FormatBytes(bytes)
 }

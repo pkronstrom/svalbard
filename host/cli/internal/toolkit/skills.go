@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"github.com/pkronstrom/svalbard/host/cli/internal/atomicfile"
 	"io/fs"
 	"os"
 	"path"
@@ -377,23 +378,7 @@ func writeFileAtomic(target string, data []byte, mode os.FileMode) error {
 	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(target), ".svalbard-tmp-*")
-	if err != nil {
-		return err
-	}
-	name := tmp.Name()
-	_, werr := tmp.Write(data)
-	cerr := tmp.Close()
-	_ = os.Chmod(name, mode) // see ensureSkillMode
-	if err := errors.Join(werr, cerr); err != nil {
-		os.Remove(name)
-		return err
-	}
-	if err := os.Rename(name, target); err != nil {
-		os.Remove(name)
-		return err
-	}
-	return nil
+	return atomicfile.Write(target, data, mode)
 }
 
 // removeEmptyDirs deletes the empty directories below dir, deepest first.

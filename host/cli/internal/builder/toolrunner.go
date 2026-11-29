@@ -48,7 +48,7 @@ func executeToolCommand(ctx context.Context, root, workdir, image, tool string, 
 	dockerArgs := ContainerUserArgs(image)
 	dockerArgs = append(dockerArgs, "-v", root+":/vault", "-v", workdir+":/work", image)
 	dockerArgs = append(dockerArgs, ContainerCommand(image, tool, translated, append([]string{"/work"}, vaultPaths(translated)...))...)
-	cmd, err := dockerRun(ctx, dockerArgs...)
+	cmd, err := DockerRun(ctx, dockerArgs...)
 	if err != nil {
 		return "", err
 	}
@@ -61,12 +61,12 @@ func executeToolCommand(ctx context.Context, root, workdir, image, tool string, 
 	return strings.TrimSpace(stdout.String()), nil
 }
 
-// dockerRun returns the command that runs a container with args (options,
+// DockerRun returns the command that runs a container with args (options,
 // image and command) as "docker run --rm --name <unique> args...". Cancelling
 // ctx kills the docker client, not the container, which would go on writing
 // to the vault after the build gave up on it, so the container is killed by
 // its name first.
-func dockerRun(ctx context.Context, args ...string) (*exec.Cmd, error) {
+func DockerRun(ctx context.Context, args ...string) (*exec.Cmd, error) {
 	suffix := make([]byte, 6)
 	if _, err := rand.Read(suffix); err != nil {
 		return nil, err

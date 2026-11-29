@@ -2,6 +2,7 @@ package toolkit
 
 import (
 	"encoding/json"
+	"github.com/pkronstrom/svalbard/host/cli/internal/atomicfile"
 	"os"
 	"path/filepath"
 
@@ -73,20 +74,7 @@ func WriteDocumentsMetadata(root string, entries []manifest.RealizedEntry, recip
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".documents-*.json")
-	if err != nil {
-		return err
-	}
-	tmpName := tmp.Name()
-	defer os.Remove(tmpName)
-	if _, err := tmp.Write(append(data, '\n')); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tmpName, path)
+	return atomicfile.Write(path, append(data, '\n'), 0o644)
 }
 
 // ReadDocumentsMetadata reads .svalbard/documents.json. A vault without one

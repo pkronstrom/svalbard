@@ -2,6 +2,7 @@ package inspect
 
 import (
 	"database/sql"
+	"github.com/pkronstrom/svalbard/lib/tui"
 	"os"
 	"path/filepath"
 	"sort"
@@ -140,12 +141,12 @@ func Stats(driveRoot string) (DriveStats, error) {
 			continue
 		}
 		counts[dir] = count
-		sizes[dir] = HumanSize(size)
+		sizes[dir] = tui.FormatBytes(size)
 		reportedBytes += size
 	}
 	reportedSize := ""
 	if len(counts) > 0 {
-		reportedSize = HumanSize(reportedBytes)
+		reportedSize = tui.FormatBytes(reportedBytes)
 	}
 
 	return DriveStats{

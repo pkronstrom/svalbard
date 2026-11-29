@@ -58,8 +58,8 @@ func TestHumanSize(t *testing.T) {
 		want  string
 	}{
 		{0, "—"},
-		{1024, "1.0 KB"},
-		{1048576, "1.0 MB"},
+		{1024, "1 KB"},
+		{1048576, "1 MB"},
 		{4500000000, "4.2 GB"},
 	}
 	for _, tt := range tests {

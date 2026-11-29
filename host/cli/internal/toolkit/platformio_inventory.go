@@ -3,6 +3,7 @@ package toolkit
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/pkronstrom/svalbard/host/cli/internal/atomicfile"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -86,20 +87,7 @@ func writePlatformIOInventory(root string, entries []manifest.RealizedEntry, rec
 	if err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(filepath.Join(root, svalbardDir), ".platformio-*.json")
-	if err != nil {
-		return err
-	}
-	tmpName := tmp.Name()
-	defer os.Remove(tmpName)
-	if _, err := tmp.Write(append(data, '\n')); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tmpName, path)
+	return atomicfile.Write(path, append(data, '\n'), 0o644)
 }
 
 func validatePlatformIOPythonClosure(root string, entries []manifest.RealizedEntry, platforms []string) error {

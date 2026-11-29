@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/pkronstrom/svalbard/host/cli/internal/atomicfile"
 	"io"
 	"log/slog"
 	"net/http"
@@ -403,23 +404,7 @@ func saveState(path string, state transferState) error {
 	if err != nil {
 		return err
 	}
-	f, err := os.CreateTemp(filepath.Dir(path), ".download-*")
-	if err != nil {
-		return fmt.Errorf("create sidecar: %w", err)
-	}
-	name := f.Name()
-	defer os.Remove(name)
-	defer f.Close()
-	if _, err = f.Write(b); err != nil {
-		return err
-	}
-	if err = f.Sync(); err != nil {
-		return err
-	}
-	if err = f.Close(); err != nil {
-		return err
-	}
-	return os.Rename(name, path)
+	return atomicfile.Write(path, b, 0o644)
 }
 func ComputeSHA256(path string) (string, error) {
 	return computeSHA256Context(context.Background(), path)

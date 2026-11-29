@@ -2,6 +2,7 @@ package inspect_test
 
 import (
 	"database/sql"
+	"github.com/pkronstrom/svalbard/lib/tui"
 	"os"
 	"path/filepath"
 	"strings"
@@ -111,7 +112,7 @@ func TestStatsReturnsDriveSummary(t *testing.T) {
 	if _, ok := stats.Sizes["zim"]; !ok {
 		t.Error("expected zim size entry")
 	}
-	if stats.ReportedSize != inspect.HumanSize(6) {
+	if stats.ReportedSize != tui.FormatBytes(6) {
 		t.Errorf("reported size = %q, want six bytes across the listed content directories", stats.ReportedSize)
 	}
 }

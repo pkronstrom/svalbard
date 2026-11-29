@@ -3,6 +3,7 @@ package inspect
 import (
 	"bufio"
 	"fmt"
+	"github.com/pkronstrom/svalbard/lib/tui"
 	"io"
 	"io/fs"
 	"os"
@@ -34,7 +35,7 @@ func Run(w io.Writer, driveRoot string) error {
 		if err != nil || count == 0 {
 			continue
 		}
-		fmt.Fprintf(w, "  %-10s %4d files  %8s\n", dir+"/", count, HumanSize(size))
+		fmt.Fprintf(w, "  %-10s %4d files  %8s\n", dir+"/", count, tui.FormatBytes(size))
 	}
 	fmt.Fprintln(w)
 
@@ -130,7 +131,7 @@ func printFilesSection(w io.Writer, driveRoot, title, dirName, ext string) error
 		if err != nil {
 			return err
 		}
-		fmt.Fprintf(w, "  %-8s %s\n", HumanSize(info.Size()), filepath.ToSlash(rel))
+		fmt.Fprintf(w, "  %-8s %s\n", tui.FormatBytes(info.Size()), filepath.ToSlash(rel))
 	}
 	fmt.Fprintln(w)
 	return nil
@@ -154,22 +155,6 @@ func ListFilesWithExtension(root, ext string) ([]string, error) {
 	})
 	sort.Strings(files)
 	return files, err
-}
-
-func HumanSize(size int64) string {
-	const (
-		kb = 1000
-		mb = 1000 * kb
-		gb = 1000 * mb
-	)
-	switch {
-	case size >= gb:
-		return fmt.Sprintf("%.1f GB", float64(size)/float64(gb))
-	case size >= mb:
-		return fmt.Sprintf("%.0f MB", float64(size)/float64(mb))
-	default:
-		return fmt.Sprintf("%.0f KB", float64(size)/float64(kb))
-	}
 }
 
 // ReadManifestRecipes maps each realized file of the vault to the recipe that

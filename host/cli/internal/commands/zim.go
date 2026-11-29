@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 
@@ -174,7 +173,7 @@ func buildWithVideos(ctx context.Context, vaultRoot, sourceURL, name, quality st
 	if onStatus != nil {
 		onStatus("mirroring site and downloading videos")
 	}
-	dockerArgs := append([]string{"run", "--rm"}, builder.ContainerUserArgs(builder.DefaultDockerImage)...)
+	dockerArgs := append([]string(nil), builder.ContainerUserArgs(builder.DefaultDockerImage)...)
 	dockerArgs = append(dockerArgs,
 		"-v", vaultRoot+":/vault",
 		"-v", workdir+":/work",
@@ -186,7 +185,12 @@ func buildWithVideos(ctx context.Context, vaultRoot, sourceURL, name, quality st
 		"--title", name,
 		"--quality", quality,
 	)
-	cmd := exec.CommandContext(ctx, "docker", dockerArgs...)
+	// DockerRun names the container, so cancelling stops it, not just the
+	// docker client.
+	cmd, err := builder.DockerRun(ctx, dockerArgs...)
+	if err != nil {
+		return nil, err
+	}
 	// Stream builder progress; it reports per-video and per-phase lines.
 	if onStatus != nil {
 		cmd.Stdout = statusWriter{onStatus}

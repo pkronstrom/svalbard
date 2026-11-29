@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"github.com/pkronstrom/svalbard/lib/tui"
 	"io"
 	"net/url"
 	"os"
@@ -261,7 +262,7 @@ func archiveStoreRepo(fetcher *archiveFetcher, repo archiveRepo, output string, 
 		for _, entry := range omitted {
 			left += entry.Size
 		}
-		note = fmt.Sprintf("%d of %d files; %d left out (%s), listed in OMITTED.txt", kept, kept+len(omitted), len(omitted), archiveSize(left))
+		note = fmt.Sprintf("%d of %d files; %d left out (%s), listed in OMITTED.txt", kept, kept+len(omitted), len(omitted), tui.FormatBytes(int64(left)))
 	}
 	return archiveStoredFile{Name: name, Local: local, Size: packed.Len(), Repo: repo.label(), Note: note}, nil
 }
@@ -424,7 +425,7 @@ func archiveWriteOmitted(writer *zip.Writer, omitted []githubTreeEntry) {
 	var list strings.Builder
 	list.WriteString("Files of the repository left out of this archive, to keep it small.\n\n")
 	for _, entry := range omitted {
-		fmt.Fprintf(&list, "%s\t%s\n", archiveSize(entry.Size), entry.Path)
+		fmt.Fprintf(&list, "%s\t%s\n", tui.FormatBytes(int64(entry.Size)), entry.Path)
 	}
 	archiveZipBytes(writer, "OMITTED.txt", []byte(list.String()))
 }

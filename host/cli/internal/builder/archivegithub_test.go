@@ -134,7 +134,7 @@ func TestArchiveReaderPacksLinkedRepositories(t *testing.T) {
 		t.Fatal(err)
 	}
 	page := readArchivePage(t, filepath.Join(output, "pad.html"))
-	for _, want := range []string{"<h2>o/small</h2>", "Solder the switches.", "<h3>Repositories</h3>", "whole repository", "3 of 4 files; 1 left out (30.0 MB)"} {
+	for _, want := range []string{"<h2>o/small</h2>", "Solder the switches.", "<h3>Repositories</h3>", "whole repository", "3 of 4 files; 1 left out (30 MB)"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("page lacks %q: %s", want, page)
 		}

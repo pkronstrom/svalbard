@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/pkronstrom/svalbard/lib/tui"
 	"io"
 	"os"
 	"path/filepath"
@@ -78,7 +79,7 @@ func runHTML(ctx context.Context, stdout, stderr io.Writer, driveRoot string, ar
 			out = rel
 		}
 	}
-	fmt.Fprintf(stdout, "wrote %s (%s, %s)\n", out, humanSize(result.Bytes), result.Portability)
+	fmt.Fprintf(stdout, "wrote %s (%s, %s)\n", out, tui.FormatBytes(result.Bytes), result.Portability)
 	if result.Portability == "directory" {
 		fmt.Fprintln(stdout, "open it through the drive's server, not by double-click")
 	}
@@ -89,14 +90,4 @@ func runHTML(ctx context.Context, stdout, stderr io.Writer, driveRoot string, ar
 		fmt.Fprintf(stdout, "warning: %s\n", w)
 	}
 	return nil
-}
-
-func humanSize(n int64) string {
-	switch {
-	case n >= 1<<20:
-		return fmt.Sprintf("%.1f MB", float64(n)/(1<<20))
-	case n >= 1<<10:
-		return fmt.Sprintf("%.0f KB", float64(n)/(1<<10))
-	}
-	return fmt.Sprintf("%d bytes", n)
 }

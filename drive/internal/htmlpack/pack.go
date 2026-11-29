@@ -15,6 +15,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"github.com/pkronstrom/svalbard/lib/tui"
 	"io"
 	"mime"
 	"os"
@@ -324,7 +325,7 @@ func (p *packer) write(page []byte) (Result, error) {
 		}
 		result.Bytes, result.Portability = int64(len(page)), "single-file"
 		if result.Bytes > warnBytes {
-			result.Warnings = append(result.Warnings, fmt.Sprintf("the page is %s: it opens, but slowly on a small computer; leave out what it does not need", humanBytes(result.Bytes)))
+			result.Warnings = append(result.Warnings, fmt.Sprintf("the page is %s: it opens, but slowly on a small computer; leave out what it does not need", tui.FormatBytes(result.Bytes)))
 		}
 		return result, nil
 	}
@@ -379,16 +380,6 @@ func samePath(a, b string) bool {
 	ai, errA := os.Stat(a)
 	bi, errB := os.Stat(b)
 	return errA == nil && errB == nil && os.SameFile(ai, bi)
-}
-
-func humanBytes(n int64) string {
-	switch {
-	case n >= 1<<20:
-		return fmt.Sprintf("%.1f MB", float64(n)/(1<<20))
-	case n >= 1<<10:
-		return fmt.Sprintf("%.0f KB", float64(n)/(1<<10))
-	}
-	return fmt.Sprintf("%d bytes", n)
 }
 
 func (p *packer) problem(kind, format string, args ...any) {
