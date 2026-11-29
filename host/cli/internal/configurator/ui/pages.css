@@ -127,8 +127,10 @@
 .recipe.changed .title { font-weight: 500; }
 .recipe-details { display: grid; gap: 10px; padding: 4px 8px 16px 42px; }
 .recipe-details p { max-width: 70ch; }
-.recipe-details .preview { width: min(100%, 320px); aspect-ratio: 16 / 10; object-fit: contain; background: var(--canvas); border: 1px solid var(--rule); }
-.recipe-details .preview.own { object-fit: cover; }
+/* The kind's engraving is a small plate (the atlas's are 140 px wide), set on
+   the page as printed; a recipe's own picture gets a framed figure. */
+.recipe-details .preview { width: 96px; height: auto; mix-blend-mode: multiply; }
+.recipe-details .preview.own { width: min(100%, 320px); aspect-ratio: 16 / 10; object-fit: cover; mix-blend-mode: normal; border: 1px solid var(--rule); }
 .recipe-details dl { display: grid; grid-template-columns: 8rem minmax(0, 1fr); gap: 6px 14px; }
 .recipe-details dd { font-size: 1rem; }
 .relations { display: grid; gap: 2px; font-size: .95rem; color: var(--muted); }
