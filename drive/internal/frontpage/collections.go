@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"io"
 	"io/fs"
 	"net/http"
 	"path/filepath"
@@ -161,14 +162,18 @@ func (d *dashboard) saveCollection(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Name a collection with letters, numbers, spaces and - _ . , ( ) ' only, up to 63 characters.", http.StatusBadRequest)
 		return
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, workspace.MaxWriteBytes+4096)
+	// A collection is larger than the requests readJSON is for: up to the
+	// workspace's file limit.
 	var input struct {
 		Version    string          `json:"version"`
 		Collection json.RawMessage `json:"collection"`
 		Delete     bool            `json:"delete"`
 		RenameTo   string          `json:"renameTo"`
 	}
-	if !readJSON(w, r, &input) {
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, workspace.MaxWriteBytes+4096))
+	decoder.DisallowUnknownFields()
+	if decoder.Decode(&input) != nil || !errors.Is(decoder.Decode(new(any)), io.EOF) {
+		http.Error(w, "The collection is too large or not valid JSON: a collection holds up to 2 MB.", http.StatusBadRequest)
 		return
 	}
 	d.collectionsMu.Lock()
@@ -233,10 +238,16 @@ func (d *dashboard) saveCollection(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "The collection is not saved: "+err.Error()+".", http.StatusBadRequest)
 			return
 		}
+		// Indented for people reading the file; compact when indenting would
+		// take it over the size limit, as a long route's points would.
 		var pretty bytes.Buffer
 		if err := json.Indent(&pretty, input.Collection, "", "  "); err != nil {
 			http.Error(w, "The collection is not valid JSON.", http.StatusBadRequest)
 			return
+		}
+		if pretty.Len() > 512<<10 {
+			pretty.Reset()
+			_ = json.Compact(&pretty, input.Collection)
 		}
 		pretty.WriteByte('\n')
 		if err := folder.WriteFile(file, pretty.Bytes()); err != nil {

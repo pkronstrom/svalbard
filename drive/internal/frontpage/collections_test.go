@@ -156,3 +156,24 @@ func TestCollectionsDeleteSetsTheFileAsideAndRenameKeepsIt(t *testing.T) {
 		t.Fatalf("list after delete = %q", raw)
 	}
 }
+
+// A route or a day's pins is far larger than an ordinary request.
+func TestCollectionsSaveLargeCollections(t *testing.T) {
+	root, server := collectionServer(t)
+	var line strings.Builder
+	line.WriteString(`{"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"LineString","coordinates":[`)
+	for i := 0; i < 20000; i++ {
+		if i > 0 {
+			line.WriteString(",")
+		}
+		line.WriteString("[24.512345,60.312345]")
+	}
+	line.WriteString(`]},"properties":{"name":"Long walk","kind":"route"}}]}`)
+	code, _, raw := call(t, server, "POST", "/api/maps/collections/route", map[string]any{"collection": json.RawMessage(line.String())})
+	if code != 200 {
+		t.Fatalf("large save = %d %s", code, raw[:min(len(raw), 200)])
+	}
+	if info, err := os.Stat(filepath.Join(root, "workspace", "maps", "route.geojson")); err != nil || info.Size() < 400_000 {
+		t.Fatalf("saved = %v %v", info, err)
+	}
+}

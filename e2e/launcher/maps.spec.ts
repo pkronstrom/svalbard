@@ -191,6 +191,55 @@ test('map search finds coordinates and pins, and says how to add place names', a
   fs.rmSync(collections, { recursive: true, force: true });
 });
 
+// A print is true to scale: an A4 PDF whose map shows one ground kilometre
+// as 40 mm at 1:25 000, with its furniture, made in the browser.
+test('a map page prints as a true-scale PDF', async ({ page }, testInfo) => {
+  await open(page, '#maps?at=60.17,24.94,12');
+  await page.getByRole('tab', { name: 'Print' }).click();
+  const panel = page.getByRole('region', { name: 'Map tools' });
+  await expect(panel.getByRole('combobox', { name: 'Paper' })).toHaveValue('A4');
+  await expect(panel.getByRole('combobox', { name: 'Scale' })).toHaveValue('25000');
+  await expect(panel).toContainText('4.8 × 6.3 km');
+  await panel.getByRole('textbox', { name: 'Title' }).fill('Water posts – Helsinki');
+  await panel.getByRole('textbox', { name: 'Title' }).press('Tab');
+  const download = page.waitForEvent('download');
+  await panel.getByRole('button', { name: 'Save PDF' }).click();
+  const file = testInfo.outputPath('print.pdf');
+  await (await download).saveAs(file);
+  const pdf = fs.readFileSync(file);
+  const text = pdf.toString('latin1');
+  expect(text.startsWith('%PDF-1.4')).toBe(true);
+  expect(text).toContain('/MediaBox [0 0 595.28 841.89]');
+  expect(text).toContain('(Water posts \x96 Helsinki) Tj');
+  expect(text).toContain('(1:25');
+  const width = Number(text.match(/\/Width (\d+)/)![1]), height = Number(text.match(/\/Height (\d+)/)![1]);
+  // 190 × 253 mm of map at 300 dpi.
+  expect(Math.abs(width - 2244)).toBeLessThanOrEqual(2);
+  expect(Math.abs(height - 2988)).toBeLessThanOrEqual(2);
+  const xref = Number(text.match(/startxref\n(\d+)/)![1]);
+  expect(text.slice(xref, xref + 4)).toBe('xref');
+  const measured = await page.evaluate(async () => (await import('/print.js')).lastRender.mmPerKm);
+  expect(measured).toBeCloseTo(40, 1);
+});
+
+// Two taps mark an area; the page turns to fit it at the largest scale that
+// holds it.
+test('a print frame fits an area tapped on the map', async ({ page }) => {
+  await open(page, '#maps?at=60.17,24.94,12');
+  await page.getByRole('tab', { name: 'Print' }).click();
+  const panel = page.getByRole('region', { name: 'Map tools' });
+  await panel.getByRole('button', { name: /Fit to an area/ }).click();
+  const box = (await page.locator('#maps-canvas canvas').boundingBox())!;
+  // A wide area: 440 × 160 px at zoom 12 and 60° N, about 4.2 × 1.5 km.
+  // A landscape A4 holds that at 1:20 000 (5.5 × 3.3 km), not at 1:10 000.
+  await page.mouse.click(box.x + box.width / 2 - 220, box.y + box.height / 2 - 80);
+  await expect(panel.getByRole('button', { name: /opposite corner/ })).toBeVisible();
+  await page.mouse.click(box.x + box.width / 2 + 220, box.y + box.height / 2 + 80);
+  await expect(panel.getByRole('combobox', { name: 'Orientation' })).toHaveValue('landscape');
+  await expect(panel.getByRole('combobox', { name: 'Scale' })).toHaveValue('20000');
+  await expect(page.locator('.map-card')).toHaveCount(0);
+});
+
 test('a launch can open the atlas at Maps', async ({ page }) => {
   launch();
   const reply = await control(socket(), 'open maps');

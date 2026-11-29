@@ -724,6 +724,9 @@ body.maps-route:not(.rail) { grid-template-columns: var(--rail-width) max(var(--
 .map-result-about { color: var(--muted); font: var(--caption)/1.5 var(--mono); }
 .map-result-note { padding: 8px 4px; color: var(--muted); font: italic .95rem/1.35 var(--serif); }
 
+.print-field { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); align-items: center; gap: 8px; margin: 6px 0; font: var(--label) var(--mono); }
+.print-field select, .print-field input { min-height: 34px; }
+
 /* ── Narrow screens: rail plus a dismissible index drawer ───────────── */
 @media (max-width: 768px) {
   body, body.rail { --rail-width: 44px; grid-template-columns: var(--rail-width) minmax(0, 1fr); }

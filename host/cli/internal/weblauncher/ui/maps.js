@@ -15,7 +15,7 @@ function node(tag, className, text) {
 // Each exports attach(maps, api) and adds what it offers through api: panel
 // tabs {id, label, render(panel, maps)}, card actions {label, run(lngLat,
 // feature, maps)}, and taps it wants before the card {(lngLat) => handled}.
-const extensions = ["/pins.js", "/map-search.js"];
+const extensions = ["/pins.js", "/map-search.js", "/print.js"];
 export const tabs = [];
 export const cardActions = [];
 export const tapHandlers = [];
@@ -43,6 +43,12 @@ const byKind = (kinds, ...stops) => ["interpolate",["exponential",1.4],["zoom"],
 const halo = {"text-halo-color":atlas.halo,"text-halo-width":1.4,"text-halo-blur":0.4};
 
 // Stipple and hatch fills are drawn here, so the drive needs no sprite sheet.
+export function addPatterns(map) {
+  map.on("styleimagemissing", event => {
+    const image = patternImage(event.id);
+    if (image && !map.hasImage(event.id)) map.addImage(event.id, image);
+  });
+}
 function patternImage(id) {
   const size = 12, data = new Uint8Array(size*size*4);
   const ink = id === "stipple" ? [118,138,112,150] : [128,140,120,110];
@@ -345,10 +351,7 @@ async function build() {
   if (Array.isArray(saved.center) && saved.center.every(Number.isFinite) && Number.isFinite(saved.zoom)) {
     map.jumpTo({center:saved.center, zoom:saved.zoom});
   }
-  map.on("styleimagemissing", event => {
-    const image = patternImage(event.id);
-    if (image && !map.hasImage(event.id)) map.addImage(event.id, image);
-  });
+  addPatterns(map);
   map.addControl(new maplibregl.NavigationControl({showCompass:true}), "top-right");
   // The browser asks before it shares a position; offline it may have none.
   const locate = new maplibregl.GeolocateControl({positionOptions:{enableHighAccuracy:true}, trackUserLocation:false, showAccuracyCircle:true});
