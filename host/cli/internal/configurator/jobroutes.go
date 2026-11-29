@@ -3,8 +3,10 @@ package configurator
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -369,8 +371,11 @@ func (s *Server) checkIdentity(root string) error {
 		return nil
 	}
 	m, err := s.deps.Load(root)
-	if err != nil {
+	if errors.Is(err, fs.ErrNotExist) {
 		return errVaultMissing
+	}
+	if err != nil {
+		return fmt.Errorf("%w: %w", errVaultUnreadable, err)
 	}
 	if vaultKey(m) != want {
 		return errOtherVault

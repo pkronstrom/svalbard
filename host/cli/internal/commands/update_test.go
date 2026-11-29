@@ -3,6 +3,8 @@ package commands
 import (
 	"bytes"
 	"context"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -187,5 +189,35 @@ func TestMarkCurrentKeepsGeoPackageHashesApart(t *testing.T) {
 				t.Errorf("marked = %v, differing = %v; want marked %v", marked, differing, tc.marked)
 			}
 		})
+	}
+}
+
+// A vault replaced at its path while a job runs (an unplugged stick, another
+// disk mounted there) never receives the old vault's manifest.
+func TestManifestIsNotWrittenOntoAReplacedVault(t *testing.T) {
+	parent := t.TempDir()
+	root := filepath.Join(parent, "vault")
+	if err := os.Mkdir(root, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	save, err := manifestSaver(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := manifest.New("vault")
+	if err := save(m); err != nil {
+		t.Fatalf("saving to the same vault: %v", err)
+	}
+	if err := os.Rename(root, filepath.Join(parent, "away")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(root, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := save(m); err == nil {
+		t.Fatal("saved onto the directory that replaced the vault")
+	}
+	if _, err := os.Stat(filepath.Join(root, "manifest.yaml")); !os.IsNotExist(err) {
+		t.Fatalf("manifest written to the replacement: %v", err)
 	}
 }

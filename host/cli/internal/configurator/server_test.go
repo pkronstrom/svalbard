@@ -3,8 +3,10 @@ package configurator
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -39,7 +41,7 @@ func (f *fakeVaults) load(root string) (manifest.Manifest, error) {
 	defer f.mu.Unlock()
 	m, ok := f.manifests[root]
 	if !ok {
-		return manifest.Manifest{}, io.ErrUnexpectedEOF
+		return manifest.Manifest{}, fs.ErrNotExist
 	}
 	m.Desired.Items = slices.Clone(m.Desired.Items)
 	return m, nil
@@ -747,5 +749,34 @@ func TestOpenBrowserUsesBROWSER(t *testing.T) {
 	}
 	if data, _ := os.ReadFile(record); string(data) != "/tmp/handoff.html" {
 		t.Fatalf("BROWSER opened %q", data)
+	}
+}
+
+// A vault whose manifest cannot be read says why, on the welcome page and
+// when the page acts on it, instead of passing for an unplugged one.
+func TestUnreadableVaultReportsItsError(t *testing.T) {
+	f := vaultWith("zim-wikem", "kiwix-serve")
+	deps := testDeps(f)
+	broken := false
+	deps.Load = func(root string) (manifest.Manifest, error) {
+		if broken {
+			return manifest.Manifest{}, errors.New("yaml: line 3: did not find expected key")
+		}
+		return f.load(root)
+	}
+	deps.Index = func(context.Context, string, commands.IndexReport) error { return nil }
+	c := newTestServer(t, deps)
+	c.open("/v")
+	broken = true
+	code, body := c.doRaw("POST", "/api/jobs", `{"root":"/v","kind":"index"}`, nil)
+	if code != 409 || !strings.Contains(string(body), "yaml: line 3") {
+		t.Fatalf("job on an unreadable vault: %d %s", code, body)
+	}
+	var state struct {
+		Recents []recentInfo `json:"recents"`
+	}
+	c.do("GET", "/api/state", "", &state)
+	if len(state.Recents) != 1 || !strings.Contains(state.Recents[0].Error, "yaml: line 3") {
+		t.Fatalf("recents = %+v", state.Recents)
 	}
 }

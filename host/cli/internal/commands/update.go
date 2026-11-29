@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"os"
 	"path"
 	"path/filepath"
 	"strings"
@@ -133,15 +134,34 @@ func UpdateVault(ctx context.Context, root string, cat *catalog.Catalog, ids []s
 // runPlan executes plan against the vault at root, saving the manifest after
 // each completed item and once more at the end.
 func runPlan(ctx context.Context, root string, m *manifest.Manifest, plan planner.Plan, cat *catalog.Catalog, onProgress ...apply.ProgressFunc) error {
-	mPath := filepath.Join(root, "manifest.yaml")
-	applyErr := apply.RunWithCheckpoint(ctx, root, m, plan, cat, func(snapshot manifest.Manifest) error {
-		return manifest.Save(mPath, snapshot)
-	}, onProgress...)
-	saveErr := manifest.Save(mPath, *m)
+	save, err := manifestSaver(root)
+	if err != nil {
+		return err
+	}
+	applyErr := apply.RunWithCheckpoint(ctx, root, m, plan, cat, save, onProgress...)
+	saveErr := save(*m)
 	if applyErr != nil || saveErr != nil {
 		return errors.Join(applyErr, saveErr)
 	}
 	return nil
+}
+
+// manifestSaver saves the manifest of the vault at root, as long as root is
+// still the directory it was when the job began. A vault replaced at its
+// path, such as an unplugged stick with another disk mounted in its place,
+// must not receive the old vault's manifest: it would then pass for it.
+func manifestSaver(root string) (func(manifest.Manifest) error, error) {
+	began, err := os.Stat(root)
+	if err != nil {
+		return nil, err
+	}
+	path := filepath.Join(root, "manifest.yaml")
+	return func(m manifest.Manifest) error {
+		if now, err := os.Stat(root); err != nil || !os.SameFile(began, now) {
+			return fmt.Errorf("the vault at %s was removed or replaced; its manifest was not written", root)
+		}
+		return manifest.Save(path, m)
+	}, nil
 }
 
 // installedAsRecipe reports whether installed entries can be what the

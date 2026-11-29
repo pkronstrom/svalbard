@@ -62,12 +62,12 @@ function capped(key, rows, few = 3) {
 function vaultRows() {
   const byRoot = new Map();
   for (const v of app.state.vaults || []) {
-    byRoot.set(v.root, { root: v.root, name: v.name || v.volume, connected: !v.error, items: v.items, installed: v.installed, usedGB: v.used_gb, updates: v.updates, opened: "" });
+    byRoot.set(v.root, { root: v.root, name: v.name || v.volume, connected: !v.error, error: v.error, items: v.items, installed: v.installed, usedGB: v.used_gb, updates: v.updates, opened: "" });
   }
   for (const r of app.state.recents || []) {
     const known = byRoot.get(r.root);
     if (known) known.opened = r.opened;
-    else byRoot.set(r.root, { root: r.root, name: r.name || r.label, connected: r.available, items: r.items, installed: r.installed, usedGB: r.used_gb, opened: r.opened });
+    else byRoot.set(r.root, { root: r.root, name: r.name || r.label, connected: r.available, error: r.error, items: r.items, installed: r.installed, usedGB: r.used_gb, opened: r.opened });
   }
   // Connected vaults first, the latest opened and then the largest leading.
   const rows = [...byRoot.values()].sort((a, b) => (b.connected - a.connected)
@@ -77,6 +77,7 @@ function vaultRows() {
     el("span", {}, el("span", { class: "title" }, v.name || tilde(v.root)), el("span", { class: "sub" }, tilde(v.root))),
     el("span", { class: "meta" }, v.connected
       ? holds(v) + (v.updates ? " · " + plural(v.updates, "update") : "")
+      : v.error ? "Cannot read: " + v.error
       : "Not connected" + (v.opened ? " · " + when(v.opened) : "")),
     icon("arrow"))));
 }

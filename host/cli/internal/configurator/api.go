@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"io/fs"
 	"maps"
 	"net/http"
 	"os"
@@ -92,6 +93,7 @@ type recentInfo struct {
 	Items     int     `json:"items"`     // chosen
 	Installed int     `json:"installed"` // on the drive
 	UsedGB    float64 `json:"used_gb"`
+	Error     string  `json:"error,omitempty"` // why a vault that is there cannot be read
 }
 
 // resumable is a new vault's draft the cover offers to resume.
@@ -149,6 +151,9 @@ func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 		for _, rec := range list {
 			_, err := s.deps.Load(rec.Root)
 			info := recentInfo{Recent: rec, Available: err == nil}
+			if err != nil && !errors.Is(err, fs.ErrNotExist) {
+				info.Error = err.Error()
+			}
 			if info.Available && s.deps.Summary != nil {
 				if sum, err := s.deps.Summary(rec.Root); err == nil {
 					info.Name, info.Items, info.Installed, info.UsedGB = cmp.Or(sum.Label, sum.Name), sum.Desired, sum.Realized, sum.UsedGB
