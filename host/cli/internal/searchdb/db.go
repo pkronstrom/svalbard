@@ -18,7 +18,8 @@ import (
 
 // DB wraps a SQLite database with FTS5 for article search.
 type DB struct {
-	db *sql.DB
+	db     *sql.DB
+	writer bool // opened with Open, which may change the file
 }
 
 // SemanticContract describes the vector compatibility boundary for one build.
@@ -186,7 +187,7 @@ func Open(path string) (*DB, error) {
 		db.Exec(`CREATE INDEX IF NOT EXISTS idx_embeddings_article ON embeddings(article_id)`)
 	}
 
-	return &DB{db: db}, nil
+	return &DB{db: db, writer: true}, nil
 }
 
 func tableForColumn(column string) string {
@@ -196,8 +197,15 @@ func tableForColumn(column string) string {
 	return "sources"
 }
 
-// Close closes the database connection.
+// Close closes the database connection. A writer leaves the index in
+// rollback-journal mode, one file that readers open without writing: in WAL
+// mode every read on the stick would create -shm and -wal files beside it.
+// WAL serves only while indexing. If a reader holds the file the switch
+// waits for the next writer; the drive copes with either mode.
 func (d *DB) Close() error {
+	if d.writer {
+		_, _ = d.db.Exec("PRAGMA journal_mode=DELETE")
+	}
 	return d.db.Close()
 }
 

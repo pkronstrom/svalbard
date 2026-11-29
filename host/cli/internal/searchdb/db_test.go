@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -804,4 +805,43 @@ func indexedFilenames(db *DB) ([]string, error) {
 		names = append(names, source.Filename)
 	}
 	return names, err
+}
+
+// A closed index is one file, so reading it on the stick writes nothing:
+// no -wal or -shm beside it, before or after a read.
+func TestClosedIndexIsOneFileThatReadsWriteNothing(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "search.db")
+	db, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.SetMetaContext(context.Background(), "tier", "standard"); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	only := func(when string) {
+		t.Helper()
+		entries, _ := os.ReadDir(dir)
+		if len(entries) != 1 {
+			var names []string
+			for _, e := range entries {
+				names = append(names, e.Name())
+			}
+			t.Fatalf("%s: the data folder holds %v, want only search.db", when, names)
+		}
+	}
+	only("after indexing")
+	reader, err := OpenReadOnly(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v, err := reader.GetMeta("tier"); err != nil || v != "standard" {
+		t.Fatalf("read %q, %v", v, err)
+	}
+	only("while reading")
+	reader.Close()
+	only("after reading")
 }
