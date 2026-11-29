@@ -800,8 +800,7 @@ func TestSyncWithNothingStagedStillApplies(t *testing.T) {
 	if code := c.do("POST", "/api/jobs", fmt.Sprintf(`{"draft":%q,"kind":"sync","rev":%d}`, d.ID, d.Rev), nil); code != 200 {
 		t.Fatalf("sync with nothing staged: %d", code)
 	}
-	for deadline := time.Now().Add(2 * time.Second); len(synced) == 0 && time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
-	}
+	waitState(t, c.srv.jobs, "/v", "done")
 	if len(synced) == 0 || synced[0] != "/v" {
 		t.Fatalf("synced %v, want the vault applied", synced)
 	}
