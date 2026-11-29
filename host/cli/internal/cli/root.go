@@ -255,7 +255,11 @@ func NewRootCommand() *cobra.Command {
 			if m, err := manifest.Load(filepath.Join(vaultRoot, "manifest.yaml")); err == nil {
 				commands.WriteSkipped(cmd.ErrOrStderr(), cat, m)
 			}
-			return commands.ApplyAndIndex(ctx, vaultRoot, cat, applyLines(cmd.OutOrStdout()), commands.IndexReport{Out: cmd.OutOrStdout(), Videos: videos})
+			if err := commands.ApplyAndIndex(ctx, vaultRoot, cat, applyLines(cmd.OutOrStdout()), commands.IndexReport{Out: cmd.OutOrStdout(), Videos: videos}); err != nil {
+				return err
+			}
+			commands.WriteLauncherUpdateHint(cmd.OutOrStdout(), vaultRoot, cat)
+			return nil
 		},
 	}
 	addVideoOptions(applyCmd)

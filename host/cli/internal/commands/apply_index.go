@@ -79,3 +79,19 @@ func IndexAfter(ctx context.Context, root, what string, idx IndexReport) error {
 	fmt.Fprintln(out, what+" complete")
 	return nil
 }
+
+// WriteLauncherUpdateHint says when the vault's web-launcher is older than
+// this host's. Apply refreshes the drive runtime but updates installed items
+// only on request, and the atlas page must match the runtime it talks to.
+func WriteLauncherUpdateHint(w io.Writer, root string, cat *catalog.Catalog) {
+	m, err := manifest.Load(filepath.Join(root, "manifest.yaml"))
+	if err != nil {
+		return
+	}
+	for _, item := range AvailableUpdates(cat, m) {
+		if item.ID == "web-launcher" {
+			fmt.Fprintln(w, `The atlas page (web-launcher) has an update for this drive's runtime. Run "svalbard update web-launcher".`)
+			return
+		}
+	}
+}

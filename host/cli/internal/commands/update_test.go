@@ -221,3 +221,32 @@ func TestManifestIsNotWrittenOntoAReplacedVault(t *testing.T) {
 		t.Fatalf("manifest written to the replacement: %v", err)
 	}
 }
+
+// Apply refreshes the drive runtime but not the atlas page, so it says when
+// the page is older than this host's.
+func TestApplyHintsAtAnOlderAtlasPage(t *testing.T) {
+	recipes := fstest.MapFS{"web-launcher.yaml": {Data: []byte("id: web-launcher\ntype: web-launcher\nstrategy: build\nbuild:\n  family: web-launcher\n  version: \"1\"\n")}}
+	cat, err := catalog.LoadFromFS(recipes, fstest.MapFS{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	launcher, _ := cat.RecipeByID("web-launcher")
+	write := func(hash string) string {
+		root := t.TempDir()
+		m := manifest.New("test")
+		m.Desired.Items = []string{"web-launcher"}
+		m.Realized.Entries = []manifest.RealizedEntry{{ID: "web-launcher", Type: "web-launcher", RelativePath: ".svalbard/web-launcher.zip", AcquisitionHash: hash}}
+		if err := manifest.Save(filepath.Join(root, "manifest.yaml"), m); err != nil {
+			t.Fatal(err)
+		}
+		var out bytes.Buffer
+		WriteLauncherUpdateHint(&out, root, cat)
+		return out.String()
+	}
+	if got := write("acq-v1:sha256:an-older-host"); !strings.Contains(got, `svalbard update web-launcher`) {
+		t.Fatalf("older page: %q", got)
+	}
+	if got := write(launcher.AcquisitionHash()); got != "" {
+		t.Fatalf("current page: %q", got)
+	}
+}

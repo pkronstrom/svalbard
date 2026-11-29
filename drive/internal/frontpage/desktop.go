@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/pkronstrom/svalbard/drive/internal/config"
@@ -39,6 +40,9 @@ func Launch(root string, args []string, out io.Writer, open func(string) error) 
 	case len(args) == 0:
 	case len(args) == 1 && args[0] == "--no-open":
 		command = "status"
+	case len(args) == 2 && args[0] == "--at" && validRoute(args[1]):
+		// The page opens at this route, such as maps.
+		command = "open " + args[1]
 	case len(args) == 1 && (args[0] == "stop" || args[0] == "status"):
 		reply, err := p.Request(args[0])
 		if err != nil {
@@ -60,7 +64,7 @@ func Launch(root string, args []string, out io.Writer, open func(string) error) 
 		}
 		return nil
 	default:
-		return fmt.Errorf("usage: ./run launch [--no-open | status | stop]")
+		return fmt.Errorf("usage: ./run launch [--no-open | --at <route> | status | stop]")
 	}
 	if _, err := os.Stat(filepath.Join(root, ".svalbard", "web-launcher.zip")); err != nil {
 		return fmt.Errorf("dashboard assets unavailable. Add web-launcher and apply it to this vault: %w", err)
@@ -89,7 +93,7 @@ func Launch(root string, args []string, out io.Writer, open func(string) error) 
 	if err != nil {
 		return fmt.Errorf("dashboard: %w", err)
 	}
-	if command == "open" {
+	if strings.HasPrefix(command, "open") {
 		if err := open(reply.File); err != nil {
 			p.Record("Browser opener failed: " + err.Error())
 			return fmt.Errorf("open %s in your browser or retry the launcher. Browser error: %w. Log: %s", reply.URL, err, p.Log)
@@ -143,4 +147,17 @@ func Foreground(ctx context.Context, out io.Writer, root string, cfg config.Runt
 	}
 	defer lock.Close()
 	return runDashboard(ctx, out, root, cfg, open, newDesktopSession(p, true))
+}
+
+// validRoute matches the launcher's route names: one lowercase word.
+func validRoute(route string) bool {
+	if len(route) == 0 || len(route) > 16 {
+		return false
+	}
+	for _, c := range route {
+		if c < 'a' || c > 'z' {
+			return false
+		}
+	}
+	return true
 }

@@ -103,6 +103,9 @@ func runDashboard(ctx context.Context, out io.Writer, root string, cfg config.Ru
 	defer cancel()
 
 	inv, specs := buildInventory(root, cfg)
+	if _, err := fs.Stat(archive, "maps.js"); err != nil {
+		withoutMapsView(&inv)
+	}
 	d := &dashboard{
 		ui: archive, desktop: desktop, ctx: ctx, root: root, port: listener.Addr().(*net.TCPAddr).Port,
 		inv: inv, specs: specs, previews: installedPreviewFiles(inv), jobs: make(map[string]*job),
@@ -220,6 +223,9 @@ func (d *dashboard) handler(host string) http.Handler {
 		w.WriteHeader(http.StatusNoContent)
 	})
 	mux.HandleFunc("GET /api/terminal", d.serveTerminal)
+	mux.HandleFunc("GET /api/maps", d.mapLayers)
+	mux.HandleFunc("GET "+mapTilesPrefix+"{file}", d.serveMapTiles)
+	mux.HandleFunc("GET "+mapVendorPrefix+"{file}", d.serveMapVendor)
 	archiveHost := fmt.Sprintf("localhost:%d", d.port)
 	archiveFrames := d.archiveFrameHandler("http://" + host)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -229,7 +235,7 @@ func (d *dashboard) handler(host string) http.Handler {
 		}
 		w.Header().Set("Cache-Control", "no-store")
 		// xterm.js calculates dynamic font and cell styles in its DOM renderer.
-		w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'self' ws://"+host+"; frame-src http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' ws://"+host+"; frame-src http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 		w.Header().Set("Cross-Origin-Resource-Policy", "same-origin")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Referrer-Policy", "no-referrer")

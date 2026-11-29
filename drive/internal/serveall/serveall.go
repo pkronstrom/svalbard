@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"sync"
@@ -36,9 +35,6 @@ func PlanServices(driveRoot string, binaries map[string]string) []Service {
 		plan = append(plan, Service{Name: "llm"})
 	}
 	plan = append(plan, Service{Name: "files"})
-	if _, err := os.Stat(filepath.Join(driveRoot, "apps", "map", "index.html")); err == nil {
-		plan = append(plan, Service{Name: "map"})
-	}
 	if binaries["silverbullet"] != "" {
 		// The wiki has no login, so it never follows the bind address.
 		plan = append(plan, Service{Name: "wiki", Bind: "127.0.0.1"})
@@ -177,10 +173,6 @@ func run(ctx context.Context, stdout io.Writer, driveRoot, bind string, ready fu
 	filesURL := fmt.Sprintf("http://%s:%d", bind, filePort)
 	fmt.Fprintf(stdout, "Files:  %s\n", filesURL)
 	publish("Browse drive files", filesURL)
-	if containsService(plan, "map") {
-		fmt.Fprintf(stdout, "Map:    %s/apps/map/\n", filesURL)
-		publish("Map", filesURL+"/apps/map/")
-	}
 
 	if containsService(plan, "wiki") {
 		// The wiki remains on loopback even when the other services bind

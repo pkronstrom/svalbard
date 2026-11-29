@@ -3,6 +3,7 @@ package launcher
 import (
 	"context"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -176,6 +177,48 @@ func TestSessionHandoffIsSingleUseAndStops(t *testing.T) {
 	case <-stopped:
 	case <-time.After(2 * time.Second):
 		t.Fatal("stop did not cancel the server")
+	}
+}
+
+// A launch can open the page at one of its routes, such as the atlas's maps.
+// The route is a single lowercase word; anything else is refused.
+func TestSessionHandoffOpensAtARoute(t *testing.T) {
+	inst := testInstance(t, t.Name())
+	session := NewSession(inst, "svalbard-test-key", "Open test")
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {})
+	mux.HandleFunc("POST /browser-launch", session.Redeem)
+	server := httptest.NewServer(mux)
+	defer server.Close()
+	if err := session.Ready(context.Background(), server.URL+"/", "secret-key", func() {}); err != nil {
+		t.Fatal(err)
+	}
+	defer session.Close()
+	for _, bad := range []string{"open Maps", "open maps/x", "open #maps", "open abcdefghijklmnopq", "status maps"} {
+		if _, err := inst.Request(bad); err == nil {
+			t.Errorf("%q accepted", bad)
+		}
+	}
+	reply, err := inst.Request("open maps")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := os.ReadFile(reply.File)
+	match := regexp.MustCompile(`name="grant" value="([^"]+)"`).FindSubmatch(body)
+	if len(match) != 2 {
+		t.Fatal("handoff form lacks a grant")
+	}
+	req, _ := http.NewRequest("POST", server.URL+"/browser-launch", strings.NewReader(url.Values{"grant": {string(match[1])}}.Encode()))
+	req.Header.Set("Origin", "null")
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	page, _ := io.ReadAll(res.Body)
+	if res.StatusCode != 200 || !strings.Contains(string(page), `location.replace("/#maps")`) {
+		t.Fatalf("redeem: %d %s", res.StatusCode, page)
 	}
 }
 

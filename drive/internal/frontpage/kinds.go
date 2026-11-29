@@ -9,6 +9,7 @@ package frontpage
 //     model, or SQLiteViz for a database, and shows that entry.
 //   - terminal runs the entry's command in the embedded terminal.
 //   - download saves the entry's original file.
+//   - map opens the atlas's Maps view with the entry's layer shown.
 type entryAction struct {
 	Kind    string `json:"kind"`
 	Label   string `json:"label"`
@@ -26,6 +27,7 @@ const (
 	viewEbook       = "ebook"       // the EPUB reader
 	viewDataset     = "dataset"     // tables and sample rows
 	viewPreferences = "preferences" // the drive's settings form
+	viewMap         = "map"         // a layer of the Maps view
 )
 
 // describeAction sets an entry's format, page view and actions from the
@@ -55,8 +57,8 @@ func describeAction(view *entry, name string, args map[string]string) {
 		}
 	case "maps":
 		view.Format = "MAP"
-		view.View = viewReader
-		serve("Open")
+		view.View = viewMap
+		view.Actions = append(view.Actions, entryAction{Kind: "map", Label: "Open in Maps"})
 	case "apps", "workspace":
 		view.Format = "APP"
 		view.View = viewReader
