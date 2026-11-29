@@ -1,0 +1,13 @@
+{
+  "name": "svalbard-e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "playwright test",
+    "test:configurator": "playwright test --project=configurator",
+    "test:launcher": "playwright test --project=launcher"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1"
+  }
+}
