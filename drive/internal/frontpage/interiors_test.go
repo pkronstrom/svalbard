@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/pkronstrom/svalbard/drive/internal/config"
 )
@@ -61,6 +62,16 @@ func TestInteriorReadersUseInstalledFiles(t *testing.T) {
 	}
 	if saved, err := os.ReadFile(filepath.Join(root, ".svalbard", "reading.json")); err != nil || !strings.Contains(string(saved), "books/field.epub") {
 		t.Fatalf("reading.json = %q, %v", saved, err)
+	}
+	// The same position again writes nothing to the stick.
+	readingFile := filepath.Join(root, ".svalbard", "reading.json")
+	past := time.Now().Add(-time.Hour)
+	if err := os.Chtimes(readingFile, past, past); err != nil {
+		t.Fatal(err)
+	}
+	postToDashboard(t, client, origin, "/api/reading?source=books/field.epub", origin, `{"chapter":"Book/intro.xhtml","block":7,"percent":42}`, 204)
+	if info, err := os.Stat(readingFile); err != nil || !info.ModTime().Equal(past) {
+		t.Fatalf("an unchanged position rewrote reading.json: %v", err)
 	}
 	postToDashboard(t, client, origin, "/api/reading?source=books/field.epub", origin, `{"chapter":"../escape","block":1,"percent":1}`, 400)
 	postToDashboard(t, client, origin, "/api/reading?source=books/other.epub", origin, `{"chapter":"a.xhtml","block":1,"percent":1}`, 404)

@@ -143,12 +143,15 @@ export async function ebook(item, panel) {
   }
 
   // The drive keeps the position so it survives a new launch on any computer;
-  // this browser keeps a copy for read-only drives.
-  let saveTimer, unsaved = null;
+  // this browser keeps a copy for read-only drives. Every write wears the
+  // stick, so the drive gets it at most once a minute, and when the tab is
+  // hidden or closed.
+  let saveTimer, unsaved = null, lastPersist = 0;
   function persist(keepalive = false) {
     if (!unsaved) return;
     const position = unsaved;
     unsaved = null;
+    lastPersist = Date.now();
     fetch("/api/reading?" + new URLSearchParams({ source: item.source }), {
       method: "POST", keepalive,
       headers: { "Content-Type": "application/json", "X-Svalbard-Request": "1" },
@@ -161,7 +164,7 @@ export async function ebook(item, panel) {
       if (!root.isConnected || current < 0) return;
       unsaved = { chapter: paths[current], block: visibleBlock(), percent: mark(), at: Date.now() };
       store(positionKey, unsaved);
-      persist();
+      if (Date.now() - lastPersist > 60_000) persist();
     }, 1200);
   }
   const listening = new AbortController();
@@ -177,6 +180,7 @@ export async function ebook(item, panel) {
     if (event.key === "ArrowLeft" && current > 0) { event.preventDefault(); open(current - 1); }
   }, { signal: listening.signal });
   window.addEventListener("pagehide", () => persist(true), { signal: listening.signal });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) persist(true); }, { signal: listening.signal });
 
   async function open(index, { anchor = "", block = 0, initial = false } = {}) {
     if (index < 0 || index >= paths.length) return;

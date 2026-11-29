@@ -73,6 +73,11 @@ func (d *dashboard) reading(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Invalid reading position", http.StatusBadRequest)
 		return
 	}
+	// The same place again is not written: every write wears the stick.
+	if saved, ok := positions[source]; ok && saved.Chapter == position.Chapter && saved.Block == position.Block {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
 	position.At = time.Now().UnixMilli()
 	positions[source] = position
 	if len(positions) > maxReadingEntries {

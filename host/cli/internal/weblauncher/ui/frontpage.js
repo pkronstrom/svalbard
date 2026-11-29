@@ -803,6 +803,7 @@ function syncCatalogueURL() {
 }
 
 function renderRoute() {
+  savePDFPosition(); // leaving a document keeps its page
   if (!inventory) return;
   const previousRoute = route;
   const returningFromResult = articleOpen;
