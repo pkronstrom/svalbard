@@ -77,3 +77,38 @@ func TestReadOnlyDSNOpensARelativePath(t *testing.T) {
 		t.Fatalf("read = %d, %v; want 1", x, err)
 	}
 }
+
+// A finished index is left in WAL mode, and SQLite cannot open such a file
+// read-only beside a folder it cannot write (no -shm). A drive mounted
+// read-only, or a vault without write permission, still searches.
+func TestReadOnlyDSNOpensAnIndexInAFolderItCannotWrite(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "data")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, "search.db")
+	setup, err := sql.Open("sqlite3", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, stmt := range []string{"PRAGMA journal_mode=WAL", "CREATE TABLE t(x)", "INSERT INTO t VALUES (42)"} {
+		if _, err := setup.Exec(stmt); err != nil {
+			t.Fatal(err)
+		}
+	}
+	setup.Close()
+	if err := os.Chmod(dir, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(dir, 0o755) })
+
+	db, err := sql.Open("sqlite3", sqlitefts.ReadOnlyDSN(path))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	var x int
+	if err := db.QueryRow("SELECT x FROM t").Scan(&x); err != nil || x != 42 {
+		t.Fatalf("read from a folder it cannot write: %d, %v", x, err)
+	}
+}
