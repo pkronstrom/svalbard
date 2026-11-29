@@ -16,3 +16,5 @@ sources:
 # ── Full Finland basemap in place of Uusimaa ──
 - -osm-uusimaa
 - osm-finland
+- -osm-routing-uusimaa
+- osm-routing-finland
