@@ -400,7 +400,7 @@ func RunWithCheckpoint(ctx context.Context, root string, m *manifest.Manifest, p
 		return fmt.Errorf("writing the vault's recipe copies: %w", err)
 	}
 	if err := syncMapViewer(root, m.Realized.Entries, recipes); err != nil {
-		return fmt.Errorf("generating map viewer: %w", err)
+		return fmt.Errorf("writing the map layer list: %w", err)
 	}
 
 	snapshot = *m
@@ -827,16 +827,9 @@ func executeJob(
 	return downloadResult{id: job.id, entries: entries, err: err}
 }
 
+// syncMapViewer writes the layer manifest the atlas's Maps view draws from.
 func syncMapViewer(root string, entries []manifest.RealizedEntry, recipes map[string]catalog.Item) error {
-	viewerPath := filepath.Join(root, "apps", "map", "index.html")
-	layers := pmtilesLayers(entries, recipes)
-	if len(layers) == 0 {
-		if err := os.Remove(viewerPath); err != nil && !os.IsNotExist(err) {
-			return err
-		}
-		return nil
-	}
-	return mapview.Generate(root, layers)
+	return mapview.Sync(root, pmtilesLayers(entries, recipes))
 }
 
 func pmtilesLayers(entries []manifest.RealizedEntry, recipes map[string]catalog.Item) []mapview.Layer {
@@ -845,8 +838,9 @@ func pmtilesLayers(entries []manifest.RealizedEntry, recipes map[string]catalog.
 		if e.Type != "pmtiles" {
 			continue
 		}
-		layer := mapview.Layer{Name: e.ID, Filename: e.Filename, Path: filepath.ToSlash(e.RelativePath)}
 		recipe := recipes[e.ID]
+		layer := mapview.Layer{ID: e.ID, Name: e.ID, Path: filepath.ToSlash(e.RelativePath), SizeBytes: e.SizeBytes,
+			Description: strings.TrimSpace(recipe.Description)}
 		if v := recipe.Viewer; v != nil {
 			if v.Name != "" {
 				layer.Name = v.Name

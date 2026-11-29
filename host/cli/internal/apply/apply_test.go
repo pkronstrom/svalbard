@@ -502,7 +502,7 @@ func TestApplyUsesRecipeFilename(t *testing.T) {
 	}
 }
 
-func TestApplyGeneratesOfflineMapViewerForPMTiles(t *testing.T) {
+func TestApplyListsPMTilesLayersForTheAtlas(t *testing.T) {
 	content := "pmtiles test content"
 	useMockHTTPResponses(t, map[string]string{"/water.pmtiles": content})
 
@@ -536,34 +536,30 @@ license:
 		t.Fatal(err)
 	}
 
-	path := filepath.Join(root, "apps", "map", "index.html")
-	raw, err := os.ReadFile(path)
+	raw, err := os.ReadFile(filepath.Join(root, ".svalbard", "maps.json"))
 	if err != nil {
-		t.Fatalf("reading map viewer: %v", err)
+		t.Fatalf("reading the map layer list: %v", err)
 	}
-	html := string(raw)
-
-	if strings.Contains(html, "unpkg.com") {
-		t.Fatal("map viewer should not reference CDN assets")
-	}
+	list := string(raw)
 	for _, want := range []string{
-		"../maplibre-vendor/vendor/maplibre-gl.js",
-		"../maplibre-vendor/vendor/maplibre-gl.css",
-		"../maplibre-vendor/vendor/pmtiles.js",
-		"maps/water.pmtiles",
-		"Public water posts",
-		`"Category":"water"`,
-		`"points":{"circle-color":"#1f78b4","circle-radius":5}`,
+		`"id": "water"`,
+		`"path": "maps/water.pmtiles"`,
+		`"name": "Public water posts"`,
+		`"category": "water"`,
+		`"circle-color": "#1f78b4"`,
 		"Helsinki Region Environmental Services",
 		"https://www.hsy.fi/avoindata",
 	} {
-		if !strings.Contains(html, want) {
-			t.Fatalf("map viewer missing %q", want)
+		if !strings.Contains(list, want) {
+			t.Fatalf("map layer list missing %q:\n%s", want, list)
 		}
+	}
+	if _, err := os.Stat(filepath.Join(root, "apps", "map", "index.html")); !os.IsNotExist(err) {
+		t.Fatalf("the atlas draws maps now; no viewer page should be generated: %v", err)
 	}
 }
 
-func TestApplyRemovesMapViewerWhenNoPMTilesRemain(t *testing.T) {
+func TestApplyRemovesTheOldMapViewerWhenNoPMTilesRemain(t *testing.T) {
 	root := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(root, "apps", "map"), 0o755); err != nil {
 		t.Fatal(err)
