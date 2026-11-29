@@ -54,13 +54,6 @@ func ScanZIMFiles(root string) ([]string, error) {
 	return files, nil
 }
 
-// IndexVault registers embedded ZIM full-text indexes and builds a SQLite
-// FTS5 index for the remaining archives and documents.
-// Progress is reported per-file via onProgress. Text output goes to w.
-func IndexVault(root string, force bool, w io.Writer, onProgress func(IndexProgress)) error {
-	return IndexVaultContext(context.Background(), root, force, w, onProgress)
-}
-
 // IndexVaultContext scans ZIM files and documents and reconciles their
 // searchable articles. It preserves prior sources until each replacement has
 // been fully extracted and its identity has been rechecked.

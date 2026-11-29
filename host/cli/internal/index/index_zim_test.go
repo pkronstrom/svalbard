@@ -326,7 +326,7 @@ func TestIndexZIMWithNothingIndexableStillFails(t *testing.T) {
 	os.MkdirAll(filepath.Join(root, "zim"), 0o755)
 	copyFile(t, fixtureZIM("empty.zim"), filepath.Join(root, "zim", "empty.zim"))
 	var out bytes.Buffer
-	err := IndexVault(root, false, &out, nil)
+	err := IndexVaultContext(context.Background(), root, false, &out, nil)
 	if err == nil || !strings.Contains(err.Error(), "empty.zim") {
 		t.Fatalf("err = %v, want one naming empty.zim", err)
 	}

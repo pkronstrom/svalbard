@@ -1,6 +1,7 @@
 package embedder
 
 import (
+	"encoding/binary"
 	"math"
 	"os"
 	"path/filepath"
@@ -15,7 +16,7 @@ func TestVectorBlobRoundTrip(t *testing.T) {
 		t.Fatalf("blob length = %d, want %d", len(blob), len(original)*4)
 	}
 
-	restored := BlobToVector(blob)
+	restored := blobToVector(blob)
 	if len(restored) != len(original) {
 		t.Fatalf("restored length = %d, want %d", len(restored), len(original))
 	}
@@ -31,7 +32,7 @@ func TestVectorBlobEmpty(t *testing.T) {
 	if len(blob) != 0 {
 		t.Fatalf("empty vector blob = %d bytes", len(blob))
 	}
-	restored := BlobToVector(nil)
+	restored := blobToVector(nil)
 	if len(restored) != 0 {
 		t.Fatalf("empty blob restored = %d elements", len(restored))
 	}
@@ -176,4 +177,14 @@ func TestFindEmbeddingModel(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error when only ._ file present")
 	}
+}
+
+// blobToVector unpacks a little-endian float32 blob into a vector.
+func blobToVector(blob []byte) []float32 {
+	n := len(blob) / 4
+	vec := make([]float32, n)
+	for i := range n {
+		vec[i] = math.Float32frombits(binary.LittleEndian.Uint32(blob[i*4:]))
+	}
+	return vec
 }

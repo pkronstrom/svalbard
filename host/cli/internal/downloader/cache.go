@@ -60,17 +60,12 @@ func FindInCache(dirs []string, filename string) (string, bool) {
 	return "", false
 }
 
-// ReuseFromCache copies cachedPath to destPath when it plausibly matches what
+// ReuseFromCacheWithSHA256 copies a cached file into place when it is what
 // url would serve: it accepts the file if the remote Content-Length matches the
 // cached size, or if the remote size can't be determined (offline). It returns
 // used=false (without error) when the cached file is unsuitable so the caller
-// falls back to a normal download.
-func ReuseFromCache(ctx context.Context, cachedPath, url, destPath string, onProgress ...ProgressFunc) (Result, bool, error) {
-	return ReuseFromCacheWithSHA256(ctx, cachedPath, url, destPath, "", onProgress...)
-}
-
-// ReuseFromCacheWithSHA256 is ReuseFromCache with optional expected checksum
-// verification before the cache copy is promoted.
+// falls back to a normal download. A non-empty expectedSHA256 is checked before
+// the copy is promoted.
 func ReuseFromCacheWithSHA256(ctx context.Context, cachedPath, url, destPath, expectedSHA256 string, onProgress ...ProgressFunc) (Result, bool, error) {
 	info, err := os.Stat(cachedPath)
 	if err != nil || info.Size() == 0 {

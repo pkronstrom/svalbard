@@ -104,7 +104,7 @@ type SemanticProgress struct {
 // IndexSemantic generates embeddings for all unembedded articles in the search
 // database, reporting progress per source (ZIM file).
 //
-// The keyword index must already exist (run IndexVault first).
+// The keyword index must already exist (run IndexVaultContext first).
 func IndexSemantic(ctx context.Context, root string, force bool, w io.Writer, onProgress func(SemanticProgress)) error {
 	return IndexSemanticSelected(ctx, root, force, w, onProgress, nil, "")
 }

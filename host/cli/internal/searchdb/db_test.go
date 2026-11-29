@@ -130,7 +130,7 @@ func TestMetaSetGet(t *testing.T) {
 	}
 	defer db.Close()
 
-	err = db.SetMeta("tier", "standard")
+	err = db.SetMetaContext(context.Background(), "tier", "standard")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -184,7 +184,7 @@ func TestIndexedFilenames(t *testing.T) {
 	seedSource(t, db, "wiki.zim", "Wikipedia", nil)
 	seedSource(t, db, "ifixit.zim", "iFixit", nil)
 
-	fns, err := db.IndexedFilenames()
+	fns, err := indexedFilenames(db)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -529,7 +529,7 @@ func TestPruneSourcesRemovesAbsentSources(t *testing.T) {
 	if err := db.PruneSources(context.Background(), map[string]bool{"keep.zim": true}); err != nil {
 		t.Fatal(err)
 	}
-	filenames, err := db.IndexedFilenames()
+	filenames, err := indexedFilenames(db)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -544,7 +544,7 @@ func TestReplaceSourceMarksCompleteSemanticIndexBuilding(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	if err := db.SetMeta("semantic_state", "complete"); err != nil {
+	if err := db.SetMetaContext(context.Background(), "semantic_state", "complete"); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.ReplaceSource(context.Background(), Source{Filename: "wiki.zim", Title: "Wiki", UUID: "uuid", Size: 1, ModTimeNS: 1}, []Article{{Path: "/a", Title: "A", Body: "body"}}); err != nil {
@@ -589,7 +589,7 @@ func TestSetMetaContextCancellationPreservesPreviousValue(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	if err := db.SetMeta("indexed_at", "old"); err != nil {
+	if err := db.SetMetaContext(context.Background(), "indexed_at", "old"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.db.Exec(`CREATE TABLE cancellation_barrier (value TEXT);
@@ -683,7 +683,7 @@ func TestSemanticCompletionCancellationRollsBackAllPublicationMetadata(t *testin
 		"embedding_doc_prefix": "old-doc", "embedding_query_prefix": "old-query", "embedding_dims": "2",
 	}
 	for key, value := range old {
-		if err := db.SetMeta(key, value); err != nil {
+		if err := db.SetMetaContext(context.Background(), key, value); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -794,4 +794,14 @@ func TestTranscriptPreservesAnUnrelatedSelectiveSemanticIndex(t *testing.T) {
 	if state, err := db.SemanticState(); err != nil || state != "complete" {
 		t.Fatalf("semantic state = %q, %v, want complete", state, err)
 	}
+}
+
+// indexedFilenames lists the indexed sources' file names.
+func indexedFilenames(db *DB) ([]string, error) {
+	sources, err := db.IndexedSources()
+	names := make([]string, 0, len(sources))
+	for _, source := range sources {
+		names = append(names, source.Filename)
+	}
+	return names, err
 }

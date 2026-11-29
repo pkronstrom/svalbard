@@ -35,7 +35,7 @@ func TestExtractArticlesReportsAnArchiveWithNothingIndexable(t *testing.T) {
 }
 
 func TestExtractArticlesUsesTitleIndexWhenNamespaceLookupCannotReadLongURL(t *testing.T) {
-	articles, _, err := ExtractArticles("testdata/long-url.zim")
+	articles, _, _, err := ExtractArticlesContext(context.Background(), "testdata/long-url.zim")
 	if err != nil {
 		t.Fatal(err)
 	}

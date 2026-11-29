@@ -8,8 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/pkronstrom/svalbard/host/cli/internal/catalog"
-	"github.com/pkronstrom/svalbard/host/cli/internal/commands"
 	"github.com/pkronstrom/svalbard/host/cli/internal/manifest"
 )
 
@@ -34,12 +32,10 @@ func TestFullCLIContractEndToEnd(t *testing.T) {
 
 	root := t.TempDir()
 
-	// 1. INIT -- creates vault with preset (direct call; CLI init is now the TUI wizard)
-	cat, err := catalog.LoadCatalog()
-	if err != nil {
-		t.Fatalf("loading catalog: %v", err)
-	}
-	if err := commands.InitVault(root, "default-32", cat); err != nil {
+	// 1. INIT -- creates vault with preset
+	initCmd := NewRootCommand()
+	initCmd.SetArgs([]string{"init", root, "--preset", "default-32"})
+	if err := initCmd.Execute(); err != nil {
 		t.Fatalf("init failed: %v", err)
 	}
 	// Verify manifest.yaml exists

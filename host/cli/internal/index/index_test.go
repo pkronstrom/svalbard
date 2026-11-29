@@ -93,7 +93,7 @@ func TestIndexVaultCreatesSearchDB(t *testing.T) {
 	copyFile(t, testSmallZIMPath(t), filepath.Join(zimDir, "wiki.zim"))
 
 	var buf bytes.Buffer
-	if err := IndexVault(root, false, &buf, nil); err != nil {
+	if err := IndexVaultContext(context.Background(), root, false, &buf, nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -108,7 +108,7 @@ func TestIndexVaultCreatesSearchDB(t *testing.T) {
 	}
 	defer db.Close()
 
-	fns, err := db.IndexedFilenames()
+	fns, err := indexedFilenames(db)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -160,7 +160,7 @@ func TestIndexVaultProcessesSmallerZIMsFirst(t *testing.T) {
 		}
 	}
 	var order []string
-	if err := IndexVault(root, false, io.Discard, func(p IndexProgress) {
+	if err := IndexVaultContext(context.Background(), root, false, io.Discard, func(p IndexProgress) {
 		if p.Status == "done" {
 			order = append(order, p.File)
 		}
@@ -179,12 +179,12 @@ func TestIndexVaultSkipsAlreadyIndexed(t *testing.T) {
 	copyFile(t, testSmallZIMPath(t), filepath.Join(zimDir, "wiki.zim"))
 
 	var buf1 bytes.Buffer
-	if err := IndexVault(root, false, &buf1, nil); err != nil {
+	if err := IndexVaultContext(context.Background(), root, false, &buf1, nil); err != nil {
 		t.Fatal(err)
 	}
 
 	var skipped bool
-	if err := IndexVault(root, false, io.Discard, func(p IndexProgress) {
+	if err := IndexVaultContext(context.Background(), root, false, io.Discard, func(p IndexProgress) {
 		if p.Status == "skip" {
 			skipped = true
 		}
@@ -219,7 +219,7 @@ func TestIndexVaultRefreshesWhenSourceMtimeChanges(t *testing.T) {
 	os.MkdirAll(zimDir, 0o755)
 	path := filepath.Join(zimDir, "wiki.zim")
 	copyFile(t, testSmallZIMPath(t), path)
-	if err := IndexVault(root, false, io.Discard, nil); err != nil {
+	if err := IndexVaultContext(context.Background(), root, false, io.Discard, nil); err != nil {
 		t.Fatal(err)
 	}
 	info, err := os.Stat(path)
@@ -231,7 +231,7 @@ func TestIndexVaultRefreshesWhenSourceMtimeChanges(t *testing.T) {
 		t.Fatal(err)
 	}
 	var done bool
-	if err := IndexVault(root, false, io.Discard, func(p IndexProgress) { done = done || p.Status == "done" }); err != nil {
+	if err := IndexVaultContext(context.Background(), root, false, io.Discard, func(p IndexProgress) { done = done || p.Status == "done" }); err != nil {
 		t.Fatal(err)
 	}
 	if !done {
@@ -245,13 +245,13 @@ func TestIndexVaultPrunesRemovedSource(t *testing.T) {
 	os.MkdirAll(zimDir, 0o755)
 	path := filepath.Join(zimDir, "wiki.zim")
 	copyFile(t, testSmallZIMPath(t), path)
-	if err := IndexVault(root, false, io.Discard, nil); err != nil {
+	if err := IndexVaultContext(context.Background(), root, false, io.Discard, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Remove(path); err != nil {
 		t.Fatal(err)
 	}
-	if err := IndexVault(root, false, io.Discard, nil); err != nil {
+	if err := IndexVaultContext(context.Background(), root, false, io.Discard, nil); err != nil {
 		t.Fatal(err)
 	}
 	db, err := searchdb.Open(filepath.Join(root, "data", "search.db"))
@@ -270,13 +270,13 @@ func TestIndexVaultFailurePreservesExistingSource(t *testing.T) {
 	os.MkdirAll(zimDir, 0o755)
 	path := filepath.Join(zimDir, "wiki.zim")
 	copyFile(t, testSmallZIMPath(t), path)
-	if err := IndexVault(root, false, io.Discard, nil); err != nil {
+	if err := IndexVaultContext(context.Background(), root, false, io.Discard, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(path, []byte("corrupt"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := IndexVault(root, false, io.Discard, nil); err == nil {
+	if err := IndexVaultContext(context.Background(), root, false, io.Discard, nil); err == nil {
 		t.Fatal("expected corrupt replacement error")
 	}
 	db, err := searchdb.Open(filepath.Join(root, "data", "search.db"))
@@ -324,7 +324,17 @@ func TestIndexVaultContextCancellationBeforeCommitPreservesSource(t *testing.T) 
 		t.Fatal(err)
 	}
 	defer db.Close()
-	if sources, err := db.IndexedFilenames(); err != nil || len(sources) != 0 {
+	if sources, err := indexedFilenames(db); err != nil || len(sources) != 0 {
 		t.Fatalf("cancelled replacement sources = %v, %v", sources, err)
 	}
+}
+
+// indexedFilenames lists the indexed sources' file names.
+func indexedFilenames(db *searchdb.DB) ([]string, error) {
+	sources, err := db.IndexedSources()
+	names := make([]string, 0, len(sources))
+	for _, source := range sources {
+		names = append(names, source.Filename)
+	}
+	return names, err
 }

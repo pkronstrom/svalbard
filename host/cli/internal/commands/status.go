@@ -109,12 +109,6 @@ var versionLabels = map[string]string{
 	VersionDocuments: "by document",
 }
 
-// WriteStatus prints a human-readable summary of vault state including
-// desired items, realized items, and what is pending.
-func WriteStatus(w io.Writer, cat *catalog.Catalog, m manifest.Manifest) error {
-	return WriteStatusReport(w, BuildStatus(cat, m), m)
-}
-
 // WriteStatusReport prints r, the status BuildStatus made of m.
 func WriteStatusReport(w io.Writer, r StatusReport, m manifest.Manifest) error {
 	fmt.Fprintf(w, "Vault: %s\n", r.Vault)

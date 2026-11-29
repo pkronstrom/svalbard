@@ -2,6 +2,7 @@ package commands
 
 import (
 	"bytes"
+	"context"
 	"database/sql"
 	"os"
 	"path/filepath"
@@ -143,7 +144,7 @@ func TestReadingIndexStateOfAWALIndex(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	db.SetMeta("indexed_at", "2026-11-02T00:00:00Z")
+	db.SetMetaContext(context.Background(), "indexed_at", "2026-11-02T00:00:00Z")
 	db.Close()
 	s, err := ReadIndexState(root)
 	if err != nil || !s.Keyword || s.LastBuilt != "2026-11-02T00:00:00Z" {

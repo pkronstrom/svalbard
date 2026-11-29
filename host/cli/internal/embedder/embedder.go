@@ -227,16 +227,6 @@ func VectorToBlob(vec []float32) []byte {
 	return buf
 }
 
-// BlobToVector unpacks a little-endian float32 blob into a vector.
-func BlobToVector(blob []byte) []float32 {
-	n := len(blob) / 4
-	vec := make([]float32, n)
-	for i := range n {
-		vec[i] = math.Float32frombits(binary.LittleEndian.Uint32(blob[i*4:]))
-	}
-	return vec
-}
-
 // TruncateDims truncates a vector to the first dims elements and L2-normalizes.
 // If the vector is shorter than dims, it is normalized in place but not grown.
 func TruncateDims(vec []float32, dims int) []float32 {

@@ -28,13 +28,6 @@ const maxArticleBodyChars = 4000
 // documents (PDFs, EPUBs) still has something to index.
 var ErrNoIndexableArticles = errors.New("zimext: no indexable articles found")
 
-// ExtractArticles opens a ZIM archive and returns searchable articles plus a
-// human-readable archive title.
-func ExtractArticles(path string) ([]searchdb.Article, string, error) {
-	articles, title, _, err := ExtractArticlesContext(context.Background(), path)
-	return articles, title, err
-}
-
 // ArchiveUUID returns the UUID recorded in a ZIM header without reading its
 // article payloads.
 func ArchiveUUID(ctx context.Context, path string) (string, error) {

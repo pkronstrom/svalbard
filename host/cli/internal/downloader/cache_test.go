@@ -68,7 +68,7 @@ func TestReuseFromCacheSizeMatch(t *testing.T) {
 	}
 	dest := filepath.Join(t.TempDir(), "models", "out.gguf")
 
-	res, used, err := ReuseFromCache(context.Background(), cache, srv.URL, dest)
+	res, used, err := ReuseFromCacheWithSHA256(context.Background(), cache, srv.URL, dest, "")
 	if err != nil || !used {
 		t.Fatalf("ReuseFromCache used=%v err=%v, want used=true", used, err)
 	}
@@ -93,7 +93,7 @@ func TestReuseFromCacheSizeMismatchFallsBack(t *testing.T) {
 	}
 	dest := filepath.Join(t.TempDir(), "out.gguf")
 
-	_, used, err := ReuseFromCache(context.Background(), cache, srv.URL, dest)
+	_, used, err := ReuseFromCacheWithSHA256(context.Background(), cache, srv.URL, dest, "")
 	if err != nil {
 		t.Fatalf("err = %v", err)
 	}
@@ -113,7 +113,7 @@ func TestReuseFromCacheOfflineTrustsCache(t *testing.T) {
 	dest := filepath.Join(t.TempDir(), "out.gguf")
 
 	// Unreachable URL → remoteSize fails → trust the cached file.
-	_, used, err := ReuseFromCache(context.Background(), cache, "http://127.0.0.1:1/x.gguf", dest)
+	_, used, err := ReuseFromCacheWithSHA256(context.Background(), cache, "http://127.0.0.1:1/x.gguf", dest, "")
 	if err != nil || !used {
 		t.Fatalf("offline ReuseFromCache used=%v err=%v, want used=true", used, err)
 	}
@@ -132,7 +132,7 @@ func TestReuseFromCacheCancellationLeavesFinalAndHTTPPartialUntouched(t *testing
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	_, used, err := ReuseFromCache(ctx, cache, "http://127.0.0.1:1/x.gguf", dest, func(_, _ int64) { cancel() })
+	_, used, err := ReuseFromCacheWithSHA256(ctx, cache, "http://127.0.0.1:1/x.gguf", dest, "", func(_, _ int64) { cancel() })
 	if err == nil || used {
 		t.Fatalf("cancelled reuse = used=%v err=%v, want unused cancellation", used, err)
 	}
@@ -197,7 +197,7 @@ func TestCompletedCacheArtifactIsReusableWithoutCacheOrNetwork(t *testing.T) {
 	}
 	dest := filepath.Join(t.TempDir(), "file")
 	source := "http://127.0.0.1:1/unavailable"
-	if _, used, err := ReuseFromCache(context.Background(), cache, source, dest); err != nil || !used {
+	if _, used, err := ReuseFromCacheWithSHA256(context.Background(), cache, source, dest, ""); err != nil || !used {
 		t.Fatalf("cache promotion: used=%v error=%v", used, err)
 	}
 	if err := os.Remove(cache); err != nil {

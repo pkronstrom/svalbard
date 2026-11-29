@@ -61,7 +61,7 @@ func TestStatusNamesEachInstalledItemsVersionState(t *testing.T) {
 	}
 
 	var text bytes.Buffer
-	if err := WriteStatus(&text, cat, m); err != nil {
+	if err := WriteStatusReport(&text, BuildStatus(cat, m), m); err != nil {
 		t.Fatal(err)
 	}
 	for _, phrase := range []string{"update available", "withdrawn, kept", "1 update(s) available", "kept on this vault: withdrawn-zim", "svalbard remove"} {

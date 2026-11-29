@@ -201,11 +201,6 @@ func (d *DB) Close() error {
 	return d.db.Close()
 }
 
-// SetMeta sets a key-value pair in the meta table.
-func (d *DB) SetMeta(key, value string) error {
-	return d.SetMetaContext(context.Background(), key, value)
-}
-
 // SetMetaContext sets a key-value pair while honoring caller cancellation.
 func (d *DB) SetMetaContext(ctx context.Context, key, value string) error {
 	tx, err := d.db.BeginTx(ctx, nil)
@@ -236,25 +231,6 @@ func (d *DB) GetMeta(key string) (string, error) {
 		return "", nil
 	}
 	return value, err
-}
-
-// IndexedFilenames returns all filenames currently indexed.
-func (d *DB) IndexedFilenames() ([]string, error) {
-	rows, err := d.db.Query("SELECT filename FROM sources ORDER BY filename")
-	if err != nil {
-		return nil, fmt.Errorf("searchdb: query filenames: %w", err)
-	}
-	defer rows.Close()
-
-	var filenames []string
-	for rows.Next() {
-		var fn string
-		if err := rows.Scan(&fn); err != nil {
-			return nil, fmt.Errorf("searchdb: scan filename: %w", err)
-		}
-		filenames = append(filenames, fn)
-	}
-	return filenames, rows.Err()
 }
 
 // Source identifies an archive or document and the cheap identity used to

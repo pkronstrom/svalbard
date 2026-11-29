@@ -140,8 +140,8 @@ func indexedSource(t *testing.T, root, filename string) searchdb.Source {
 func index(t *testing.T, root string) string {
 	t.Helper()
 	var out bytes.Buffer
-	if err := IndexVault(root, false, &out, nil); err != nil {
-		t.Fatalf("IndexVault: %v\n%s", err, out.String())
+	if err := IndexVaultContext(context.Background(), root, false, &out, nil); err != nil {
+		t.Fatalf("IndexVaultContext: %v\n%s", err, out.String())
 	}
 	return out.String()
 }
@@ -275,7 +275,7 @@ func TestIndexDocumentsAndArchivesChangeIndependently(t *testing.T) {
 	// A changed archive leaves the document alone.
 	touchLater(t, zim)
 	var refreshed []string
-	if err := IndexVault(root, false, io.Discard, func(p IndexProgress) {
+	if err := IndexVaultContext(context.Background(), root, false, io.Discard, func(p IndexProgress) {
 		if p.Status == "done" {
 			refreshed = append(refreshed, p.File)
 		}
@@ -288,7 +288,7 @@ func TestIndexDocumentsAndArchivesChangeIndependently(t *testing.T) {
 	// A changed document leaves the archive alone.
 	touchLater(t, doc)
 	refreshed = nil
-	if err := IndexVault(root, false, io.Discard, func(p IndexProgress) {
+	if err := IndexVaultContext(context.Background(), root, false, io.Discard, func(p IndexProgress) {
 		if p.Status == "done" {
 			refreshed = append(refreshed, p.File)
 		}
@@ -328,7 +328,7 @@ func TestIndexMissingBooksDirectoryIsNeverAPrune(t *testing.T) {
 		t.Fatal(err)
 	}
 	useFakeDocumentReader(t, map[string]documentText{"a.pdf": pages("alpha text")})
-	if err := IndexVault(recorded, false, io.Discard, nil); err == nil || !strings.Contains(err.Error(), "books") {
+	if err := IndexVaultContext(context.Background(), recorded, false, io.Discard, nil); err == nil || !strings.Contains(err.Error(), "books") {
 		t.Fatalf("err = %v, want the missing books directory", err)
 	}
 
@@ -343,7 +343,7 @@ func TestIndexMissingBooksDirectoryIsNeverAPrune(t *testing.T) {
 	if err := os.RemoveAll(filepath.Join(indexed, "books")); err != nil {
 		t.Fatal(err)
 	}
-	if err := IndexVault(indexed, false, io.Discard, nil); err == nil || !strings.Contains(err.Error(), "not pruning") {
+	if err := IndexVaultContext(context.Background(), indexed, false, io.Discard, nil); err == nil || !strings.Contains(err.Error(), "not pruning") {
 		t.Fatalf("err = %v, want a refusal to prune", err)
 	}
 	if got := indexedCounts(t, indexed); got["books/manuals/a.pdf"] != 1 {
@@ -363,7 +363,7 @@ func TestIndexMissingBooksDirectoryIsNeverAPrune(t *testing.T) {
 	if err := os.RemoveAll(filepath.Join(archives, "zim")); err != nil {
 		t.Fatal(err)
 	}
-	if err := IndexVault(archives, false, io.Discard, nil); err == nil || !strings.Contains(err.Error(), "not pruning") {
+	if err := IndexVaultContext(context.Background(), archives, false, io.Discard, nil); err == nil || !strings.Contains(err.Error(), "not pruning") {
 		t.Fatalf("err = %v, want a refusal to prune archives", err)
 	}
 }
@@ -631,7 +631,7 @@ func TestIndexFollowsSymlinkedBooksDirectory(t *testing.T) {
 		if err := replace(books); err != nil {
 			t.Fatal(err)
 		}
-		if err := IndexVault(root, false, io.Discard, nil); err == nil {
+		if err := IndexVaultContext(context.Background(), root, false, io.Discard, nil); err == nil {
 			t.Fatalf("books/ as %s: the index ran", name)
 		}
 		if got := indexedCounts(t, root); len(got) != 2 {
@@ -665,7 +665,7 @@ func TestIndexDocumentsSkipsUnreadableFileAndGoesOn(t *testing.T) {
 	t.Cleanup(func() { os.Chmod(locked, 0o644) })
 
 	var out bytes.Buffer
-	if err := IndexVault(root, false, &out, nil); err != nil {
+	if err := IndexVaultContext(context.Background(), root, false, &out, nil); err != nil {
 		t.Fatalf("one unreadable file failed the index: %v\n%s", err, out.String())
 	}
 	want := "Indexing documents:\n" +
@@ -843,7 +843,7 @@ func TestIndexMissingSkillsDirectoryIsNeverAPrune(t *testing.T) { // RF4
 			if err := os.RemoveAll(filepath.Join(root, filepath.FromSlash(dir))); err != nil {
 				t.Fatal(err)
 			}
-			if err := IndexVault(root, false, io.Discard, nil); err == nil || !strings.Contains(err.Error(), dir) {
+			if err := IndexVaultContext(context.Background(), root, false, io.Discard, nil); err == nil || !strings.Contains(err.Error(), dir) {
 				t.Fatalf("%s, %s: err = %v, want a refusal that names the directory", dir, name, err)
 			}
 			if got := indexedCounts(t, root); got[source] != 1 {
@@ -890,7 +890,7 @@ func TestScanLibraryRootReportsUnreadableRecipeFolder(t *testing.T) {
 	if _, _, err := ScanDocumentRoots(root); err == nil {
 		t.Fatal("an unreadable recipe folder was taken for an absent one")
 	}
-	if err := IndexVault(root, false, io.Discard, nil); err == nil {
+	if err := IndexVaultContext(context.Background(), root, false, io.Discard, nil); err == nil {
 		t.Fatal("the index ran over an unreadable lib/js")
 	}
 	os.Chmod(libs, 0o755)

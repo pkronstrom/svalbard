@@ -69,9 +69,9 @@ func TestExtractArticlesContextStopsBeforeIteration(t *testing.T) {
 }
 
 func TestExtractArticlesFromZIM(t *testing.T) {
-	articles, archiveTitle, err := ExtractArticles(testSmallZIMPath(t))
+	articles, archiveTitle, _, err := ExtractArticlesContext(context.Background(), testSmallZIMPath(t))
 	if err != nil {
-		t.Fatalf("ExtractArticles: %v", err)
+		t.Fatalf("ExtractArticlesContext: %v", err)
 	}
 
 	if archiveTitle != "small.zim" && archiveTitle == "" {
