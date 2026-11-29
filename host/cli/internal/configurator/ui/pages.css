@@ -127,6 +127,8 @@
 .recipe.changed .title { font-weight: 500; }
 .recipe-details { display: grid; gap: 10px; padding: 4px 8px 16px 42px; }
 .recipe-details p { max-width: 70ch; }
+.recipe-details .preview { width: min(100%, 320px); aspect-ratio: 16 / 10; object-fit: contain; background: var(--canvas); border: 1px solid var(--rule); }
+.recipe-details .preview.own { object-fit: cover; }
 .recipe-details dl { display: grid; grid-template-columns: 8rem minmax(0, 1fr); gap: 6px 14px; }
 .recipe-details dd { font-size: 1rem; }
 .relations { display: grid; gap: 2px; font-size: .95rem; color: var(--muted); }

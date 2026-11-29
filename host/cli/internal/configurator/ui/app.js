@@ -66,11 +66,19 @@ export class ApiError extends Error {
 }
 
 export async function api(method, path, body) {
-  const response = await fetch(path, {
-    method,
-    headers: { "X-Svalbard-Key": key, ...(body ? { "Content-Type": "application/json" } : {}) },
-    body: body ? JSON.stringify(body) : undefined,
-  });
+  let response;
+  try {
+    response = await fetch(path, {
+      method,
+      headers: { "X-Svalbard-Key": key, ...(body ? { "Content-Type": "application/json" } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch (error) {
+    // No answer at all: the server stopped, and a new one listens on
+    // another port, so this tab cannot come back.
+    sessionEnded();
+    throw error;
+  }
   const text = await response.text();
   let data = {};
   try { data = text ? JSON.parse(text) : {}; } catch { data = { error: text.trim() }; }
@@ -101,7 +109,7 @@ export function fail(error) {
 }
 
 function sessionEnded() {
-  $("#app").className = "";
+  $("#app").className = "ended";
   $("#app").replaceChildren(el("main", { class: "main", id: "main" }, el("div", { class: "page" },
     el("div", { class: "page-head" }, el("h1", {}, "This session has ended"),
       el("p", {}, "Run svalbard launch in a terminal to open the Assembly Room again.")))));
@@ -201,6 +209,24 @@ export function kindIcon(id, type) {
   svg.append(use);
   wrap.append(svg);
   return wrap;
+}
+
+// The atlas's engraving for each kind, shown when a recipe has no preview.
+const ENGRAVINGS = { website: "books", book: "books", model: "brain", skills: "brain", program: "cog", app: "cog", code: "cog", map: "compass", data: "crystals" };
+
+// previewImage shows the kind's engraving at once and swaps in the recipe's
+// own preview when the server has one. The preview needs the session key,
+// which an img's src cannot send, so it arrives as a blob.
+export function previewImage(id, type) {
+  const [kind, words] = kindOf(id, type);
+  const img = el("img", { class: "preview", alt: words, src: "/atlas/engraving-" + (ENGRAVINGS[kind] || "telescope") + ".webp" });
+  if (!String(id).startsWith("local:")) {
+    fetch("/api/items/" + encodeURIComponent(id) + "/preview", { headers: { "X-Svalbard-Key": key } })
+      .then((response) => response.ok ? response.blob() : null)
+      .then((blob) => { if (blob) { img.src = URL.createObjectURL(blob); img.alt = "Preview of " + id; img.classList.add("own"); } })
+      .catch(() => {});
+  }
+  return img;
 }
 
 // collectionOf names the catalogue collection an item is shown under.

@@ -490,6 +490,10 @@ func (s *Server) indexStrategy(w http.ResponseWriter, r *http.Request) {
 		writeError(w, errNoDraft)
 		return
 	}
+	if s.jobs.Running(filepath.Clean(req.Root)) {
+		writeError(w, ErrJobRunning)
+		return
+	}
 	if err := s.deps.SetIndexStrategy(r.Context(), filepath.Clean(req.Root), req.Strategy); err != nil {
 		writeError(w, err)
 		return
@@ -543,6 +547,7 @@ func (s *Server) reply(w http.ResponseWriter, d *draft) {
 		Platforms: d.Platforms, Region: d.Region, Preset: d.Preset, Label: d.Label,
 		Stage: d.Stage, Target: d.Target, Available: []commands.PlanItem{},
 	}
+	view.Unsaved = !d.New && !sameSet(view.Items, d.Base)
 	for _, id := range sortedKeys(d.Auto) {
 		if !d.Explicit[id] {
 			view.Auto = append(view.Auto, id)

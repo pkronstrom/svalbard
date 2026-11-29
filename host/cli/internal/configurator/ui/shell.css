@@ -3,6 +3,7 @@
 
 #app { display: grid; grid-template-columns: var(--spine-width) minmax(0, 1fr); min-height: 100dvh; }
 #app.indexed { grid-template-columns: var(--spine-width) var(--index-width) minmax(0, 1fr); }
+#app.ended { display: block; }
 
 /* ── Spine ────────────────────────────────────────────────────────── */
 .spine {

@@ -1,7 +1,7 @@
 // Review, operations and completion: the exact plan before anything is
 // written, the work while it runs, and what the vault holds afterwards.
 import { app, el, icon, gb, bytes, api, banner, fail, shell, plural, action, startJob, go, presetOf, render, refreshVault, collectionOf, kindIcon, notice } from "/app.js";
-import { openAtlas, downloadOnly } from "/overview.js";
+import { openAtlas, downloadOnly, hasAtlas } from "/overview.js";
 
 function byCollection(items) {
   const groups = new Map();
@@ -40,6 +40,16 @@ async function createVault() {
   } catch (error) { fail(error); }
 }
 
+// saveSelection writes the staged selection to the vault without
+// downloading or removing anything.
+async function saveSelection() {
+  try {
+    app.draft = await api("POST", "/api/drafts/" + app.draft.id + "/save", { rev: app.draft.rev });
+    notice("The selection is saved. Nothing is downloaded or removed until you synchronize the vault.");
+    go("/d/" + app.draft.id + "/overview");
+  } catch (error) { fail(error); }
+}
+
 export async function renderReview() {
   // Review shows the draft as the server has it now, not as this tab last
   // saw it: another tab may have changed it.
@@ -68,6 +78,9 @@ export async function renderReview() {
     onclick: () => d.new ? createVault() : startJob("sync") },
     d.new ? "Create vault" : "Synchronize vault", icon("arrow"));
   confirm.addEventListener("change", () => { go_.disabled = blocks.length > 0 || !confirm.checked; });
+  // Saving writes only the list of recipes, so space and downloads do not
+  // stop it; staged updates wait for a synchronize.
+  const save = d.new ? null : el("button", { class: "ghost", type: "button", disabled: !d.unsaved, onclick: saveSelection }, "Save selection");
   const preset = presetOf(d.preset);
   return shell({
     page: "review", folio: [d.new ? "Assembly / 04" : "Vault / Review", d.new ? "New vault" : ""],
@@ -96,7 +109,7 @@ export async function renderReview() {
       remove.length ? el("label", { class: "check confirm-remove" }, confirm, el("span", {}, "Also remove " + plural(remove.length, "item") + " (" + gb(detail.remove_gb || 0) + ") from the drive")) : null,
     ],
     status: d.new ? "Nothing written yet" : plural(d.changes, "change") + " staged · nothing written yet",
-    actions: [action("#/d/" + d.id + "/recipes", "Back to recipes"), go_],
+    actions: [action("#/d/" + d.id + "/recipes", "Back to recipes"), save, go_],
   });
 }
 
@@ -215,6 +228,6 @@ export async function renderDone() {
       el("p", { class: "note" }, "These checks read the vault's plan and search index; files are not re-verified byte by byte yet."),
     ],
     status: report.ready ? "Ready" : "Work left",
-    actions: [el("button", { class: "ghost", type: "button", onclick: openAtlas }, "Open the atlas"), eject, action("#/d/" + d.id + "/overview", "Back to the vault", { primary: true })],
+    actions: [hasAtlas(d) ? el("button", { class: "ghost", type: "button", onclick: openAtlas }, "Open the atlas") : null, eject, action("#/d/" + d.id + "/overview", "Back to the vault", { primary: true })],
   });
 }

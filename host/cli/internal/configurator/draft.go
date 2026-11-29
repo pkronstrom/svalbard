@@ -167,6 +167,7 @@ type DraftView struct {
 	Available []commands.PlanItem  `json:"available"`
 	States    map[string]ItemState `json:"states"`
 	Changes   int                  `json:"changes"`
+	Unsaved   bool                 `json:"unsaved"` // the selection differs from the vault's saved one
 	Platforms []string             `json:"platforms"`
 	Region    string               `json:"region"`
 	Preset    string               `json:"preset"`

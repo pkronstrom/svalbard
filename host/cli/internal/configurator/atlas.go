@@ -31,8 +31,12 @@ func openAtlas(root string) error {
 	return cmd.Start()
 }
 
-// OpenBrowser opens path or URL in the default browser.
+// OpenBrowser opens path or URL in the default browser, or with the
+// program BROWSER names, as on most Unix systems.
 func OpenBrowser(target string) error {
+	if program := os.Getenv("BROWSER"); program != "" {
+		return exec.Command(program, target).Run()
+	}
 	name := "xdg-open"
 	if runtime.GOOS == "darwin" {
 		name = "open"

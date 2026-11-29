@@ -16,6 +16,13 @@ export function downloadOnly(d) {
 export const platformNames = { "macos-arm64": "Mac, Apple silicon", "macos-x86_64": "Mac, Intel", "linux-x86_64": "Linux, x86-64", "linux-arm64": "Linux, ARM" };
 export const strategyNames = { keyword: "Keyword search", semantic: "Keyword and meaning search", full: "Full search with all embeddings", none: "No search index" };
 
+// hasAtlas reports whether the vault has its atlas (web-launcher) on the
+// drive, which the atlas action opens.
+export function hasAtlas(d) {
+  const st = (d.states || {})["web-launcher"];
+  return Boolean(st && ["installed", "update", "update-available", "remove"].includes(st.state));
+}
+
 export async function openAtlas() {
   try {
     await api("POST", "/api/vault/atlas", { root: app.draft.root });
@@ -117,7 +124,7 @@ export function renderOverview() {
           el("h2", { class: "label" }, "Next actions"),
           el("ul", {}, intents.map(([href, title, sub, kind]) => el("li", {},
             el("a", { href, class: kind || "" }, el("span", {}, el("span", { class: "intent-title" }, title), el("span", { class: "desc" }, sub)), icon("arrow"))))),
-          el("button", { class: "link", type: "button", onclick: openAtlas }, "Open the vault's atlas", icon("arrow")))),
+          hasAtlas(d) ? el("button", { class: "link", type: "button", onclick: openAtlas }, "Open the vault's atlas", icon("arrow")) : null)),
     ],
     status: draftStatus(),
     actions: !d.changes ? []

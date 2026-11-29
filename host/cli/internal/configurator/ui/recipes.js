@@ -1,7 +1,7 @@
 // The recipes register: every recipe the vault can hold, grouped by
 // collection and pack, with what Synchronize will do to each written beside
 // it. Ticking only changes the draft.
-import { app, $, el, icon, gb, api, banner, shell, change, plural, action, draftStatus, presetOf, go, kindIcon, kindOf } from "/app.js";
+import { app, $, el, icon, gb, api, banner, shell, change, plural, action, draftStatus, presetOf, go, kindIcon, kindOf, previewImage } from "/app.js";
 
 const STATE_WORDS = {
   installed: "Installed", add: "Add", auto: "Added for others", remove: "Remove",
@@ -94,6 +94,7 @@ function details(it, st) {
     ["Size", gb(it.SizeGB || 0) + (it.PerPlatform ? " for the vault's computers" : "")],
   ].filter(Boolean);
   return el("div", { class: "recipe-details" },
+    previewImage(it.ID, it.Type),
     it.Summary ? el("p", {}, it.Summary) : null,
     el("dl", {}, facts.map(([k, v]) => [el("dt", { class: "label" }, k), el("dd", {}, v)])),
     (it.Relations || []).length ? el("ul", { class: "relations" }, it.Relations.map((line) => el("li", {}, line))) : null);

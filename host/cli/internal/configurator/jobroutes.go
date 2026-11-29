@@ -21,6 +21,7 @@ import (
 func (s *Server) jobRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/jobs", s.getJob)
 	mux.HandleFunc("POST /api/drafts/{id}/create", s.createVault)
+	mux.HandleFunc("POST /api/drafts/{id}/save", s.saveDraft)
 	mux.HandleFunc("POST /api/jobs", s.startJob)
 	mux.HandleFunc("POST /api/jobs/cancel", s.cancelJob)
 	mux.HandleFunc("GET /api/events", s.events)
@@ -398,6 +399,55 @@ func (s *Server) joinImport(id, item string) {
 }
 
 // saveLocked saves d under the change lock ctx holds; the caller holds s.mu.
+// saveDraft writes an existing vault's reviewed selection as desired.items
+// under the change lock, without applying it.
+func (s *Server) saveDraft(w http.ResponseWriter, r *http.Request) {
+	var req draftRequest
+	if !readJSON(w, r, &req) {
+		return
+	}
+	if s.deps.Lock == nil || s.deps.Edit == nil {
+		writeError(w, errUnsupported)
+		return
+	}
+	id := r.PathValue("id")
+	s.mu.Lock()
+	d, ok := s.drafts[id]
+	var root string
+	var isNew bool
+	if ok {
+		root, isNew = d.Root, d.New
+	}
+	s.mu.Unlock()
+	switch {
+	case !ok:
+		writeError(w, errNoDraft)
+		return
+	case isNew:
+		writeError(w, errNotCreated)
+		return
+	case s.jobs.Running(root):
+		writeError(w, ErrJobRunning)
+		return
+	}
+	if err := s.checkIdentity(root); err != nil {
+		writeError(w, err)
+		return
+	}
+	locked, release, err := s.deps.Lock(r.Context(), root)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	defer release()
+	d, err = s.withDraft(id, req.Rev, func(d *draft) error { return s.saveLocked(locked, d) })
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	s.reply(w, d)
+}
+
 func (s *Server) saveLocked(ctx context.Context, d *draft) error {
 	if d.New {
 		return errNotCreated

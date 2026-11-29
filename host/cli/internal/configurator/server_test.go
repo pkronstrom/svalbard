@@ -3,6 +3,7 @@ package configurator
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -14,8 +15,10 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/pkronstrom/svalbard/host/cli/internal/apply"
 	"github.com/pkronstrom/svalbard/host/cli/internal/commands"
 	"github.com/pkronstrom/svalbard/host/cli/internal/manifest"
+	"github.com/pkronstrom/svalbard/host/cli/internal/vaultlock"
 	"github.com/pkronstrom/svalbard/host/cli/internal/volumes"
 	"github.com/pkronstrom/svalbard/lib/bintree"
 )
@@ -665,5 +668,84 @@ func TestVaultReportsItsDisk(t *testing.T) {
 	c.do("GET", "/api/vault?root="+t.TempDir(), "", &out)
 	if out.Disk.MountPoint == "" || out.Disk.TotalGB <= 0 || out.Disk.Name == "" {
 		t.Fatalf("disk %+v", out.Disk)
+	}
+}
+
+// A setting saved while this window's own job holds the vault says so,
+// rather than blaming another window for the lock the job holds.
+func TestIndexStrategyWaitsForThisWindowsJob(t *testing.T) {
+	deps := testDeps(vaultWith("zim-wikem"))
+	deps.SetIndexStrategy = func(context.Context, string, string) error { return vaultlock.ErrBusy }
+	c := newTestServer(t, deps)
+	c.open("/v")
+	hold := make(chan struct{})
+	defer close(hold)
+	c.srv.jobs.Start("sync", "/v", func(context.Context, func(Event)) error { <-hold; return nil })
+	code, body := c.doRaw("POST", "/api/vault/index-strategy", `{"root":"/v","strategy":"none"}`, nil)
+	if code != 409 || !strings.Contains(string(body), ErrJobRunning.Error()) {
+		t.Fatalf("got %d %s, want 409 naming this window's job", code, body)
+	}
+}
+
+// Save writes the staged selection as desired.items without applying it,
+// and refuses one that meets a selection changed outside the page.
+func TestSaveWritesTheSelectionWithoutApplying(t *testing.T) {
+	f := vaultWith("zim-wikem", "kiwix-serve")
+	deps := testDeps(f)
+	locks := 0
+	deps.Lock = func(ctx context.Context, _ string) (context.Context, func(), error) {
+		locks++
+		return ctx, func() {}, nil
+	}
+	deps.Sync = func(context.Context, string, []string, apply.ProgressFunc, commands.IndexReport) error {
+		t.Fatal("save applied the selection")
+		return nil
+	}
+	c := newTestServer(t, deps)
+	d := c.open("/v")
+	if d.Unsaved {
+		t.Fatal("a freshly opened draft is unsaved")
+	}
+	d, _ = c.change(d, true, "zim-wikipedia")
+	if !d.Unsaved {
+		t.Fatal("a ticked item left the draft saved")
+	}
+	var saved DraftView
+	if code := c.do("POST", "/api/drafts/"+d.ID+"/save", fmt.Sprintf(`{"rev":%d}`, d.Rev), &saved); code != 200 {
+		t.Fatalf("save: %d", code)
+	}
+	m, _ := f.load("/v")
+	if saved.Unsaved || !sameSet(m.Desired.Items, []string{"zim-wikem", "zim-wikipedia", "kiwix-serve"}) || locks != 1 {
+		t.Fatalf("saved %v under %d locks", m.Desired.Items, locks)
+	}
+
+	// The CLI adds an item meanwhile; the next save shows it, not overwrites.
+	saved, _ = c.change(saved, false, "zim-wikipedia")
+	f.mu.Lock()
+	outside := f.manifests["/v"]
+	outside.Desired.Items = append(slices.Clone(outside.Desired.Items), "zim-other")
+	f.manifests["/v"] = outside
+	f.mu.Unlock()
+	code, body := c.doRaw("POST", "/api/drafts/"+saved.ID+"/save", fmt.Sprintf(`{"rev":%d}`, saved.Rev), nil)
+	if code != 409 || !strings.Contains(string(body), "zim-other") {
+		t.Fatalf("save over an outside change: %d %s", code, body)
+	}
+	if m, _ := f.load("/v"); !slices.Contains(m.Desired.Items, "zim-other") {
+		t.Fatalf("the outside change was overwritten: %v", m.Desired.Items)
+	}
+}
+
+// BROWSER names the program that opens the page, as on most Unix systems.
+func TestOpenBrowserUsesBROWSER(t *testing.T) {
+	dir := t.TempDir()
+	record := filepath.Join(dir, "opened")
+	script := filepath.Join(dir, "browser")
+	os.WriteFile(script, []byte("#!/bin/sh\nprintf '%s' \"$1\" > '"+record+"'\n"), 0o755)
+	t.Setenv("BROWSER", script)
+	if err := OpenBrowser("/tmp/handoff.html"); err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := os.ReadFile(record); string(data) != "/tmp/handoff.html" {
+		t.Fatalf("BROWSER opened %q", data)
 	}
 }
