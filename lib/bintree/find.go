@@ -61,7 +61,7 @@ func archivesIn(dir string) []string {
 
 func findInUnpacked(dir, name string) (string, bool) {
 	for _, entry := range archivesIn(dir) {
-		if !IsArchive(entry) {
+		if !hasTree(entry) {
 			continue
 		}
 		unpacked := UnpackedDir(filepath.Join(dir, entry))
@@ -98,14 +98,17 @@ func findInDir(name, dir string) (string, error) {
 				continue
 			}
 			_, err = Unpack(path)
-		case strings.HasSuffix(entry, ".gz") && bareGzFor(entry, name):
-			err = extractBareGz(path, dir, name)
+		case isBareGz(entry) && bareGzFor(entry, name):
+			err = extractBareGz(path, UnpackedDir(path), name)
 		default:
 			continue
 		}
 		if err != nil && firstErr == nil {
 			firstErr = err
 		}
+	}
+	if found, ok := findInUnpacked(dir, name); ok {
+		return found, nil
 	}
 	if found, err := findMatchingBinary(dir, name); err == nil {
 		return found, nil
@@ -115,6 +118,15 @@ func findInDir(name, dir string) (string, error) {
 	}
 	return "", fmt.Errorf("%s not found in %s", name, dir)
 }
+
+// isBareGz reports whether name is one gzipped program rather than an archive.
+func isBareGz(name string) bool {
+	return strings.HasSuffix(name, ".gz") && !IsArchive(name)
+}
+
+// hasTree reports whether the drive runtime unpacks a file of this name into
+// <name>.unpacked: an archive's tree, or a bare .gz's one program.
+func hasTree(name string) bool { return IsArchive(name) || isBareGz(name) }
 
 // bareGzFor reports whether a bare .gz is the program name. It is unpacked
 // under the name asked for, so only its own name may unpack it:
@@ -137,6 +149,9 @@ func extractBareGz(archivePath, destDir, toolName string) error {
 	defer gzr.Close()
 	// Unpacked beside its name and renamed only when whole: a program cut
 	// short would be found and run by every later lookup.
+	if err := os.MkdirAll(destDir, 0o755); err != nil {
+		return err
+	}
 	tmp, err := os.CreateTemp(destDir, "."+toolName+".*.partial")
 	if err != nil {
 		return err

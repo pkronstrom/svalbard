@@ -97,7 +97,80 @@ func TestFindLeavesNoPartialProgramFromABadGz(t *testing.T) {
 	if _, err := Find("chisel", root, "linux-x86_64"); err == nil {
 		t.Fatal("Find succeeded on a cut .gz")
 	}
-	if _, err := os.Stat(filepath.Join(dir, "chisel")); !os.IsNotExist(err) {
-		t.Errorf("a partial chisel was left: %v", err)
+	for _, partial := range []string{filepath.Join(dir, "chisel"), filepath.Join(dir, "chisel_1.12.0_linux_amd64.gz.unpacked", "chisel")} {
+		if _, err := os.Stat(partial); !os.IsNotExist(err) {
+			t.Errorf("a partial chisel was left: %v", err)
+		}
 	}
+}
+
+func writeGz(t *testing.T, path, body string) {
+	t.Helper()
+	var data bytes.Buffer
+	zw := gzip.NewWriter(&data)
+	zw.Write([]byte(body))
+	zw.Close()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, data.Bytes(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A bare .gz unpacks into its own tree, which goes with it: an update or a
+// removal leaves no old program for later lookups to find.
+func TestBareGzProgramGoesWithItsGz(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "bin", "linux-x86_64")
+	old := filepath.Join(dir, "chisel_1.12.0_linux_amd64.gz")
+	writeGz(t, old, "chisel 1.12")
+	got, err := Find("chisel", root, "linux-x86_64")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := filepath.Join(UnpackedDir(old), "chisel"); got != want {
+		t.Fatalf("Find = %s, want %s", got, want)
+	}
+	if err := RemoveTrees(old); err != nil {
+		t.Fatal(err)
+	}
+	os.Remove(old)
+	assertMissing(t, UnpackedDir(old))
+	writeGz(t, filepath.Join(dir, "chisel_1.13.0_linux_amd64.gz"), "chisel 1.13")
+	got, err = Find("chisel", root, "linux-x86_64")
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertFile(t, got, "chisel 1.13")
+}
+
+// An older runtime unpacked a bare .gz beside it. Removing the .gz takes that
+// program only while it is still the .gz's content; a program the owner put
+// there under the same name stays.
+func TestRemoveTreesTakesTheProgramAnOlderRuntimeUnpackedFromAGz(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "bin", "linux-x86_64")
+	gz := filepath.Join(dir, "chisel_1.12.0_linux_amd64.gz")
+	writeGz(t, gz, "chisel 1.12")
+	writeProgram(t, filepath.Join(dir, "chisel"), "chisel 1.12")
+	writeProgram(t, filepath.Join(dir, "chisel_1.12.0"), "the owner's")
+	aside := gz + ".svalbard-old"
+	if err := os.Rename(gz, aside); err != nil {
+		t.Fatal(err)
+	}
+	if err := RemoveLegacyTrees(gz, aside); err != nil {
+		t.Fatal(err)
+	}
+	assertMissing(t, filepath.Join(dir, "chisel"))
+	assertFile(t, filepath.Join(dir, "chisel_1.12.0"), "the owner's")
+
+	writeProgram(t, filepath.Join(dir, "chisel"), "the owner's chisel")
+	if err := os.Rename(aside, gz); err != nil {
+		t.Fatal(err)
+	}
+	if err := RemoveTrees(gz); err != nil {
+		t.Fatal(err)
+	}
+	assertFile(t, filepath.Join(dir, "chisel"), "the owner's chisel")
 }

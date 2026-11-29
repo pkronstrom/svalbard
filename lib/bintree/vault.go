@@ -1,6 +1,8 @@
 package bintree
 
 import (
+	"bytes"
+	"compress/gzip"
 	"fmt"
 	"io"
 	"os"
@@ -42,7 +44,7 @@ func InPlatformBin(path string) bool {
 // RemoveUnpacked removes the archive's .unpacked directory and what an
 // unpack of it that was stopped left. Both belong to the archive alone.
 func RemoveUnpacked(archive string) error {
-	if !IsArchive(filepath.Base(archive)) {
+	if !hasTree(filepath.Base(archive)) {
 		return nil
 	}
 	if err := os.RemoveAll(UnpackedDir(archive)); err != nil {
@@ -77,6 +79,9 @@ func RemoveTrees(archive string) error {
 // the directories beside them are not theirs. Top-level files are left: two
 // archives may both hold a LICENSE there.
 func RemoveLegacyTrees(archive, listFrom string) error {
+	if isBareGz(filepath.Base(archive)) && InPlatformBin(archive) {
+		return removeLegacyGzProgram(archive, listFrom)
+	}
 	if !IsArchive(filepath.Base(archive)) || !InPlatformBin(archive) {
 		return nil
 	}
@@ -94,6 +99,73 @@ func RemoveLegacyTrees(archive, listFrom string) error {
 		}
 	}
 	return nil
+}
+
+// removeLegacyGzProgram removes the program an older drive runtime unpacked
+// from a bare .gz beside it, under the name asked for: a prefix of the .gz's
+// name, such as chisel for chisel_1.12.0_linux_amd64.gz. Only a file that is
+// still the .gz's content (read from listFrom) goes.
+func removeLegacyGzProgram(archive, listFrom string) error {
+	dir, base := filepath.Split(archive)
+	for i := 1; i < len(base); i++ {
+		if !strings.ContainsRune("_-.", rune(base[i])) {
+			continue
+		}
+		target := filepath.Join(dir, base[:i])
+		if info, err := os.Lstat(target); err != nil || !info.Mode().IsRegular() {
+			continue
+		}
+		same, err := gzHolds(listFrom, target)
+		if os.IsNotExist(err) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if same {
+			if err := os.Remove(target); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// gzHolds reports whether file is exactly what the .gz at archive unpacks to.
+func gzHolds(archive, file string) (bool, error) {
+	a, err := os.Open(archive)
+	if err != nil {
+		return false, err
+	}
+	defer a.Close()
+	zr, err := gzip.NewReader(a)
+	if err != nil {
+		return false, nil // not a .gz this runtime could have unpacked
+	}
+	f, err := os.Open(file)
+	if err != nil {
+		return false, err
+	}
+	defer f.Close()
+	want, got := make([]byte, 64<<10), make([]byte, 64<<10)
+	for {
+		n, errW := io.ReadFull(zr, want)
+		m, errG := io.ReadFull(f, got)
+		if n != m || !bytes.Equal(want[:n], got[:m]) {
+			return false, nil
+		}
+		doneW := errW == io.EOF || errW == io.ErrUnexpectedEOF
+		doneG := errG == io.EOF || errG == io.ErrUnexpectedEOF
+		if !doneW && errW != nil {
+			return false, nil // a damaged .gz vouches for nothing
+		}
+		if !doneG && errG != nil {
+			return false, errG
+		}
+		if doneW || doneG {
+			return doneW && doneG, nil
+		}
+	}
 }
 
 // removeLegacyDir removes dir/name if it is what an older drive runtime
