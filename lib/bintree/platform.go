@@ -1,6 +1,7 @@
 package bintree
 
 import (
+	"errors"
 	"fmt"
 	"os/exec"
 	"runtime"
@@ -47,13 +48,21 @@ func Supported(platform string) bool {
 // platform (see Find), and otherwise on PATH. An empty driveRoot or a
 // platform drives carry nothing for goes straight to PATH.
 func Resolve(driveRoot, name string) (string, error) {
+	var driveErr error
 	if platform := Platform(); driveRoot != "" && Supported(platform) {
-		if path, err := Find(name, driveRoot, platform); err == nil {
+		path, err := Find(name, driveRoot, platform)
+		if err == nil {
 			return path, nil
+		}
+		if !errors.Is(err, errNotFound) {
+			driveErr = err // the drive has it but could not unpack it
 		}
 	}
 	if path, err := exec.LookPath(name); err == nil {
 		return path, nil
+	}
+	if driveErr != nil {
+		return "", driveErr
 	}
 	return "", fmt.Errorf("%s not found on the drive or in PATH", name)
 }

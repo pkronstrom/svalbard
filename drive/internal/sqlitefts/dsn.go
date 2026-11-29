@@ -16,15 +16,15 @@ import (
 // An index is left in WAL mode, which a read-only connection can open only
 // where it can create the -shm file beside it. In a folder it cannot write
 // (a drive mounted read-only) nothing else can write the file either, so it
-// is opened as immutable; unless a -wal file is there, whose changes only a
-// WAL read sees.
+// is opened as immutable; unless a -wal file holds changes, which only a WAL
+// read sees.
 func ReadOnlyDSN(path string) string {
 	if abs, err := filepath.Abs(path); err == nil {
 		path = abs
 	}
 	query := "mode=ro"
 	if unix.Access(filepath.Dir(path), unix.W_OK) != nil {
-		if _, err := os.Stat(path + "-wal"); os.IsNotExist(err) {
+		if wal, err := os.Stat(path + "-wal"); os.IsNotExist(err) || err == nil && wal.Size() == 0 {
 			query += "&immutable=1"
 		}
 	}

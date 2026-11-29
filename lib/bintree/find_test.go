@@ -5,6 +5,7 @@ import (
 	"compress/gzip"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -173,4 +174,46 @@ func TestRemoveTreesTakesTheProgramAnOlderRuntimeUnpackedFromAGz(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertFile(t, filepath.Join(dir, "chisel"), "the owner's chisel")
+}
+
+// A drive that cannot be written (a read-only mount, a locked SD card) still
+// runs a program whose archive was never unpacked: the tree goes to this
+// computer's cache instead, and nothing is written to the drive.
+func TestFindUnpacksIntoThisComputersCacheWhenTheDriveIsReadOnly(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CACHE_HOME", filepath.Join(home, ".cache"))
+	root := t.TempDir()
+	bin := filepath.Join(root, "bin", "linux-arm64")
+	if err := os.MkdirAll(bin, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeTarGz(t, filepath.Join(bin, "kiwix-tools_linux-aarch64-3.8.2.tar.gz"), []entry{{name: "kiwix-tools/kiwix-serve", body: "serve"}})
+	writeGz(t, filepath.Join(bin, "chisel_1.12.0_linux_arm64.gz"), "chisel")
+	if err := os.Chmod(bin, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(bin, 0o755) })
+	cache, err := os.UserCacheDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, body := range map[string]string{"kiwix-serve": "serve", "chisel": "chisel"} {
+		got, err := Find(name, root, "linux-arm64")
+		if err != nil {
+			t.Fatalf("Find(%s) on a read-only drive: %v", name, err)
+		}
+		if !strings.HasPrefix(got, cache) {
+			t.Errorf("Find(%s) = %s, want a tree in %s", name, got, cache)
+		}
+		assertFile(t, got, body)
+		again, err := Find(name, root, "linux-arm64")
+		if err != nil || again != got {
+			t.Errorf("second Find(%s) = %s, %v; want the cached tree again", name, again, err)
+		}
+	}
+	entries, _ := os.ReadDir(bin)
+	if len(entries) != 2 {
+		t.Errorf("the drive's folder changed: %v", entries)
+	}
 }

@@ -2,13 +2,17 @@ package bintree
 
 import (
 	"compress/gzip"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
+	"syscall"
 )
 
 // Find returns the path of the program name for platform on the drive at
@@ -32,12 +36,45 @@ func Find(name, driveRoot, platform string) (string, error) {
 			return found, nil
 		}
 	}
+	var unpackErr error
 	for _, dir := range dirs {
-		if found, err := findInDir(name, dir); err == nil {
+		found, err := findInDir(name, dir)
+		if err == nil {
 			return found, nil
 		}
+		if unpackErr == nil && !errors.Is(err, errNotFound) {
+			unpackErr = err
+		}
 	}
-	return "", fmt.Errorf("%s not found", name)
+	if unpackErr != nil {
+		// An archive that holds it could not be unpacked; say why.
+		return "", fmt.Errorf("%s not found: %w", name, unpackErr)
+	}
+	return "", fmt.Errorf("%s %w", name, errNotFound)
+}
+
+var errNotFound = errors.New("not found")
+
+// cachedTree is where an archive on a drive that cannot be written is
+// unpacked instead: this computer's cache, keyed by the archive's path, size
+// and modification time, so a changed archive gets a tree of its own.
+func cachedTree(archive string) (string, bool) {
+	info, err := os.Stat(archive)
+	if err != nil {
+		return "", false
+	}
+	cache, err := os.UserCacheDir()
+	if err != nil {
+		return "", false
+	}
+	abs, _ := filepath.Abs(archive)
+	key := sha256.Sum256(fmt.Appendf(nil, "%s\x00%d\x00%d", abs, info.Size(), info.ModTime().UnixNano()))
+	return filepath.Join(cache, "svalbard", "unpacked", hex.EncodeToString(key[:8]), filepath.Base(archive)+UnpackedSuffix), true
+}
+
+// readOnly reports whether err is a write the drive refused.
+func readOnly(err error) bool {
+	return errors.Is(err, syscall.EROFS) || errors.Is(err, fs.ErrPermission)
 }
 
 // archivesIn lists the archives in dir, without macOS's ._ companions (on an
@@ -64,12 +101,17 @@ func findInUnpacked(dir, name string) (string, bool) {
 		if !hasTree(entry) {
 			continue
 		}
-		unpacked := UnpackedDir(filepath.Join(dir, entry))
-		if info, err := os.Stat(unpacked); err != nil || !info.IsDir() {
-			continue
+		trees := []string{UnpackedDir(filepath.Join(dir, entry))}
+		if cached, ok := cachedTree(filepath.Join(dir, entry)); ok {
+			trees = append(trees, cached)
 		}
-		if found, err := findMatchingBinary(unpacked, name); err == nil {
-			return found, true
+		for _, unpacked := range trees {
+			if info, err := os.Stat(unpacked); err != nil || !info.IsDir() {
+				continue
+			}
+			if found, err := findMatchingBinary(unpacked, name); err == nil {
+				return found, true
+			}
 		}
 	}
 	return "", false
@@ -82,7 +124,7 @@ func findInUnpacked(dir, name string) (string, bool) {
 func findInDir(name, dir string) (string, error) {
 	info, err := os.Stat(dir)
 	if err != nil || !info.IsDir() {
-		return "", fmt.Errorf("%s not found in %s", name, dir)
+		return "", fmt.Errorf("%s %w in %s", name, errNotFound, dir)
 	}
 	if found, err := findMatchingBinary(dir, name); err == nil {
 		return found, nil
@@ -98,8 +140,17 @@ func findInDir(name, dir string) (string, error) {
 				continue
 			}
 			_, err = Unpack(path)
+			if cached, ok := cachedTree(path); readOnly(err) && ok {
+				err = os.MkdirAll(filepath.Dir(cached), 0o755)
+				if err == nil {
+					_, err = unpackInto(path, cached)
+				}
+			}
 		case isBareGz(entry) && bareGzFor(entry, name):
 			err = extractBareGz(path, UnpackedDir(path), name)
+			if cached, ok := cachedTree(path); readOnly(err) && ok {
+				err = extractBareGz(path, cached, name)
+			}
 		default:
 			continue
 		}
@@ -116,7 +167,7 @@ func findInDir(name, dir string) (string, error) {
 	if firstErr != nil {
 		return "", firstErr
 	}
-	return "", fmt.Errorf("%s not found in %s", name, dir)
+	return "", fmt.Errorf("%s %w in %s", name, errNotFound, dir)
 }
 
 // isBareGz reports whether name is one gzipped program rather than an archive.

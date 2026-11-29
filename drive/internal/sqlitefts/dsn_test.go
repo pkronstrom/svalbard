@@ -97,6 +97,11 @@ func TestReadOnlyDSNOpensAnIndexInAFolderItCannotWrite(t *testing.T) {
 		}
 	}
 	setup.Close()
+	// An atlas that was killed can leave an empty -wal behind; it holds
+	// nothing a read would miss.
+	if err := os.WriteFile(path+"-wal", nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.Chmod(dir, 0o555); err != nil {
 		t.Fatal(err)
 	}

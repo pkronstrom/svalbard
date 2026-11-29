@@ -190,7 +190,14 @@ func walkZip(archive string, file func(string, io.Reader, os.FileMode) error, di
 // run that stops halfway leaves nothing that resolves; another run that
 // finished the same archive first wins.
 func Unpack(archive string) ([]string, error) {
-	dir, base := filepath.Split(archive)
+	return unpackInto(archive, UnpackedDir(archive))
+}
+
+// unpackInto unpacks archive into the tree dest, by way of a partial tree
+// beside it.
+func unpackInto(archive, dest string) ([]string, error) {
+	dir, base := filepath.Split(dest)
+	base = strings.TrimSuffix(base, UnpackedSuffix)
 	removeStalePartials(dir, base)
 	tmp, err := os.MkdirTemp(dir, base+partialMarker)
 	if err != nil {
@@ -240,8 +247,8 @@ func Unpack(archive string) ([]string, error) {
 		return nil, err
 	}
 	removeAppleDouble(tmp)
-	if err := os.Rename(tmp, UnpackedDir(archive)); err != nil {
-		if _, statErr := os.Stat(UnpackedDir(archive)); statErr == nil {
+	if err := os.Rename(tmp, dest); err != nil {
+		if _, statErr := os.Stat(dest); statErr == nil {
 			return report, nil
 		}
 		return nil, err
