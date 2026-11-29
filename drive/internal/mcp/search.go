@@ -261,7 +261,7 @@ func (c *SearchCapability) handleSearch(ctx context.Context, params map[string]a
 		}
 		return c.startKiwix(ctx, key)
 	}
-	results, native, nativeErr := search.MergeZIMKeywords(ctx, eng, nativePort, query, source, limit, results)
+	results, native, nativeErr := search.MergeZIMKeywords(ctx, eng, nativePort, query, source, limit, results, hybridUsed)
 	if err := ctx.Err(); err != nil {
 		return ActionResult{}, err
 	}

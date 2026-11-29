@@ -43,7 +43,7 @@ func TestMergeZIMKeywordsUsesBothLanguagesAndSQLite(t *testing.T) {
 	defer server.Close()
 	start := func(context.Context) (int, error) { return server.Listener.Addr().(*net.TCPAddr).Port, nil }
 	local := []Result{{Filename: "books/chemistry.pdf", Title: "Chemistry", Path: "page/3"}}
-	got, used, err := MergeZIMKeywords(context.Background(), engine.New(db), start, "carbon", "", 5, local)
+	got, used, err := MergeZIMKeywords(context.Background(), engine.New(db), start, "carbon", "", 5, local, false)
 	if err != nil || !used || len(got) != 4 {
 		t.Fatalf("combined search = %+v, used %v, error %v", got, used, err)
 	}
@@ -71,9 +71,49 @@ func TestBlendPromotesCloseCultivationMatches(t *testing.T) {
 			{{Filename: "garden.zim", Title: "Growing potatoes in tyres", Path: "/Tyres"},
 				{Filename: "guide.zim", Title: "Local food", Snippet: "A long note on animal feed."}},
 		}
-		got := blendKeywordResults(lists, words, GrowingQuery(words), 1, "", 10)
+		got := blendKeywordResults(lists, words, GrowingQuery(words), 1, "", 10, false)
 		if len(got) != 2 || got[0].Title != "Growing potatoes in tyres" {
 			t.Fatalf("search %v returned %+v", words, got)
 		}
+	}
+}
+
+func TestBlendKeepsAShareForMeaningMatches(t *testing.T) {
+	words := []string{"keeping", "meat", "refrigerator"}
+	// Meaning matches share none of the words; the archives' own indexes
+	// return strong keyword hits.
+	meaning := []Result{
+		{Filename: "post.zim/files/fish.pdf", Path: "page/35", Title: "Preservation of Fish and Meat"},
+		{Filename: "post.zim/files/fm21.pdf", Path: "page/156", Title: "Food Procurement"},
+		{Filename: "post.zim/files/nuke.pdf", Path: "page/124", Title: "Nuclear Survival Skills"},
+	}
+	var native []Result
+	for i, title := range []string{"Keeping meat without a refrigerator", "Meat refrigerator tips", "Keeping meat cold", "Refrigerator meat storage", "Meat keeping guide", "Keeping a refrigerator"} {
+		native = append(native, Result{Filename: fmt.Sprintf("qa%d.zim", i), Path: "/q", Title: title, Snippet: title, Native: true})
+	}
+	titles := func(rs []Result) []string {
+		var out []string
+		for _, r := range rs {
+			out = append(out, r.Title)
+		}
+		return out
+	}
+
+	got := blendKeywordResults([][]Result{meaning, native}, words, nil, -1, "", 5, true)
+	want := []string{"Keeping meat without a refrigerator", "Preservation of Fish and Meat", "Meat refrigerator tips", "Food Procurement", "Keeping meat cold"}
+	if !slices.Equal(titles(got), want) {
+		t.Fatalf("hybrid blend = %q, want %q", titles(got), want)
+	}
+
+	// Ranked by keywords alone, the same list has no room for them.
+	got = blendKeywordResults([][]Result{meaning, native}, words, nil, -1, "", 5, false)
+	if slices.ContainsFunc(got, func(r Result) bool { return r.Title == "Food Procurement" }) {
+		t.Fatalf("keyword blend took a meaning-only match: %q", titles(got))
+	}
+
+	// Fewer results than places: everything is shown, keyword hit first.
+	got = blendKeywordResults([][]Result{meaning[:1], native[:1]}, words, nil, -1, "", 5, true)
+	if !slices.Equal(titles(got), []string{"Keeping meat without a refrigerator", "Preservation of Fish and Meat"}) {
+		t.Fatalf("short blend = %q", titles(got))
 	}
 }
