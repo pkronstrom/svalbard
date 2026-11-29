@@ -1,4 +1,5 @@
 import { defineConfig } from '@playwright/test';
+import { proxyServer } from './linux/env';
 
 // One worker: each suite's tests share one server and walk one vault
 // through its life in order.
@@ -26,5 +27,9 @@ export default defineConfig({
     { name: 'launcher-setup', testMatch: 'launcher/launcher.setup.ts', teardown: 'launcher-teardown' },
     { name: 'launcher-teardown', testMatch: 'launcher/launcher.teardown.ts' },
     { name: 'launcher', testMatch: 'launcher/**/*.spec.ts', dependencies: ['launcher-setup'] },
+    // The atlas of a linux-arm64 vault in a Docker container (linux/env.ts).
+    { name: 'linux-setup', testMatch: 'linux/linux.setup.ts', teardown: 'linux-teardown' },
+    { name: 'linux-teardown', testMatch: 'linux/linux.teardown.ts' },
+    { name: 'linux', testMatch: 'linux/**/*.spec.ts', dependencies: ['linux-setup'], use: { proxy: { server: proxyServer } } },
   ],
 });
