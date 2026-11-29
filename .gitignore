@@ -31,7 +31,6 @@ build-tools/zim-compact
 
 # Build output binaries
 host/cli/svalbard
-host/tui/svalbard-tui
 
 # Embedded drive binaries (built fresh in CI / make build)
 host/cli/internal/toolkit/embedded/*/

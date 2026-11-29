@@ -1,4 +1,4 @@
-// Package welcome implements the screen shown when svalbard-tui is launched
+// Package welcome implements the screen shown when svalbard is launched
 // but no vault is found in the current directory tree.
 package welcome
 

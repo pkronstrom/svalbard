@@ -11,7 +11,7 @@ scope: module
 Terminal user interface for managing Svalbard vaults. Provides interactive screens for browsing content catalogs, reviewing plans, importing files, managing indexes, and initializing new vaults via a wizard.
 
 ## Module Boundaries
-- **Inside**: Screen models (welcome, dashboard, browse, plan, import, index, wizard, openvault), app-level routing (`launch.go`), CLI entry point (`cmd/svalbard-tui/main.go`).
+- **Inside**: Screen models (welcome, dashboard, browse, plan, import, index, wizard, openvault) and app-level routing (`launch.go`). The `svalbard` binary in host/cli is the only entry point.
 - **Outside**: Shared TUI primitives live in `lib/tui/` (ShellLayout, NavList, DetailPane, KeyMap, Theme). Business logic is injected via `DashboardDeps` callbacks — the TUI never touches storage or networking directly.
 
 ## Public Interfaces
