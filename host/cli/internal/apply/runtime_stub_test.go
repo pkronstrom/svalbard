@@ -5,12 +5,15 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/pkronstrom/svalbard/host/cli/internal/downloader"
 	"github.com/pkronstrom/svalbard/host/cli/internal/toolkit"
 )
 
 // TestMain gives every apply in this package stub drive runtimes, instead of
-// compiling the real one for four platforms each time (minutes on CI).
+// compiling the real one for four platforms each time (minutes on CI). A
+// failed download fails at once, as the tests that make one fail expect.
 func TestMain(m *testing.M) {
+	downloader.RetryDelays = nil
 	dir, err := os.MkdirTemp("", "svalbard-runtime-stub-")
 	if err != nil {
 		panic(err)

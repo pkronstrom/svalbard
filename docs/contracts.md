@@ -40,6 +40,11 @@ here. Read the section for the area you touch before planning a change to it.
 - **Program archives unpack into `<archive>.unpacked/`**, and a bare `.gz` program into
   `<name>.gz.unpacked/`. Each tree belongs to its archive: it is removed, set aside and restored
   with it (`lib/bintree`).
+- **A download stopped by the network is tried again**: a server error, a dropped connection or
+  a stall is retried after 2, 10 and 30 s (`downloader.RetryDelays`), each attempt resuming the
+  partial file. A failed write to the drive, a cancel or a wrong checksum is not retried.
+- **An item made of several files reports progress as one**: its files add up, with no total
+  of their own, so the page measures them against the item's planned size.
 
 ## Document collections
 

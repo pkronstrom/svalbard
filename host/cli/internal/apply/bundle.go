@@ -38,6 +38,7 @@ func assembleBundle(ctx context.Context, root, id string, recipe catalog.Item, o
 	if err := os.RemoveAll(tree); err != nil {
 		return manifest.RealizedEntry{}, err
 	}
+	progress := newItemProgress(onProgress)
 	for _, source := range recipe.Bundle {
 		if source.URL == "" || source.SHA256 == "" {
 			return manifest.RealizedEntry{}, fmt.Errorf("%s: every bundle source needs a url and a sha256", id)
@@ -51,9 +52,10 @@ func assembleBundle(ctx context.Context, root, id string, recipe catalog.Item, o
 		if !isArchive(filename) && (source.Strip != "" || len(source.Files) > 0 || len(source.Include) > 0) {
 			return manifest.RealizedEntry{}, fmt.Errorf("%s: strip, files and include apply only to archives, not %s", id, filename)
 		}
-		if _, err := fetchFile(ctx, id, source.URL, downloaded, filename, source.SHA256, onProgress); err != nil {
+		if _, err := fetchFile(ctx, id, source.URL, downloaded, filename, source.SHA256, progress.file); err != nil {
 			return manifest.RealizedEntry{}, err
 		}
+		progress.done()
 		if !isArchive(filename) {
 			if err := os.MkdirAll(filepath.Join(tree, dest), 0o755); err != nil {
 				return manifest.RealizedEntry{}, err

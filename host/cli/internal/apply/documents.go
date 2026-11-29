@@ -91,16 +91,19 @@ func assembleDocuments(ctx context.Context, root, id string, recipe catalog.Item
 	}
 
 	staging := filepath.Join(root, ".staging", "documents", id)
+	progress := newItemProgress(onProgress)
 	for _, doc := range pending {
 		var entry manifest.RealizedEntry
 		err := ctx.Err()
 		if err == nil {
-			entry, err = fetchDocument(ctx, root, id, recipe, dir, staging, doc, onProgress)
+			entry, err = fetchDocument(ctx, root, id, recipe, dir, staging, doc, progress.file)
 		}
 		if err == nil {
+			progress.done()
 			entries = append(entries, entry)
 			continue
 		}
+		progress.failed()
 		if ctx.Err() == nil {
 			errs = append(errs, fmt.Errorf("%s: %w", doc.Origin(), err))
 		}

@@ -288,7 +288,7 @@ func stepExec(ctx context.Context, root, workdir, tool string, args []string, do
 	var buf bytes.Buffer
 	cmd.Stderr = &buf
 	cmd.Stdout = &buf
-	if err := cmd.Run(); err != nil {
+	if err := RunDocker(cmd); err != nil {
 		slog.Warn("docker exec failed", "tool", tool, "image", image, "output", tailOf(buf.String(), 2000))
 		return fmt.Errorf("%w\n%s", err, tailOf(buf.String(), 500))
 	}

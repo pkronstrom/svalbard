@@ -184,7 +184,7 @@ export function renderOps() {
               : r.state === "finishing" ? el("span", { class: "desc" }, "Writing it to the vault, then checking it") : null),
           el("span", { class: "state-word" }, r.replace && r.state === "waiting" ? "Update waiting" : STATE_TEXT[r.state]),
           el("div", { class: "bar small", role: "progressbar", "aria-label": item.Label || r.id, "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": Math.round(p) }, el("span", { style: `width:${p}%` })),
-          el("span", { class: "num" }, r.state === "done" || !r.got ? bytes(r.total) : bytes(r.got) + " / " + bytes(r.total)));
+          el("span", { class: "num" }, r.state === "done" || !r.got ? bytes(r.total) : r.total ? bytes(r.got) + " / " + bytes(r.total) : bytes(r.got)));
       })) : null,
       (job.removing || []).length ? el("p", { class: "note" }, "Also removing " + job.removing.map((r) => (app.catalog.Items[r.id] || {}).Label || r.id).join(", ") + ".") : null,
       job.log.length ? el("details", { class: "log", open: !!app.ui.logOpen, ontoggle: (e) => { app.ui.logOpen = e.target.open; } },

@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"os/exec"
 	"strings"
@@ -55,7 +56,7 @@ func executeToolCommand(ctx context.Context, root, workdir, image, tool string, 
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
-	if err := cmd.Run(); err != nil {
+	if err := RunDocker(cmd); err != nil {
 		return stdout.String(), fmt.Errorf("%s: %w\n%s", tool, err, tailOf(stderr.String(), 500))
 	}
 	return strings.TrimSpace(stdout.String()), nil
@@ -79,6 +80,18 @@ func DockerRun(ctx context.Context, args ...string) (*exec.Cmd, error) {
 	}
 	cmd.WaitDelay = 10 * time.Second
 	return cmd, nil
+}
+
+// RunDocker runs a command DockerRun made. A container that exited
+// successfully is done even when something the docker client started kept
+// its output open past WaitDelay: exec reports that as ErrWaitDelay, and the
+// container's own output had already arrived.
+func RunDocker(cmd *exec.Cmd) error {
+	err := cmd.Run()
+	if errors.Is(err, exec.ErrWaitDelay) && cmd.ProcessState != nil && cmd.ProcessState.Success() {
+		return nil
+	}
+	return err
 }
 
 func isIdentifier(name string) bool {

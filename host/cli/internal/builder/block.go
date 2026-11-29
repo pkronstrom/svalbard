@@ -48,7 +48,7 @@ func stepExecBlock(ctx context.Context, root, recipeWorkdir string, procedure Pr
 	var buffer bytes.Buffer
 	cmd.Stdout = &buffer
 	cmd.Stderr = &buffer
-	if err := cmd.Run(); err != nil {
+	if err := RunDocker(cmd); err != nil {
 		slog.Warn("tool block failed", "tool", procedure.Tool, "image", image, "output", tailOf(buffer.String(), 2000))
 		return fmt.Errorf("%w\n%s", err, tailOf(buffer.String(), 500))
 	}

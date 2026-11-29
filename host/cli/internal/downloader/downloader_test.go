@@ -1,6 +1,7 @@
 package downloader
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -11,6 +12,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -689,9 +691,9 @@ func TestCancelledSafe416ValidationRetainsRecoverableBytes(t *testing.T) {
 // the download instead of holding apply forever; the part file stays for a
 // resumed retry.
 func TestDownloadAbortsAStalledBody(t *testing.T) {
-	previous := idleTimeout
-	idleTimeout = 200 * time.Millisecond
-	t.Cleanup(func() { idleTimeout = previous })
+	previous, delays := idleTimeout, RetryDelays
+	idleTimeout, RetryDelays = 200*time.Millisecond, nil // the stall itself, not the retries
+	t.Cleanup(func() { idleTimeout, RetryDelays = previous, delays })
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Length", "100000")
 		w.Header().Set("ETag", `"v1"`)
@@ -714,9 +716,9 @@ func TestDownloadAbortsAStalledBody(t *testing.T) {
 
 // A server that accepts the request and never answers ends the same way.
 func TestDownloadAbortsWhenNoHeadersArrive(t *testing.T) {
-	previous := idleTimeout
-	idleTimeout = 200 * time.Millisecond
-	t.Cleanup(func() { idleTimeout = previous })
+	previous, delays := idleTimeout, RetryDelays
+	idleTimeout, RetryDelays = 200*time.Millisecond, nil // the stall itself, not the retries
+	t.Cleanup(func() { idleTimeout, RetryDelays = previous, delays })
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		<-r.Context().Done()
 	}))
@@ -729,5 +731,47 @@ func TestDownloadAbortsWhenNoHeadersArrive(t *testing.T) {
 	var transfer registryTransferError
 	if !errors.As(err, &transfer) {
 		t.Fatalf("Download = %v, want it to stay a transfer error", err)
+	}
+}
+
+// A server error and a connection dropped partway are tried again, and the
+// second attempt resumes from the bytes already on disk.
+func TestDownloadTriesAgainAfterAServerErrorAndADroppedConnection(t *testing.T) {
+	delays := RetryDelays
+	RetryDelays = []time.Duration{time.Millisecond, time.Millisecond, time.Millisecond}
+	t.Cleanup(func() { RetryDelays = delays })
+	body := bytes.Repeat([]byte("svalbard"), 4096)
+	var requests, ranged int
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests++
+		w.Header().Set("ETag", `"v1"`)
+		switch {
+		case requests == 1:
+			http.Error(w, "busy", http.StatusInternalServerError)
+		case requests == 2:
+			// Half the body, then the connection goes away.
+			w.Header().Set("Content-Length", strconv.Itoa(len(body)))
+			_, _ = w.Write(body[:len(body)/2])
+			w.(http.Flusher).Flush()
+			conn, _, _ := w.(http.Hijacker).Hijack()
+			_ = conn.Close()
+		default:
+			if r.Header.Get("Range") != "" {
+				ranged++
+			}
+			http.ServeContent(w, r, "file.bin", time.Time{}, bytes.NewReader(body))
+		}
+	}))
+	defer server.Close()
+	dest := filepath.Join(t.TempDir(), "file.bin")
+	if _, err := Download(context.Background(), server.URL+"/file.bin", dest, ""); err != nil {
+		t.Fatalf("download after a server error and a dropped connection: %v", err)
+	}
+	got, err := os.ReadFile(dest)
+	if err != nil || !bytes.Equal(got, body) {
+		t.Fatalf("file differs from the served body (err %v)", err)
+	}
+	if requests != 3 || ranged != 1 {
+		t.Fatalf("requests = %d, ranged = %d; want the third to resume with a range", requests, ranged)
 	}
 }

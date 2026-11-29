@@ -372,3 +372,31 @@ func TestApplyJSLibWritesOneArchive(t *testing.T) {
 		t.Error("a second install wrote a different archive")
 	}
 }
+
+// A bundle reports progress for the whole item: the count only grows across
+// its files, and no report claims a total, so one finished file never looks
+// like the whole item finishing.
+func TestBundleReportsProgressForTheWholeItem(t *testing.T) {
+	first, second := strings.Repeat("a", 3000), strings.Repeat("b", 5000)
+	useMockHTTPResponses(t, map[string]string{"/one.pdf": first, "/two.pdf": second})
+	recipe := catalog.Item{ID: "manuals", Type: "app", Bundle: []catalog.BundleSource{
+		{URL: "http://example.test/one.pdf", SHA256: sha(first)},
+		{URL: "http://example.test/two.pdf", SHA256: sha(second)},
+	}}
+	var reports [][2]int64
+	if _, err := assembleBundle(context.Background(), t.TempDir(), recipe.ID, recipe, func(downloaded, total int64) {
+		reports = append(reports, [2]int64{downloaded, total})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	var last int64
+	for _, r := range reports {
+		if r[0] < last || r[1] != 0 {
+			t.Fatalf("reports %v: want a growing count and no total", reports)
+		}
+		last = r[0]
+	}
+	if last != int64(len(first)+len(second)) {
+		t.Fatalf("last report %d, want both files' %d bytes", last, len(first)+len(second))
+	}
+}

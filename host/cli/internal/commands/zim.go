@@ -198,7 +198,7 @@ func buildWithVideos(ctx context.Context, vaultRoot, sourceURL, name, quality st
 	}
 	var errBuf bytes.Buffer
 	cmd.Stderr = &errBuf
-	if err := cmd.Run(); err != nil {
+	if err := builder.RunDocker(cmd); err != nil {
 		return nil, fmt.Errorf("web-video build: %w\n%s", err, tailOf(errBuf.String(), 500))
 	}
 

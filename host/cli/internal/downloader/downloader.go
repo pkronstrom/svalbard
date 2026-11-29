@@ -79,8 +79,27 @@ type transferState struct {
 	Complete       bool   `json:"complete"`
 }
 
+// RetryDelays are the waits before trying a download again after a server
+// error, a dropped connection or a stall. Each attempt resumes the partial
+// file, so a long download is not lost to one bad moment.
+var RetryDelays = []time.Duration{2 * time.Second, 10 * time.Second, 30 * time.Second}
+
 func Download(ctx context.Context, url, destPath, expectedSHA256 string, onProgress ...ProgressFunc) (Result, error) {
 	result, err := downloadDirect(ctx, url, destPath, expectedSHA256, onProgress...)
+	// The PlatformIO registry has its own mirror for that instead.
+	for _, delay := range RetryDelays {
+		var transfer registryTransferError
+		if err == nil || isPlatformIORegistry(url) || ctx.Err() != nil || !errors.As(err, &transfer) {
+			break
+		}
+		slog.Info("download interrupted; trying again", "url", url, "after", delay, "error", err)
+		select {
+		case <-ctx.Done():
+			return Result{}, ctx.Err()
+		case <-time.After(delay):
+		}
+		result, err = downloadDirect(ctx, url, destPath, expectedSHA256, onProgress...)
+	}
 	if err == nil || !isPlatformIORegistry(url) {
 		return result, err
 	}
@@ -482,7 +501,8 @@ func streamToFile(ctx context.Context, f *os.File, r io.Reader, base, total int6
 			return nil
 		}
 		if err != nil {
-			return fmt.Errorf("stream to file: %w", err)
+			// A read that failed is the connection's fault, not the drive's.
+			return registryTransferError{fmt.Errorf("stream to file: %w", err)}
 		}
 	}
 }
