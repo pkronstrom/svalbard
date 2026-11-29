@@ -563,6 +563,11 @@ func (s updateSwap) run(root, id string, job func() downloadResult) downloadResu
 			if err == nil {
 				err = os.RemoveAll(path)
 			}
+			if err == nil {
+				if err = os.Remove(path + ".download.json"); os.IsNotExist(err) {
+					err = nil
+				}
+			}
 		} else {
 			// The old release's unpacked tree would be found before the new
 			// archive's, so it goes aside with its archive and comes back

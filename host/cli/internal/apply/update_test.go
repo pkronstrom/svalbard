@@ -194,3 +194,19 @@ func TestRemovalIsReportedAsRemovingAndLeavesNoDownloadRecord(t *testing.T) {
 		t.Fatalf("removal left %v behind", left)
 	}
 }
+
+// An update that deletes the installed copy first (--replace, or a computer
+// taken off the vault) deletes its download record with it.
+func TestReplaceUpdateLeavesNoOldDownloadRecord(t *testing.T) {
+	root, m := installV1(t, "")
+	useMockHTTPResponses(t, map[string]string{"/v2.zim": "version two"})
+	plan := planner.Plan{ToUpdate: []string{"item"}, Replace: true}
+	if err := Run(context.Background(), root, &m, plan, zimCatalog(t, "http://example.test/v2.zim", "")); err != nil {
+		t.Fatal(err)
+	}
+	for _, old := range []string{"v1.zim", "v1.zim.download.json"} {
+		if _, err := os.Stat(filepath.Join(root, "zim", old)); !os.IsNotExist(err) {
+			t.Errorf("old %s still present: %v", old, err)
+		}
+	}
+}
