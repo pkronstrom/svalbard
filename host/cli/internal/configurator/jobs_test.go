@@ -631,7 +631,9 @@ func TestSyncChecksANewTargetsDisk(t *testing.T) {
 	old := inspectFS
 	inspectFS = func(path string) (volumes.Info, error) {
 		info, err := old(path)
-		info.MountPoint = "/" // unplugged: the path falls through to the boot disk
+		// Unplugged: the path falls through to another disk. A mount point
+		// no disk has, since on a Linux runner the test's folder is on /.
+		info.MountPoint = "/unplugged-target"
 		return info, err
 	}
 	t.Cleanup(func() { inspectFS = old })

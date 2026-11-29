@@ -50,7 +50,9 @@ func fakeUV(t *testing.T, unavailable map[string]bool) *[][]string {
 	var calls [][]string
 	previous := runToolCommand
 	runToolCommand = func(_ context.Context, _ string, _ string, _ string, tool string, args []string) (string, error) {
-		if tool != "python3" || len(args) != 4 {
+		// The unpack step takes a fifth argument, the uid:gid to hand files
+		// to, where the container runs as root (Linux).
+		if tool != "python3" || len(args) != 4 && !(len(args) == 5 && args[1] == containerUnpackScript) {
 			t.Fatalf("unexpected tool call %s %v", tool, args)
 		}
 		switch args[1] {
