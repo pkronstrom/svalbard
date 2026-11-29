@@ -50,13 +50,15 @@ setup('apply the fixture vault', async () => {
       fs.cpSync(path.join(sharedVault, file), path.join(fixtureVault, file), { recursive: true });
     }
     // The shared vault's realized entries, verbatim, mark them installed.
-    const manifest = fs.readFileSync(manifestPath, 'utf8');
+    // A vault nothing is installed on yet holds an empty list.
+    const manifest = fs.readFileSync(manifestPath, 'utf8').replace('\n    entries: []\n', '\n    entries:\n');
     if (!manifest.includes('\n    entries:\n')) throw new Error('unexpected manifest layout');
     fs.writeFileSync(manifestPath, manifest.replace('\n    entries:\n', '\n    entries:\n' + missing.map((id) => realizedEntry(shared, id)).join('')));
   }
 
   // The mock AI: llama-server where the drive looks for it, and one model.
   const bin = path.join(fixtureVault, 'bin', hostPlatform(), 'llama-server');
+  fs.mkdirSync(path.dirname(bin), { recursive: true });
   fs.copyFileSync(fileURLToPath(new URL('fixtures/mock-llama-server.py', import.meta.url)), bin);
   fs.chmodSync(bin, 0o755);
   // The model is imported, as a person adds their own, so the menu offers

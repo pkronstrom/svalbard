@@ -50,7 +50,7 @@ func (d *dashboard) archiveContent(w http.ResponseWriter, r *http.Request) {
 	d.mu.Lock()
 	j := d.jobs[key]
 	var base string
-	if spec := d.specs[key]; spec.name == "browse" && spec.target != "" && j != nil && j.Status == "running" && len(j.Links) > 0 {
+	if spec := d.list().specs[key]; spec.name == "browse" && spec.target != "" && j != nil && j.Status == "running" && len(j.Links) > 0 {
 		base = j.Links[0].URL
 	}
 	d.mu.Unlock()

@@ -27,6 +27,8 @@ type inventory struct {
 	HasSearch bool    `json:"hasSearch"`
 	// HasMaps puts Maps in the rail: the drive lists map layers.
 	HasMaps bool `json:"hasMaps"`
+	// Generation counts rebuilds, so the page knows when to fetch it again.
+	Generation int `json:"generation"`
 }
 
 type group struct {
@@ -83,14 +85,20 @@ type savedPage struct {
 }
 
 func buildInventory(root string, cfg config.RuntimeConfig) (inventory, map[string]serviceSpec) {
+	return buildInventoryKeyed(root, cfg, map[serviceSpec]string{})
+}
+
+// buildInventoryKeyed builds the inventory, reusing a service's key from keys
+// and adding new ones there, so a rebuild never moves a key to another service.
+func buildInventoryKeyed(root string, cfg config.RuntimeConfig, keys map[serviceSpec]string) (inventory, map[string]serviceSpec) {
 	inv := inventory{
 		Drive: filepath.Base(root), Preset: cfg.Preset,
 		Groups: []group{},
 	}
 	services := make(map[string]serviceSpec)
-	keys := make(map[serviceSpec]string)
 	keyFor := func(spec serviceSpec) string {
 		if key := keys[spec]; key != "" {
+			services[key] = spec
 			return key
 		}
 		key := strconv.Itoa(len(keys) + 1)

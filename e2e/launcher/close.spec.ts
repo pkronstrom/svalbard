@@ -1,6 +1,7 @@
-// Preparing the drive for removal and closing the dashboard from the Service
-// Register: services stop, the server and its control socket go away, and
-// the next launch starts a fresh one.
+// Closing the atlas: Close Svalbard in the spine, and preparing the drive
+// for removal then closing the dashboard from the Service Register. Either
+// way services stop, the server and its control socket go away, and the
+// next launch starts a fresh one.
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { running } from '../support/handoff';
@@ -43,4 +44,12 @@ test('prepare for removal, then close the dashboard', async ({ page }) => {
   // The next launch starts a new server, not draining.
   const next = launch();
   expect((await registry(next)).draining).toBe(false);
+});
+
+test('Close Svalbard in the spine stops the atlas', async ({ page }) => {
+  await open(page);
+  expect(await running(socket())).toBe(true);
+  await page.getByRole('button', { name: 'Close Svalbard' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Svalbard is closed' })).toBeVisible();
+  await expect.poll(() => running(socket()), { timeout: 10_000 }).toBe(false);
 });

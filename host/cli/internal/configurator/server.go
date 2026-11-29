@@ -22,6 +22,9 @@ type Server struct {
 	jobs   *Runner
 	// redeem serves the launcher's browser handoff; nil without a launcher.
 	redeem http.HandlerFunc
+	// quit stops the server, from the page's Close; nil when nothing
+	// started it as a launcher, as in tests.
+	quit   func()
 	latest latestRelease
 }
 

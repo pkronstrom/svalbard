@@ -60,7 +60,7 @@ func installedPreviewFiles(inv inventory) map[string]bool {
 
 func (d *dashboard) servePreview(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("file")
-	if !d.previews[name] {
+	if !d.list().previews[name] {
 		http.NotFound(w, r)
 		return
 	}

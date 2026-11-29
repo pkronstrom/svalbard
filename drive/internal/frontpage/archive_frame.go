@@ -35,7 +35,7 @@ func (d *dashboard) activeArchiveRoot(book string) *url.URL {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	for key, j := range d.jobs {
-		if d.specs[key].name != "browse" || j.Status != "running" || len(j.Links) == 0 {
+		if d.list().specs[key].name != "browse" || j.Status != "running" || len(j.Links) == 0 {
 			continue
 		}
 		u, err := url.Parse(j.Links[0].URL)

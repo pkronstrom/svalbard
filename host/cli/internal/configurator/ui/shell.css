@@ -25,6 +25,7 @@
 .spine .jobs { position: relative; margin-top: 10px; }
 .spine .jobs .count { position: absolute; top: 2px; right: 0; min-width: 15px; padding: 1px 3px; background: var(--canvas); color: var(--spine); font: var(--caption)/1.25 var(--mono); }
 .spine .menu { display: none; }
+.spine .close-room { margin-bottom: 10px; }
 .spine-title {
   margin: auto 0 26px;
   writing-mode: vertical-rl;

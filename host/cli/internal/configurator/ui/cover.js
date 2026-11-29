@@ -1,7 +1,7 @@
 // The cover: the Assembly Room's welcome. Two ways in, recent vaults and
 // detected storage, and the standard editions as a mountain range. Nothing
 // here writes to a drive.
-import { app, el, icon, gb, api, fail, go, banner, shell, loadCatalog, plural, presetOf, render, tilde } from "/app.js";
+import { app, el, icon, gb, api, fail, go, banner, shell, loadCatalog, plural, presetOf, render, tilde, closeButton, closeRoom } from "/app.js";
 import { editionsPlate } from "/plate.js";
 import { pickFolder } from "/picker.js";
 
@@ -122,7 +122,7 @@ export async function renderCover() {
   const nodes = [
     el("aside", { class: "spine", "aria-label": "Svalbard" },
       el("a", { class: "emblem", href: "#/", "aria-label": "Home: the Assembly Room" }, el("img", { src: "/atlas/survey.svg", alt: "" })),
-      el("span", { class: "spine-title" }, "Svalbard · Provisioner")),
+      el("span", { class: "spine-title" }, "Svalbard · Provisioner"), closeButton()),
     el("main", { class: "main cover", id: "main", tabindex: "-1" },
       el("div", { id: "banner", hidden: true }),
       el("header", { class: "cover-running" }, el("span", {}, "Archivum Svalbardense — Vol. II"), el("span", {}, "Tab. 00")),
@@ -152,7 +152,8 @@ export async function renderCover() {
             el("a", { class: "link", href: "#", onclick: (e) => { e.preventDefault(); createDraft({ step: "edition" }); } }, "Compare the editions", icon("arrow"))))),
       el("footer", { class: "cover-foot" },
         el("span", { class: "italic" }, "A tool for building and preserving your offline archive."),
-        el("span", { class: "meta" }, plural((app.state.vaults || []).length, "vault") + " connected · ", versionLine()))),
+        el("span", { class: "meta" }, plural((app.state.vaults || []).length, "vault") + " connected · ", versionLine(), " · ",
+          el("button", { class: "link", type: "button", onclick: () => closeRoom() }, "Close the Assembly Room")))),
   ];
   return { indexed: false, nodes };
 }

@@ -46,7 +46,7 @@ func datasetGroup(folder string, metadata mcp.DriveMetadata) group {
 
 func (d *dashboard) dataset(w http.ResponseWriter, r *http.Request) {
 	id := r.URL.Query().Get("id")
-	for _, g := range d.inv.Groups {
+	for _, g := range d.list().inv.Groups {
 		for _, e := range g.Items {
 			if e.ID != id || e.Kind != "dataset" {
 				continue

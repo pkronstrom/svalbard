@@ -158,6 +158,7 @@ select { font: var(--label) var(--mono); }
 .work-tab:focus-visible .tab-label { visibility: visible; }
 @media (hover: hover) { .work-tab:hover .tab-label { visibility: visible; } }
 #services-nav { margin-top: auto; }
+#close-atlas { margin-bottom: 8px; }
 #rail-count { position: absolute; top: 1px; right: 0; min-width: 15px; padding: 1px 3px; background: var(--canvas); color: var(--spine); font: var(--caption)/1.25 var(--mono); text-align: center; }
 .spine-title {
   margin: 12px 0 30px;
@@ -211,6 +212,8 @@ select { font: var(--label) var(--mono); }
 .all-collections:hover { color: var(--accent); }
 .margin-foot { display: grid; gap: 6px; padding-top: 9px; border-top: 1px solid var(--rule); font: var(--label) var(--mono); }
 #service-summary { width: fit-content; color: var(--accent); }
+body.closed { display: block; }
+.closed-notice { max-width: 38rem; margin: 18vh auto 0; padding: 0 24px; }
 .local { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); }
 .local i { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
 .local.offline i { background: var(--error); }

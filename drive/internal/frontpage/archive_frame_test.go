@@ -29,7 +29,8 @@ func TestArchiveFrameServesOnlyActiveArchiveAndReader(t *testing.T) {
 	})
 	upstream := httptest.NewServer(mux)
 	defer upstream.Close()
-	d := dashboard{jobs: map[string]*job{"guide": {state: state{Status: "running", Links: []link{{URL: upstream.URL + "/viewer#book"}}}}}, specs: map[string]serviceSpec{"guide": {name: "browse"}}}
+	d := dashboard{jobs: map[string]*job{"guide": {state: state{Status: "running", Links: []link{{URL: upstream.URL + "/viewer#book"}}}}}}
+	d.listing.Store(&listing{specs: map[string]serviceSpec{"guide": {name: "browse"}}})
 	handler := d.archiveFrameHandler("http://127.0.0.1:4321")
 	get := func(p, byteRange string) *httptest.ResponseRecorder {
 		t.Helper()

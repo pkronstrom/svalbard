@@ -200,6 +200,11 @@ test.describe.serial('a vault\'s settings, and failures', () => {
       await expect(other.getByRole('alert')).toContainText('a job is running here; wait for it or cancel it');
       await other.close();
 
+      // Closing the Assembly Room says the download would stop, and waits.
+      await page.locator('.spine').getByRole('button', { name: 'Close the Assembly Room' }).click();
+      await expect(page.getByRole('alert')).toContainText('Work is still running');
+      await expect(page.getByRole('button', { name: 'Close anyway' })).toBeVisible();
+
       await page.getByRole('button', { name: 'Stop' }).click();
       await expect(page.getByRole('heading', { level: 1, name: 'Stopped' })).toBeVisible();
     } finally {

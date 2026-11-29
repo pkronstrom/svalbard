@@ -264,7 +264,7 @@ func (r *Runner) CancelAll() int {
 	return len(running)
 }
 
-// Summary is one line on the running work, for the tray.
+// Summary is one line on the running work, for the warning before Close.
 func (r *Runner) Summary() string {
 	r.mu.Lock()
 	defer r.mu.Unlock()

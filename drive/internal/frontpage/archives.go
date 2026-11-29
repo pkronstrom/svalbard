@@ -64,7 +64,7 @@ func (d *dashboard) readyURL(ctx context.Context, key string) (*url.URL, error) 
 			d.mu.Unlock()
 			return nil, fmt.Errorf("drive is preparing for removal")
 		}
-		j = d.launchLocked(key, d.specs[key], "")
+		j = d.launchLocked(key, d.list().specs[key], "")
 		stopping := j.Status == "stopping"
 		d.mu.Unlock()
 		if !stopping {
@@ -101,7 +101,7 @@ func (d *dashboard) readyURL(ctx context.Context, key string) (*url.URL, error) 
 
 func (d *dashboard) searchArchive(w http.ResponseWriter, r *http.Request) {
 	key := r.PathValue("key")
-	spec, ok := d.specs[key]
+	spec, ok := d.list().specs[key]
 	if !ok || spec.name != "browse" || spec.target == "" {
 		http.NotFound(w, r)
 		return

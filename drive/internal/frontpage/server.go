@@ -17,6 +17,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/pkronstrom/svalbard/drive/internal/browse"
@@ -29,15 +30,17 @@ import (
 )
 
 type dashboard struct {
-	ui        fs.FS
-	desktop   *desktopSession
-	ctx       context.Context
-	root      string
-	port      int
-	inv       inventory
-	specs     map[string]serviceSpec
-	previews  map[string]bool
-	archives  map[string]string // installed ZIM filename to its dashboard service key
+	ui      fs.FS
+	desktop *desktopSession
+	ctx     context.Context
+	root    string
+	port    int
+	// close ends the dashboard and its services, from the page's Close.
+	close context.CancelFunc
+	// listing is swapped whole when the drive's metadata changes.
+	listing   atomic.Pointer[listing]
+	listingMu sync.Mutex
+	mapsView  bool
 	kiwix     *browse.Library
 	mu        sync.Mutex
 	readingMu sync.Mutex
@@ -47,20 +50,19 @@ type dashboard struct {
 	places     *places.Searcher
 	placesOnce sync.Once
 	// routing loads the routing graphs on the first route.
-	routing        *routing.Service
-	routingOnce    sync.Once
-	jobs           map[string]*job
-	workers        sync.WaitGroup
-	wiki           wikiService
-	settingsMu     sync.Mutex
-	lifecycleMu    sync.Mutex
-	draining       bool
-	prepared       bool
-	terminals      int
-	resourceLabels map[string][]string
-	terminalKey    string
-	searchMu       sync.Mutex
-	search         *search.Session
+	routing     *routing.Service
+	routingOnce sync.Once
+	jobs        map[string]*job
+	workers     sync.WaitGroup
+	wiki        wikiService
+	settingsMu  sync.Mutex
+	lifecycleMu sync.Mutex
+	draining    bool
+	prepared    bool
+	terminals   int
+	terminalKey string
+	searchMu    sync.Mutex
+	search      *search.Session
 }
 
 type link struct {
@@ -112,31 +114,15 @@ func runDashboard(ctx context.Context, out io.Writer, root string, cfg config.Ru
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
-	inv, specs := buildInventory(root, cfg)
-	if _, err := fs.Stat(archive, "maps.js"); err != nil {
-		withoutMapsView(&inv)
-	}
+	_, mapsErr := fs.Stat(archive, "maps.js")
 	d := &dashboard{
 		ui: archive, desktop: desktop, ctx: ctx, root: root, port: listener.Addr().(*net.TCPAddr).Port,
-		inv: inv, specs: specs, previews: installedPreviewFiles(inv), jobs: make(map[string]*job),
-		archives: make(map[string]string), kiwix: browse.NewLibrary(root), terminalKey: rand.Text(),
+		jobs: make(map[string]*job), mapsView: mapsErr == nil, close: cancel,
+		kiwix: browse.NewLibrary(root), terminalKey: rand.Text(),
 	}
-	d.resourceLabels = map[string][]string{}
-	for _, group := range inv.Groups {
-		for _, item := range group.Items {
-			if item.Service != "" {
-				d.resourceLabels[item.Service] = appendUnique(d.resourceLabels[item.Service], item.Label)
-			}
-		}
-	}
-	for key, spec := range specs {
-		if spec.name == "browse" && spec.target != "" {
-			d.archives[spec.target] = key
-		}
-	}
-	if inv.HasSearch {
-		d.specs["search-documents"] = serviceSpec{name: "documents", target: "."}
-	}
+	// The stamp is taken first, so a change made while building is seen next time.
+	stamp := metadataStamp(root)
+	d.listing.Store(newListing(root, cfg, d.mapsView, map[serviceSpec]string{}, stamp))
 	host := listener.Addr().String()
 	server := &http.Server{
 		Handler: d.handler(host), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second,
@@ -193,7 +179,7 @@ func (d *dashboard) handler(host string) http.Handler {
 		mux.HandleFunc("POST /browser-launch", d.desktop.Redeem)
 	}
 	mux.HandleFunc("GET /api/inventory", func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(w, d.inv)
+		writeJSON(w, d.refreshListing().inv)
 	})
 	mux.HandleFunc("GET /api/workspace", func(w http.ResponseWriter, _ *http.Request) {
 		pages, err := savedPages(d.root)
@@ -215,6 +201,7 @@ func (d *dashboard) handler(host string) http.Handler {
 	mux.HandleFunc("GET /api/services", d.states)
 	mux.HandleFunc("GET /api/registry", d.registry)
 	mux.HandleFunc("POST /api/lifecycle", d.lifecycle)
+	mux.HandleFunc("POST /api/quit", d.quit)
 	mux.HandleFunc("POST /api/drive-users", d.inspectDriveUsers)
 	mux.HandleFunc("POST /api/services/{key}", d.start)
 	mux.HandleFunc("POST /api/services/{key}/stop", d.stop)
@@ -273,6 +260,14 @@ func (d *dashboard) handler(host string) http.Handler {
 	})
 }
 
+// quit closes the atlas from its page: the dashboard and every service it
+// started stop, as with ./run launch stop.
+func (d *dashboard) quit(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, map[string]bool{"closing": true})
+	// Shutdown waits for this reply to finish.
+	d.close()
+}
+
 func (d *dashboard) states(w http.ResponseWriter, _ *http.Request) {
 	d.mu.Lock()
 	states := make(map[string]state, len(d.jobs))
@@ -285,7 +280,7 @@ func (d *dashboard) states(w http.ResponseWriter, _ *http.Request) {
 
 func (d *dashboard) start(w http.ResponseWriter, r *http.Request) {
 	key := r.PathValue("key")
-	spec, ok := d.specs[key]
+	spec, ok := d.list().specs[key]
 	if !ok {
 		http.NotFound(w, r)
 		return
@@ -297,7 +292,7 @@ func (d *dashboard) start(w http.ResponseWriter, r *http.Request) {
 	if input.Model != "" {
 		valid := false
 		if spec.name == "open-webui" {
-			for _, model := range d.inv.Models {
+			for _, model := range d.list().inv.Models {
 				if model.File == input.Model {
 					valid = true
 					break
@@ -388,7 +383,7 @@ func (d *dashboard) runJob(ctx context.Context, j *job, spec serviceSpec, model 
 
 func (d *dashboard) stop(w http.ResponseWriter, r *http.Request) {
 	key := r.PathValue("key")
-	if _, ok := d.specs[key]; !ok {
+	if _, ok := d.list().specs[key]; !ok {
 		http.NotFound(w, r)
 		return
 	}
@@ -406,7 +401,7 @@ func (d *dashboard) stop(w http.ResponseWriter, r *http.Request) {
 }
 
 func (d *dashboard) withSearch(w http.ResponseWriter, r *http.Request, fn func(*search.Session) error) {
-	if !d.inv.HasSearch {
+	if !d.list().inv.HasSearch {
 		http.NotFound(w, r)
 		return
 	}
@@ -496,7 +491,7 @@ func (d *dashboard) readResult(w http.ResponseWriter, r *http.Request) {
 			Service string `json:"service,omitempty"`
 		}{link{Label: "Open result", URL: address}, service})
 	}
-	if key := d.archives[search.ArchiveSource(input.Source)]; key != "" {
+	if key := d.list().archives[search.ArchiveSource(input.Source)]; key != "" {
 		address, err := d.archiveResultURL(r.Context(), key, result)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusServiceUnavailable)
@@ -507,13 +502,13 @@ func (d *dashboard) readResult(w http.ResponseWriter, r *http.Request) {
 	}
 	if rel, ok := strings.CutPrefix(input.Source, "books/"); ok && fs.ValidPath(rel) && engine.IsDocumentFile(rel) {
 		key := "search-documents"
-		for id, spec := range d.specs {
+		for id, spec := range d.list().specs {
 			if spec.name == "documents" && spec.target == rel {
 				key = id
 				break
 			}
 		}
-		if _, ok := d.specs[key]; !ok {
+		if _, ok := d.list().specs[key]; !ok {
 			http.NotFound(w, r)
 			return
 		}

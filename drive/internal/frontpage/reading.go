@@ -26,7 +26,7 @@ type readingPosition struct {
 }
 
 func (d *dashboard) hasBook(source string) bool {
-	for _, g := range d.inv.Groups {
+	for _, g := range d.list().inv.Groups {
 		for _, e := range g.Items {
 			if e.Source == source && e.Icon == "documents" {
 				return true

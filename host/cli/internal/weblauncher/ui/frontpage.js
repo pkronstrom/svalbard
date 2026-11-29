@@ -40,6 +40,7 @@ let model = "";
 let launchPath = "";
 let route = "";
 let polling = false;
+let closed = false;
 let pollTimer;
 let searchRead = 0;
 let articleService = "";
@@ -441,14 +442,45 @@ function schedulePoll(delay) {
   if (!document.hidden) pollTimer = setTimeout(poll, delay);
 }
 
+// reloadInventory lists what an update added to or removed from the drive
+// while the atlas was open; the page being read stays as it is.
+async function reloadInventory() {
+  const data = await request("/api/inventory");
+  entries.clear();
+  legacyRoutes.clear();
+  buildNavigation(data);
+  await refreshPages();
+}
+
+// closeAtlas stops the atlas and every service it started, then says so.
+async function closeAtlas() {
+  const button = byId("close-atlas");
+  button.disabled = true;
+  try {
+    await request("/api/quit", {});
+  } catch (error) {
+    button.disabled = false;
+    button.querySelector(".tab-label").textContent = "Could not close: " + error.message;
+    return;
+  }
+  closed = true;
+  clearTimeout(pollTimer);
+  const notice = node("main", "closed-notice");
+  notice.append(node("h1", "", "Svalbard is closed"), node("p", "", "Its readers and services have stopped. You can close this tab; open Svalbard from the drive again to come back."));
+  document.body.className = "closed";
+  document.body.replaceChildren(notice);
+}
+
 async function poll() {
-  if (polling || document.hidden) return;
+  if (polling || closed || document.hidden) return;
   polling = true;
   const connection = byId("connection");
   const previouslyUnknown=serviceUnknown;
   try {
     registry = await request("/api/registry");
     serviceUnknown = false;
+    // A failed reload is tried again on the next poll.
+    if (registry.inventory !== inventory.generation) await reloadInventory().catch(() => {});
     for (const [key, state] of Object.entries(registry.jobs)) showState(key, state);
     connection.classList.remove("offline");
     connection.lastElementChild.textContent = "Local session";
@@ -1023,6 +1055,7 @@ byId("overview-filter").addEventListener("input", syncCatalogueURL);
 byId("overview-type").addEventListener("change", syncCatalogueURL);
 byId("overview-order").addEventListener("change", syncCatalogueURL);
 byId("refresh").addEventListener("click", refreshPages);
+byId("close-atlas").addEventListener("click", closeAtlas);
 byId("back-to-search").addEventListener("click",leaveArticle);
 byId("search-form").addEventListener("submit", event => {
   event.preventDefault();

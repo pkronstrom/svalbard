@@ -111,8 +111,24 @@ export function fail(error) {
 function sessionEnded() {
   $("#app").className = "ended";
   $("#app").replaceChildren(el("main", { class: "main", id: "main" }, el("div", { class: "page" },
-    el("div", { class: "page-head" }, el("h1", {}, "This session has ended"),
-      el("p", {}, "Run svalbard launch in a terminal to open the Assembly Room again.")))));
+    el("div", { class: "page-head" }, el("h1", {}, app.closed ? "The Assembly Room is closed" : "This session has ended"),
+      el("p", {}, (app.closed ? "You can close this tab. " : "") + "Run svalbard launch in a terminal to open the Assembly Room again.")))));
+}
+
+// closeRoom stops the Assembly Room. Running work stops with it, so the page
+// says so first and closes only when asked again.
+export async function closeRoom(force = false) {
+  try {
+    await api("POST", "/api/quit", { force });
+  } catch (error) {
+    if (error.status === 409 && error.body && error.body.running) {
+      return banner(error.message + " Closing stops it. What has finished is kept, and a download carries on from where it stopped next time.", "error",
+        el("button", { class: "ghost", type: "button", onclick: () => closeRoom(true) }, "Close anyway"));
+    }
+    return fail(error);
+  }
+  app.closed = true;
+  sessionEnded();
 }
 
 // ── Drafts ───────────────────────────────────────────────────────────
@@ -445,7 +461,12 @@ function spine(indexed) {
     indexed ? el("button", { class: "menu", type: "button", "aria-label": "Show the vault's pages", onclick: () => $("#app").classList.toggle("drawer") }, icon("menu")) : null,
     app.job && app.job.root && app.draft ? el("a", { class: "jobs", href: "#/d/" + app.draft.id + "/ops", title: running ? "Work in progress" : "Latest work", "aria-label": "Operations" },
       icon("jobs"), el("span", { class: "count", hidden: !running }, "1")) : null,
-    el("span", { class: "spine-title" }, "Svalbard · Provisioner"));
+    el("span", { class: "spine-title" }, "Svalbard · Provisioner"),
+    closeButton());
+}
+
+export function closeButton() {
+  return el("button", { class: "close-room", type: "button", title: "Close the Assembly Room", "aria-label": "Close the Assembly Room", onclick: () => closeRoom() }, icon("power"));
 }
 
 // draftIndex is the index column for the shown draft: its identity, its

@@ -29,6 +29,7 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/vault/atlas", s.atlas)
 	mux.HandleFunc("POST /api/vault/label", s.setLabel)
 	mux.HandleFunc("POST /api/vault/reveal", s.reveal)
+	mux.HandleFunc("POST /api/quit", s.close)
 	mux.HandleFunc("POST /api/pick-file", s.pickFile)
 	mux.HandleFunc("GET /api/vaults/ready", s.ready)
 	mux.HandleFunc("POST /api/vaults/eject", s.eject)
@@ -165,6 +166,26 @@ func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, 200, map[string]any{"volumes": vols, "vaults": vaults, "recents": recents, "drafts": drafts, "host_platform": bintree.Platform(),
 		"version": buildinfo.Version, "latest": s.latest.get(buildinfo.Version)})
+}
+
+// close stops the Assembly Room. Work still running stops with it, so that
+// is said first and needs the page to ask again with force.
+func (s *Server) close(w http.ResponseWriter, r *http.Request) {
+	var req struct{ Force bool }
+	if !readJSON(w, r, &req) {
+		return
+	}
+	if s.quit == nil {
+		writeError(w, errUnsupported)
+		return
+	}
+	if running := s.jobs.Summary(); running != "Nothing running" && !req.Force {
+		writeJSON(w, http.StatusConflict, map[string]any{"error": "Work is still running: " + running + ".", "running": running})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"closing": true})
+	// The server waits for this reply before it shuts down.
+	s.quit()
 }
 
 func (s *Server) catalog(w http.ResponseWriter, r *http.Request) {

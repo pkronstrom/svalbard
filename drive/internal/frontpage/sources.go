@@ -241,7 +241,7 @@ func frontMatter(r io.Reader) map[string]string {
 
 func (d *dashboard) serveSource(w http.ResponseWriter, r *http.Request) {
 	id, part := r.URL.Query().Get("id"), r.URL.Query().Get("view")
-	for _, g := range d.inv.Groups {
+	for _, g := range d.list().inv.Groups {
 		for _, e := range g.Items {
 			if e.ID != id {
 				continue
@@ -309,7 +309,7 @@ func readSource(folder string, p sourcePart) (string, bool, error) {
 }
 
 func (d *dashboard) download(w http.ResponseWriter, r *http.Request) {
-	for _, g := range d.inv.Groups {
+	for _, g := range d.list().inv.Groups {
 		for _, entry := range g.Items {
 			if entry.ID != r.URL.Query().Get("id") || entry.Download == "" {
 				continue

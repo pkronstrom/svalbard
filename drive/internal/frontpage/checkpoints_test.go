@@ -81,12 +81,14 @@ func TestServiceRegistryRestartDrainAndOwnership(t *testing.T) {
 	}
 }
 func TestLiveKiwixRecordsCountOneListener(t *testing.T) {
-	d := dashboard{ctx: context.Background(), jobs: map[string]*job{}, specs: map[string]serviceSpec{}, resourceLabels: map[string][]string{}}
+	d := dashboard{ctx: context.Background(), jobs: map[string]*job{}}
+	l := &listing{specs: map[string]serviceSpec{}, resourceLabels: map[string][]string{}}
 	for _, name := range []string{"first", "second"} {
 		d.jobs[name] = &job{state: state{Status: "running", Links: []link{{Label: "Open in Kiwix", URL: "http://localhost:44000/viewer#" + name}}}, pid: 27}
-		d.specs[name] = serviceSpec{name: "browse", target: name + ".zim"}
-		d.resourceLabels[name] = []string{name}
+		l.specs[name] = serviceSpec{name: "browse", target: name + ".zim"}
+		l.resourceLabels[name] = []string{name}
 	}
+	d.listing.Store(l)
 	v := d.registryLocked()
 	if len(v.Records) != 1 || len(v.Records[0].Keys) != 2 || len(v.Records[0].Resources) != 2 || v.Records[0].PID != 27 {
 		t.Fatal(v)

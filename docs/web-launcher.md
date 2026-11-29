@@ -33,6 +33,8 @@ Set `SVALBARD_NO_TRAY=1` before running a wrapper to open the browser by itself.
 
 ## Close or remove the launcher
 
+**Close Svalbard**, at the foot of the atlas's left bar, stops the atlas and every reader and service it started, and the tab says it is closed. Open Svalbard from the drive again to come back.
+
 In the Service Register, choose **Prepare for removal**. Read the reported processes and handles, close any remaining users of the drive, then choose **Close dashboard**. Use the operating system’s Eject command before unplugging the drive.
 
 From the vault folder, these commands provide terminal access.

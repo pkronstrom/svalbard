@@ -35,6 +35,9 @@ type registrySnapshot struct {
 	Version   string           `json:"version"`
 	Draining  bool             `json:"draining"`
 	Terminals int              `json:"terminals"`
+	// Inventory is the listing's generation; the page refetches the
+	// inventory when it moves.
+	Inventory int `json:"inventory"`
 }
 
 func appendUnique(dst []string, value string) []string {
@@ -47,11 +50,12 @@ func appendUnique(dst []string, value string) []string {
 // Called under d.mu. Only links published by a launcher can establish a
 // shared listener. Process authority always remains with the owning job.
 func (d *dashboard) registryLocked() registrySnapshot {
-	snapshot := registrySnapshot{Jobs: map[string]state{}, Records: []*serviceRecord{}, Draining: d.draining, Terminals: d.terminals}
+	list := d.list()
+	snapshot := registrySnapshot{Jobs: map[string]state{}, Records: []*serviceRecord{}, Draining: d.draining, Terminals: d.terminals, Inventory: list.inv.Generation}
 	groups := map[string]*serviceRecord{}
 	for key, j := range d.jobs {
 		snapshot.Jobs[key] = j.state
-		spec := d.specs[key]
+		spec := list.specs[key]
 		links := j.Links
 		if len(links) == 0 {
 			links = []link{{}}
@@ -92,10 +96,10 @@ func (d *dashboard) registryLocked() registrySnapshot {
 			record.Keys = appendUnique(record.Keys, key)
 			record.Endpoints = appendUnique(record.Endpoints, link.URL)
 			record.Inference = record.Inference || spec.name == "open-webui" || spec.name == "serve-all"
-			for _, label := range d.resourceLabels[key] {
+			for _, label := range list.resourceLabels[key] {
 				record.Resources = appendUnique(record.Resources, label)
 			}
-			if len(d.resourceLabels[key]) == 0 {
+			if len(list.resourceLabels[key]) == 0 {
 				record.Resources = appendUnique(record.Resources, name)
 			}
 			for _, event := range j.events {
@@ -126,6 +130,8 @@ func (d *dashboard) registryLocked() registrySnapshot {
 	return snapshot
 }
 func (d *dashboard) registry(w http.ResponseWriter, r *http.Request) {
+	// The page polls this, so it is where a changed drive is noticed.
+	d.refreshListing()
 	d.mu.Lock()
 	snapshot := d.registryLocked()
 	d.mu.Unlock()
@@ -229,7 +235,7 @@ func (d *dashboard) lifecycle(w http.ResponseWriter, r *http.Request) {
 				http.Error(w, "Service changed while restarting.", 409)
 				return
 			}
-			restarted = append(restarted, d.launchLocked(key, d.specs[key], j.model))
+			restarted = append(restarted, d.launchLocked(key, d.list().specs[key], j.model))
 		}
 		d.mu.Unlock()
 		for _, job := range restarted {

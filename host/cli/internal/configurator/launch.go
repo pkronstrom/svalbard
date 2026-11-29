@@ -101,11 +101,11 @@ func Serve(ctx context.Context) error {
 		return fmt.Errorf("%w; use svalbard launch", err)
 	}
 	defer inherited.Close()
-	return serve(ctx, inst, true, nil)
+	return serve(ctx, inst, nil)
 }
 
-// ServeForeground runs the server in this process, for a terminal: no tray,
-// the address printed to out, the page opened with open, and ctx (Ctrl-C)
+// ServeForeground runs the server in this process, for a terminal: the
+// address printed to out, the page opened with open, and ctx (Ctrl-C)
 // stopping it. Other svalbard launch calls find and reuse it meanwhile.
 func ServeForeground(ctx context.Context, out io.Writer, open func(string) error) error {
 	inst, err := instance()
@@ -121,7 +121,7 @@ func ServeForeground(ctx context.Context, out io.Writer, open func(string) error
 		return errors.New("the configurator is already running, in the background or in another terminal; open it with svalbard launch, or stop it with svalbard launch stop")
 	}
 	defer lock.Close()
-	return serve(ctx, inst, false, func(url string) {
+	return serve(ctx, inst, func(url string) {
 		fmt.Fprintln(out, "The Assembly Room is at "+url+" — press Ctrl-C to stop it.")
 		if open == nil {
 			return
@@ -136,9 +136,9 @@ func ServeForeground(ctx context.Context, out io.Writer, open func(string) error
 	})
 }
 
-// serve runs the server for inst, whose lock the caller holds, with the
-// tray when tray is set, calling ready once the page can be opened.
-func serve(ctx context.Context, inst launcher.Instance, tray bool, ready func(url string)) error {
+// serve runs the server for inst, whose lock the caller holds, calling
+// ready once the page can be opened.
+func serve(ctx context.Context, inst launcher.Instance, ready func(url string)) error {
 	deps, err := NewDeps()
 	if err != nil {
 		return err
@@ -161,6 +161,7 @@ func serve(ctx context.Context, inst launcher.Instance, tray bool, ready func(ur
 	go func() { served <- httpServer.Serve(listener) }()
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
+	srv.quit = cancel
 	url := "http://" + addr + "/"
 	if err := session.Ready(ctx, url, key, cancel); err != nil {
 		httpServer.Close()
@@ -181,8 +182,5 @@ func serve(ctx context.Context, inst launcher.Instance, tray bool, ready func(ur
 	if ready != nil {
 		go ready(url)
 	}
-	if !tray {
-		return run()
-	}
-	return trayOrWait(srv, inst, cancel, run)
+	return run()
 }

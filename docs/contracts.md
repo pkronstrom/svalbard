@@ -108,11 +108,22 @@ here. Read the section for the area you touch before planning a change to it.
   answers `POST /api/maps/route` and `./run route` on the smallest graph covering every point,
   reloads a graph whose file changed, refuses a newer version, and says in a sentence why a
   route cannot be found.
+- **An open atlas follows updates.** It lists what `.svalbard/actions.json`,
+  `.svalbard/recipes.json` and `manifest.yaml` describe, and rebuilds that list when one of
+  their sizes or times changes: it checks when the page polls `/api/registry` (every 10 s
+  while the tab is visible, at once when it becomes visible), and the page fetches the
+  inventory again when the registry's `inventory` generation moves. A rebuild keeps every
+  service key it handed out, so a running service keeps its key. The check is three stats
+  and writes nothing.
 - **A launch may name a route.** The control socket's `open <route>` takes one lowercase word
   (at most 16 letters); the redeemed page opens at `/#<route>`.
 - **One app server, one origin, per app.** `{item_url}` is the item's absolute URL, escaped as a
   query value, and valid only in a launch path's query. `{origin}` is filled by the drive
   (`apps.LaunchURL`, `appAddress` in `frontpage.js`), never by the host.
+- **Each page closes its own server.** A same-origin `POST /api/quit` stops the atlas with its
+  services, or the configurator; the configurator refuses while work runs unless the page asks
+  again with `force`, after saying the work would stop. `svalbard launch` and `./run launch`
+  start no menu bar icon; only the drive's click wrappers (Svalbard.app, the Linux wrapper) do.
 - **Launchers are found by their socket, never by PID or port.** One instance per vault directory
   (device and inode) for the atlas, one per user for the configurator, each with its lock, socket
   and log in a private directory under `/tmp` (`SVALBARD_LAUNCH_DIR` moves it).
