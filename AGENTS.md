@@ -1,6 +1,6 @@
 # Svalbard: agent instructions
 
-Svalbard builds portable offline vaults. Recipes (`catalog/recipes/`, with presets in `catalog/presets/`) describe acquisition, the host CLI and TUI (`host/cli`, `host/tui`) manage desired and realized state, and the Go drive runtime (`drive`) provides offline access from the stick. `make verify` runs every module's tests (host/cli embeds `catalog/` and checks it holds only tracked files); `make build` builds the runtimes and the CLI.
+Svalbard builds portable offline vaults. Recipes (`catalog/recipes/`, with presets in `catalog/presets/`) describe acquisition, the host CLI and TUI (`host/cli`, `host/tui`) manage desired and realized state, and the Go drive runtime (`drive`) provides offline access from the stick. `make verify` runs every module's tests (host/cli embeds `catalog/` and checks it holds only tracked files); `make build` builds the runtimes and the CLI. The Playwright suites in `e2e/` test the configurator and the atlas end to end ([e2e/README.md](e2e/README.md)). Releases follow [docs/releasing.md](docs/releasing.md).
 
 ## Tasks
 
