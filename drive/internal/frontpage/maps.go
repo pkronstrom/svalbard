@@ -183,8 +183,9 @@ func withoutMapsView(inv *inventory) {
 		for i := range inv.Groups[g].Items {
 			item := &inv.Groups[g].Items[i]
 			if item.Kind == "map" {
+				// The page shows an entry's summary in its list and on its page.
 				item.Actions = nil
-				item.Note = "Update web-launcher to open maps: svalbard update web-launcher"
+				item.Summary = "Update web-launcher to open maps: svalbard update web-launcher"
 			}
 		}
 	}

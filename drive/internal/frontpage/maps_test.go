@@ -142,7 +142,7 @@ func TestMapEntriesOpenTheMapsView(t *testing.T) {
 	// An atlas page from before the Maps view says how to get it.
 	withoutMapsView(&inv)
 	water = findEntry(t, inv, "water")
-	if inv.HasMaps || len(water.Actions) != 0 || !strings.Contains(water.Note, "svalbard update web-launcher") {
+	if inv.HasMaps || len(water.Actions) != 0 || !strings.Contains(water.Summary, "svalbard update web-launcher") {
 		t.Fatalf("old page: %+v", water)
 	}
 }
