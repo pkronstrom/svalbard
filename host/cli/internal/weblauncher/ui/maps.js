@@ -11,11 +11,14 @@ function node(tag, className, text) {
   return element;
 }
 
-// Other parts of the Maps view (pins, routes, print) add panel tabs and card
-// actions here. A tab is {id, label, render(panel, maps)}; a card action is
-// {label, run(lngLat, feature, maps)}.
+// Other parts of the Maps view (pins, routes, print) are modules listed here.
+// Each exports attach(maps, api) and adds what it offers through api: panel
+// tabs {id, label, render(panel, maps)}, card actions {label, run(lngLat,
+// feature, maps)}, and taps it wants before the card {(lngLat) => handled}.
+const extensions = ["/pins.js"];
 export const tabs = [];
 export const cardActions = [];
+export const tapHandlers = [];
 
 let maps; // the live view once built: {map, layers, …}
 let building;
@@ -376,6 +379,11 @@ async function build() {
   await new Promise(resolve => map.once("load", resolve));
   remember();
   status.textContent = errors.join(" · ");
+  const api = {tabs, cardActions, tapHandlers, showTab, report, refresh: () => renderPanel(), node, download};
+  for (const path of extensions) {
+    try { await (await import(path)).attach(maps, api); }
+    catch (error) { errors.push(error.message); status.textContent = errors.join(" · "); }
+  }
   return maps;
 }
 
@@ -553,6 +561,17 @@ export function showTab(id) {
   if (maps) renderPanel();
 }
 
+// export saves text as a download named name.
+export function download(name, type, text) {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([text], {type}));
+  link.download = name;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
 // ── The card: one slip for whatever was tapped ─────────────────────────
 const hitBox = point => [[point.x-6,point.y-6],[point.x+6,point.y+6]];
 function overlayLayerIds() {
@@ -584,6 +603,7 @@ function featureDetails(config, properties) {
 
 let popup;
 function showCard(lngLat, point) {
+  if (tapHandlers.some(handle => handle(lngLat))) return;
   const map = maps.map;
   const sections = [], features = [];
   const ids = overlayLayerIds();

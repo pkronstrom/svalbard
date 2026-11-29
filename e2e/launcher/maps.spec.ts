@@ -1,8 +1,14 @@
 // Maps in the atlas: a map entry opens the Maps view with its layer shown,
 // the margin becomes the layer panel, toggling a layer hides and shows it in
 // MapLibre, a tapped place gets a card, and every file comes from the atlas.
+import fs from 'node:fs';
+import path from 'node:path';
+import type { Page } from '@playwright/test';
 import { expect, items, launch, open, rawRequest, socket, test } from './atlas';
 import { request as control } from '../support/handoff';
+import { fixtureVault } from '../support/env';
+
+const collections = path.join(fixtureVault, 'workspace', 'maps');
 
 // MapLibre keeps its map in a module variable. This keeps a handle on it
 // from the first map.on() call.
@@ -73,9 +79,8 @@ test('a map entry opens the Maps view with its layer, and the layer toggles', as
   await expect(page.getByRole('navigation', { name: 'Collections' })).toBeVisible();
 });
 
-test('a tapped water post shows its card with coordinates', async ({ page }) => {
-  await page.addInitScript(captureMap);
-  await open(page, '#maps?layer=hsy-vesipostit');
+// tapWaterPost centres the map on one of the fixture's water posts and taps it.
+async function tapWaterPost(page: Page) {
   await expect(page.getByRole('region', { name: 'Map tools' }).getByRole('checkbox', { name: items.waterPosts.layer })).toBeChecked({ timeout: 30_000 });
   const point = await page.evaluate(async () => {
     const map = (window as unknown as { svalbardMap: MapHandle }).svalbardMap;
@@ -92,10 +97,68 @@ test('a tapped water post shows its card with coordinates', async ({ page }) => 
   const canvas = page.locator('#maps-canvas canvas');
   const box = (await canvas.boundingBox())!;
   await page.mouse.click(box.x + point.x, box.y + point.y);
+}
+
+test('a tapped water post shows its card with coordinates', async ({ page }) => {
+  await page.addInitScript(captureMap);
+  await open(page, '#maps?layer=hsy-vesipostit');
+  await tapWaterPost(page);
   const card = page.locator('.map-card');
   await expect(card).toContainText(items.waterPosts.layer, { ignoreCase: true });
   await expect(card).toContainText('ETRS-TM35FIN');
   await expect(card).toContainText(/60\.\d{5}° N/);
+});
+
+// Pins are GeoJSON in the drive's workspace/maps/, where assistants and
+// other tools read them too.
+test('a pinned place is saved to the workspace and is there after a reload', async ({ page }) => {
+  fs.rmSync(collections, { recursive: true, force: true });
+  await page.addInitScript(captureMap);
+  const url = await open(page, '#maps?layer=hsy-vesipostit');
+  await tapWaterPost(page);
+  await page.locator('.map-card').getByRole('button', { name: '⚑ Pin' }).click();
+  await expect(page.getByRole('tab', { name: 'Pins' })).toHaveAttribute('aria-selected', 'true');
+  const name = page.getByRole('textbox', { name: 'Pin name' });
+  await expect(name).toBeFocused();
+  await name.fill('Water stop');
+  await name.press('Tab');
+  await expect.poll(() => fs.existsSync(path.join(collections, 'Pins.geojson')) && fs.readFileSync(path.join(collections, 'Pins.geojson'), 'utf8')).toContain('"Water stop"');
+  const saved = JSON.parse(fs.readFileSync(path.join(collections, 'Pins.geojson'), 'utf8'));
+  expect(saved.features[0].geometry.type).toBe('Point');
+  expect(saved.features[0].properties.layer).toBe(items.waterPosts.layer);
+
+  await page.goto(url + '#maps');
+  await page.reload();
+  await page.getByRole('tab', { name: 'Pins' }).click();
+  await expect(page.getByRole('region', { name: 'Map tools' })).toContainText('1 item');
+  await page.getByRole('button', { name: 'Pins', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: 'Pin name' })).toHaveValue('Water stop');
+  fs.rmSync(collections, { recursive: true, force: true });
+});
+
+test('a save over another tool\'s change is refused, and kept as a copy', async ({ page }) => {
+  fs.rmSync(collections, { recursive: true, force: true });
+  fs.mkdirSync(collections, { recursive: true });
+  const trip = path.join(collections, 'Trip.geojson');
+  const feature = (name: string) => ({ type: 'Feature', id: 'a', geometry: { type: 'Point', coordinates: [24.9, 60.2] }, properties: { name, kind: 'pin' } });
+  fs.writeFileSync(trip, JSON.stringify({ type: 'FeatureCollection', features: [feature('Camp')] }));
+  await open(page, '#maps');
+  await page.getByRole('tab', { name: 'Pins' }).click();
+  await page.getByRole('button', { name: 'Trip', exact: true }).click();
+  const name = page.getByRole('textbox', { name: 'Pin name' });
+  await expect(name).toHaveValue('Camp');
+  // An assistant changes the file while the page has it open.
+  fs.writeFileSync(trip, JSON.stringify({ type: 'FeatureCollection', features: [feature('Camp (assistant)')] }));
+  await name.fill('Base camp');
+  await name.press('Tab');
+  const alert = page.getByRole('alert');
+  await expect(alert).toContainText('changed elsewhere');
+  expect(fs.readFileSync(trip, 'utf8')).toContain('Camp (assistant)');
+  await alert.getByRole('button', { name: 'Save mine as a copy' }).click();
+  await expect.poll(() => fs.existsSync(path.join(collections, 'Trip (copy).geojson'))).toBe(true);
+  expect(fs.readFileSync(path.join(collections, 'Trip (copy).geojson'), 'utf8')).toContain('Base camp');
+  expect(fs.readFileSync(trip, 'utf8')).toContain('Camp (assistant)');
+  fs.rmSync(collections, { recursive: true, force: true });
 });
 
 test('a launch can open the atlas at Maps', async ({ page }) => {

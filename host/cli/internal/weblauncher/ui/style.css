@@ -695,6 +695,26 @@ body.maps-route:not(.rail) { grid-template-columns: var(--rail-width) max(var(--
 .map-card-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .map-card-actions .button { min-height: 32px; padding: 4px 10px; font-size: var(--label); }
 
+.pins-new { display: flex; gap: 6px; margin: 8px 0; }
+.pins-new input { flex: 1; min-height: 34px; }
+.pins-new .button { min-height: 34px; padding: 4px 10px; font-size: var(--label); }
+.pins-name { padding: 0; border: 0; background: transparent; font: 1rem/1.25 var(--serif); text-align: left; }
+.pins-name[aria-current] { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.pins-name:disabled { cursor: default; opacity: 1; color: var(--muted); }
+.pins-title { flex: 1; font: italic 1.1rem/1.3 var(--serif); }
+.pins-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0; }
+.pins-tools .button { min-height: 32px; padding: 4px 10px; font-size: var(--label); }
+.pins-features { margin: 6px 0; padding: 0; list-style: none; }
+.pins-feature { display: grid; gap: 3px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.pins-feature-name { min-height: 30px !important; padding: 3px 6px !important; font: 1rem/1.25 var(--serif) !important; }
+.pins-feature-note { min-height: 28px; padding: 3px 6px; border: 1px solid var(--line); background: var(--surface); font: .9rem/1.3 var(--serif); resize: vertical; }
+.pins-feature-actions { display: flex; align-items: baseline; gap: 10px; }
+.pins-feature-actions .map-layer-size { flex: 1; }
+.pins-conflict { margin: 8px 0; padding: 8px; border: 1px solid var(--error); }
+.pins-conflict p { margin-bottom: 6px; color: var(--error); font: .95rem/1.3 var(--serif); }
+.pins-conflict .text-button + .text-button { margin-left: 10px; }
+.pins-export { margin-top: 10px; }
+
 /* ── Narrow screens: rail plus a dismissible index drawer ───────────── */
 @media (max-width: 768px) {
   body, body.rail { --rail-width: 44px; grid-template-columns: var(--rail-width) minmax(0, 1fr); }

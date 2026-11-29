@@ -27,18 +27,20 @@ import (
 )
 
 type dashboard struct {
-	ui             fs.FS
-	desktop        *desktopSession
-	ctx            context.Context
-	root           string
-	port           int
-	inv            inventory
-	specs          map[string]serviceSpec
-	previews       map[string]bool
-	archives       map[string]string // installed ZIM filename to its dashboard service key
-	kiwix          *browse.Library
-	mu             sync.Mutex
-	readingMu      sync.Mutex
+	ui        fs.FS
+	desktop   *desktopSession
+	ctx       context.Context
+	root      string
+	port      int
+	inv       inventory
+	specs     map[string]serviceSpec
+	previews  map[string]bool
+	archives  map[string]string // installed ZIM filename to its dashboard service key
+	kiwix     *browse.Library
+	mu        sync.Mutex
+	readingMu sync.Mutex
+	// collectionsMu makes a map collection's version check and write one step.
+	collectionsMu  sync.Mutex
 	jobs           map[string]*job
 	workers        sync.WaitGroup
 	wiki           wikiService
@@ -224,6 +226,9 @@ func (d *dashboard) handler(host string) http.Handler {
 	})
 	mux.HandleFunc("GET /api/terminal", d.serveTerminal)
 	mux.HandleFunc("GET /api/maps", d.mapLayers)
+	mux.HandleFunc("GET /api/maps/collections", d.listCollections)
+	mux.HandleFunc("GET /api/maps/collections/{name}", d.readCollection)
+	mux.HandleFunc("POST /api/maps/collections/{name}", d.saveCollection)
 	mux.HandleFunc("GET "+mapTilesPrefix+"{file}", d.serveMapTiles)
 	mux.HandleFunc("GET "+mapVendorPrefix+"{file}", d.serveMapVendor)
 	archiveHost := fmt.Sprintf("localhost:%d", d.port)
