@@ -268,5 +268,15 @@ func (d *dashboard) route(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]string{"error": strings.ToUpper(message[:1]) + message[1:] + "."})
 		return
 	}
-	writeJSON(w, result)
+	// What is along the way: shelters, water, huts and shops beside it.
+	corridor := 300.0
+	if input.Profile == "car" {
+		corridor = 500
+	}
+	d.placesOnce.Do(func() { d.places = places.NewSearcher(d.root) })
+	nearby, _ := d.places.Along(r.Context(), places.Listed(d.root), result.Geometry, corridor, 40)
+	writeJSON(w, struct {
+		*routing.Result
+		Nearby []places.Nearby `json:"nearby"`
+	}{result, nearby})
 }

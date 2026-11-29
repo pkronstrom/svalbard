@@ -24,6 +24,8 @@ export function attach(view, extensionApi) {
     layout: {"line-cap": "round", "line-join": "round"}, paint: {"line-color": "#35585e", "line-width": 4.5}});
   map.addLayer({id: "route-walk-in", type: "line", source: "route", filter: ["==", ["get", "part"], "walk-in"],
     paint: {"line-color": "#35585e", "line-width": 2.5, "line-dasharray": [1, 1.5]}});
+  map.addLayer({id: "route-nearby", type: "circle", source: "route", filter: ["==", ["get", "part"], "nearby"],
+    paint: {"circle-color": "#f7f7f2", "circle-radius": 5, "circle-stroke-color": "#806a48", "circle-stroke-width": 2}});
   map.addLayer({id: "route-stops", type: "circle", source: "route", filter: ["==", ["get", "part"], "stop"],
     paint: {"circle-color": ["match", ["get", "role"], "start", "#3f7458", "end", "#913d3a", "#806a48"], "circle-radius": 8,
       "circle-stroke-color": "#f7f7f2", "circle-stroke-width": 2}});
@@ -92,6 +94,9 @@ function draw() {
     [[points[0], ends[0], result.snaps[0]], [points[points.length - 1], ends[1], result.snaps[result.snaps.length - 1]]].forEach(([p, end, gap]) => {
       if (p && gap > 20) features.push({type: "Feature", properties: {part: "walk-in"}, geometry: {type: "LineString", coordinates: [[p.lng, p.lat], end]}});
     });
+  }
+  for (const place of result?.nearby || []) {
+    features.push({type: "Feature", properties: {part: "nearby", name: place.name}, geometry: {type: "Point", coordinates: [place.lon, place.lat]}});
   }
   points.forEach((p, i) => {
     if (!p) return;
@@ -181,6 +186,10 @@ function renderResult() {
   const section = node("section", "map-group route-result");
   section.setAttribute("aria-label", "Route result");
   section.append(node("p", "route-summary", distance(result.length) + " · " + duration(result.duration)));
+  if (result.profile?.length > 1) {
+    section.append(node("p", "map-layer-about route-climb", `↑ ${Math.round(result.climb || 0)} m  ↓ ${Math.round(result.descent || 0)} m`));
+    section.append(profileChart(result.profile));
+  }
   const gaps = [result.snaps[0], result.snaps[result.snaps.length - 1]];
   if (gaps[0] > 50) section.append(node("p", "map-layer-about", `The start is ${distance(gaps[0])} from the nearest ${profile === "car" ? "road" : "road or path"}; the dotted line walks in.`));
   if (gaps[1] > 50) section.append(node("p", "map-layer-about", `The end is ${distance(gaps[1])} from the nearest ${profile === "car" ? "road" : "road or path"}.`));
@@ -216,6 +225,48 @@ function renderResult() {
     item.addEventListener("click", () => maps.map.flyTo({center: [step.at.Lon, step.at.Lat], zoom: Math.max(maps.map.getZoom(), 15)}));
     steps.append(item);
   }
+  if (result.nearby?.length) {
+    section.append(node("h4", "map-subgroup", "Along the route"));
+    const along = node("ol", "route-steps route-nearby");
+    along.setAttribute("aria-label", "Along the route");
+    for (const place of result.nearby) {
+      const item = node("li", "route-step");
+      item.append(node("span", "route-step-text", place.name + (place.kindEn && place.kindEn !== place.name ? " · " + place.kindEn : "")),
+        node("span", "map-layer-size", "at " + distance(place.along) + (place.off > 30 ? ", " + distance(place.off) + " off" : "")));
+      item.addEventListener("click", () => maps.map.flyTo({center: [place.lon, place.lat], zoom: Math.max(maps.map.getZoom(), 15)}));
+      along.append(item);
+    }
+    section.append(along);
+  }
   section.append(steps, node("p", "map-layer-about route-source", "Routes: " + result.source + ". Times assume steady travel at the speed limit or a walking or cycling pace."));
   return section;
+}
+
+// profileChart draws the route's height along its length as a small line
+// chart, lowest and highest point labelled.
+function profileChart(profile) {
+  const width = 280, height = 64, pad = 2;
+  const length = profile[profile.length - 1][0] || 1;
+  const heights = profile.map(p => p[1]);
+  const low = Math.min(...heights), high = Math.max(...heights);
+  const span = Math.max(high - low, 10);
+  const x = d => pad + (d / length) * (width - 2 * pad);
+  const y = h => height - pad - ((h - low) / span) * (height - 2 * pad);
+  const points = profile.map(([d, h]) => x(d).toFixed(1) + "," + y(h).toFixed(1)).join(" ");
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+  svg.setAttribute("class", "route-profile");
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", `Height along the route, from ${Math.round(low)} to ${Math.round(high)} metres`);
+  const area = document.createElementNS(ns, "polygon");
+  area.setAttribute("points", `${x(0)},${height - pad} ${points} ${x(length)},${height - pad}`);
+  area.setAttribute("class", "route-profile-area");
+  const line = document.createElementNS(ns, "polyline");
+  line.setAttribute("points", points);
+  line.setAttribute("class", "route-profile-line");
+  svg.append(area, line);
+  const wrap = api.node("figure", "route-profile-figure");
+  wrap.append(svg, api.node("figcaption", "map-layer-size", `${Math.round(low)}–${Math.round(high)} m above sea level`));
+  return wrap;
 }

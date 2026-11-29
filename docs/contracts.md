@@ -104,7 +104,7 @@ here. Read the section for the area you touch before planning a change to it.
   and reopens a file whose size or time changed. Every place source (MML names, later OSM
   addresses) writes this schema.
 - **Routing graphs are `lib/routegraph` files under `maps/`** listed in `maps.json`'s `routing`
-  (format version 1, with a build ID). The host's osm-routing family writes them; the drive
+  (format version 1, with a build ID, and heights per junction and shape point when the recipe names a height model). The host's osm-routing family writes them; the drive
   answers `POST /api/maps/route` and `./run route` on the smallest graph covering every point,
   reloads a graph whose file changed, refuses a newer version, and says in a sentence why a
   route cannot be found.

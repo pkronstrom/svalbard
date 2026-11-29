@@ -57,8 +57,8 @@ var travel = map[int]string{routegraph.Foot: "on foot", routegraph.Bike: "by bik
 // Result is a route and the graph that answered it.
 type Result struct {
 	*routegraph.Route
-	Profile string `json:"profile"`
-	Source  string `json:"source"`
+	Travel string `json:"travel"`
+	Source string `json:"source"`
 }
 
 // Service keeps graphs loaded between routes and loads one again when its
@@ -177,5 +177,5 @@ func (s *Service) Route(profile string, points []routegraph.Point) (*Result, err
 	case err != nil:
 		return nil, err
 	}
-	return &Result{Route: route, Profile: profile, Source: source}, nil
+	return &Result{Route: route, Travel: profile, Source: source}, nil
 }

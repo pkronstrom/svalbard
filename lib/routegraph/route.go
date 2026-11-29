@@ -35,6 +35,43 @@ type Route struct {
 	Steps    []Step       `json:"steps"`
 	// Snaps are the metres from each given point to the road it joined.
 	Snaps []float64 `json:"snaps"`
+	// Climb and Descent are the metres up and down, and Profile the height
+	// along the route as [metres from the start, metres above the sea], when
+	// the graph has heights.
+	Climb   float64      `json:"climb,omitempty"`
+	Descent float64      `json:"descent,omitempty"`
+	Profile [][2]float64 `json:"profile,omitempty"`
+	// track keeps the hysteresis reference for climb and descent.
+	track *heightTrack
+}
+
+// heightTrack counts climb and descent with a 3 m hysteresis, so the height
+// model's noise along a flat road does not add up.
+type heightTrack struct {
+	ref    float64
+	set    bool
+	metres float64
+}
+
+const heightHysteresis = 3
+
+func (r *Route) addHeight(along, z float64) {
+	if r.track == nil {
+		r.track = &heightTrack{}
+	}
+	t := r.track
+	if !t.set {
+		t.ref, t.set = z, true
+	} else if z-t.ref >= heightHysteresis {
+		r.Climb += z - t.ref
+		t.ref = z
+	} else if t.ref-z >= heightHysteresis {
+		r.Descent += t.ref - z
+		t.ref = z
+	}
+	if n := len(r.Profile); n == 0 || along-r.Profile[n-1][0] >= 10 {
+		r.Profile = append(r.Profile, [2]float64{math.Round(along), math.Round(z)})
+	}
 }
 
 var (
@@ -99,6 +136,34 @@ func (r *Router) cellOf(p Point) [2]int32 {
 }
 
 func micro(v int32) float64 { return float64(v) / 1e6 }
+
+// heights are the elevations of edge e's polyline points, or nil when the
+// graph has none.
+func (r *Router) heights(e int) []float64 {
+	g := r.g
+	if len(g.Elevation) == 0 {
+		return nil
+	}
+	z := []float64{float64(g.Elevation[r.source(e)])}
+	segment := g.Segment[e] &^ Reversed
+	from, to := int(g.ShapeStart[segment]), int(g.ShapeStart[segment+1])
+	shape := func(i int) float64 {
+		if len(g.ShapeElevation) == 0 {
+			return math.NaN()
+		}
+		return float64(g.ShapeElevation[i])
+	}
+	if g.Segment[e]&Reversed == 0 {
+		for i := from; i < to; i++ {
+			z = append(z, shape(i))
+		}
+	} else {
+		for i := to - 1; i >= from; i-- {
+			z = append(z, shape(i))
+		}
+	}
+	return append(z, float64(g.Elevation[g.Target[e]]))
+}
 
 // polyline is edge e's points from its source to its target.
 func (r *Router) polyline(e int) []Point {
@@ -427,6 +492,10 @@ func (r *Router) Route(points []Point, profile int) (*Route, error) {
 	}
 	route.Length = math.Round(route.Length)
 	route.Duration = math.Round(route.Duration)
+	route.Climb = math.Round(route.Climb)
+	route.Descent = math.Round(route.Descent)
+	route.Profile = thin(route.Profile, 400)
+	route.track = nil
 	return route, nil
 }
 
@@ -452,8 +521,19 @@ func (r *Router) append(route *Route, l leg, profile int) {
 		if metres < 0.5 {
 			continue
 		}
-		line := cut(r.polyline(p.edge), p.from, p.to)
+		line, heights := cutHeights(r.polyline(p.edge), r.heights(p.edge), p.from, p.to)
 		duration := r.cost(p.edge, profile, metres)
+		if heights != nil {
+			along := route.Length
+			for i, z := range heights {
+				if i > 0 {
+					along += Distance(line[i-1], line[i])
+				}
+				if !math.IsNaN(z) {
+					route.addHeight(along, z)
+				}
+			}
+		}
 		name := r.g.Names[r.g.Name[p.edge]]
 		class := ClassNames[r.g.Class[p.edge]]
 		last := len(route.Steps) - 1
@@ -514,6 +594,59 @@ func cut(points []Point, from, to float64) []Point {
 	}
 	if len(out) == 0 {
 		out = []Point{points[0], points[len(points)-1]}
+	}
+	return out
+}
+
+// cutHeights cuts a polyline like cut and interpolates its heights, which
+// may be nil.
+func cutHeights(points []Point, heights []float64, from, to float64) ([]Point, []float64) {
+	line := cut(points, from, to)
+	if heights == nil {
+		return line, nil
+	}
+	// The height at a distance along the full polyline.
+	at := func(m float64) float64 {
+		along := 0.0
+		for i := 1; i < len(points); i++ {
+			part := Distance(points[i-1], points[i])
+			if along+part >= m || i == len(points)-1 {
+				t := 0.0
+				if part > 0 {
+					t = math.Max(0, math.Min(1, (m-along)/part))
+				}
+				a, b := heights[i-1], heights[i]
+				if math.IsNaN(a) {
+					return b
+				}
+				if math.IsNaN(b) {
+					return a
+				}
+				return a + (b-a)*t
+			}
+			along += part
+		}
+		return heights[0]
+	}
+	z := make([]float64, len(line))
+	along := from
+	for i := range line {
+		if i > 0 {
+			along += Distance(line[i-1], line[i])
+		}
+		z[i] = at(along)
+	}
+	return line, z
+}
+
+// thin keeps at most n points of a profile, evenly spread.
+func thin(profile [][2]float64, n int) [][2]float64 {
+	if len(profile) <= n {
+		return profile
+	}
+	out := make([][2]float64, 0, n)
+	for i := 0; i < n; i++ {
+		out = append(out, profile[i*(len(profile)-1)/(n-1)])
 	}
 	return out
 }

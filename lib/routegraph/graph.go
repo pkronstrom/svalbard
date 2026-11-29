@@ -86,9 +86,10 @@ type Graph struct {
 	Names        []string // Names[0] is ""
 	Restrictions []Restriction
 
-	// Elevation in metres per node, when the build sampled a height model;
-	// empty otherwise.
-	Elevation []int16
+	// Elevation in metres per node and per shape point, when the build
+	// sampled a height model; empty otherwise.
+	Elevation      []int16
+	ShapeElevation []int16
 }
 
 // Reversed is the top bit of an edge's Segment.
@@ -112,8 +113,9 @@ func (g *Graph) Validate() error {
 		return errors.New("shape arrays do not match")
 	case len(g.Names) == 0 || g.Names[0] != "":
 		return errors.New("names must start with the empty name")
-	case len(g.Elevation) != 0 && len(g.Elevation) != n:
-		return errors.New("elevations do not match the nodes")
+	case len(g.Elevation) != 0 && len(g.Elevation) != n,
+		len(g.ShapeElevation) != 0 && (len(g.ShapeElevation) != len(g.ShapeLat) || len(g.Elevation) == 0):
+		return errors.New("elevations do not match the nodes and shapes")
 	}
 	for p := range g.Speed {
 		if len(g.Speed[p]) != m {
@@ -160,7 +162,7 @@ func (g *Graph) Write(w io.Writer) error {
 	}
 	arrays := []any{g.NodeLat, g.NodeLon, g.FirstEdge, g.Target, g.Length,
 		g.Speed[Foot], g.Speed[Bike], g.Speed[Car], g.Class, g.Name, g.Segment,
-		g.ShapeStart, g.ShapeLat, g.ShapeLon, g.Elevation}
+		g.ShapeStart, g.ShapeLat, g.ShapeLon, g.Elevation, g.ShapeElevation}
 	for _, array := range arrays {
 		if err := writeArray(out, array); err != nil {
 			return err
@@ -262,6 +264,9 @@ func Read(r io.Reader) (*Graph, error) {
 	g.ShapeStart, g.ShapeLat, g.ShapeLon = readU32(), read32(), read32()
 	if err == nil {
 		g.Elevation, err = readArray[int16](in)
+	}
+	if err == nil {
+		g.ShapeElevation, err = readArray[int16](in)
 	}
 	if err != nil {
 		return nil, err

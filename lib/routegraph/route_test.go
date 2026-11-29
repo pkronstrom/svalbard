@@ -134,3 +134,25 @@ func TestCutTakesThePartBetweenTwoDistances(t *testing.T) {
 		t.Fatalf("cut = %v (%f, %f)", part, first, last)
 	}
 }
+
+// With heights, a route says how far it climbs and descends: A and D lie at
+// 10 m, B and C at 30 m.
+func TestRouteClimbsWithHeights(t *testing.T) {
+	g := gridGraph()
+	g.Elevation = []int16{10, 30, 30, 10}
+	r := NewRouter(g)
+	route, err := r.Route([]Point{{60.00001, 24.0001}, {60.00001, 24.0019}}, Foot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if route.Climb < 15 || route.Climb > 20 || route.Descent != 0 || len(route.Profile) < 2 {
+		t.Fatalf("climb %v descent %v profile %v", route.Climb, route.Descent, route.Profile)
+	}
+	if first, last := route.Profile[0], route.Profile[len(route.Profile)-1]; first[1] > 12 || last[1] < 28 || last[0] < 80 {
+		t.Fatalf("profile = %v", route.Profile)
+	}
+	// Without heights there is no profile.
+	if plain, _ := NewRouter(gridGraph()).Route([]Point{{60.00001, 24.0001}, {60.00001, 24.0019}}, Foot); plain.Profile != nil || plain.Climb != 0 {
+		t.Fatalf("plain = %+v", plain)
+	}
+}

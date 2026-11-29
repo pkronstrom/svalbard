@@ -77,6 +77,9 @@ func buildOSMRouting(root string, recipe catalog.Item, _ *catalog.Catalog, opts 
 	}
 	graph := buildRouteGraph(extract.ways, extract.coord, extract.restrictions, bbox)
 	graph.BuildID = buildID
+	if err := sampleHeights(ctx, root, workdir, b, bbox, graph); err != nil {
+		return nil, fmt.Errorf("osm-routing %s: heights: %w", recipe.ID, err)
+	}
 	slog.Info("routing graph built", "nodes", graph.Nodes(), "edges", graph.Edges(), "restrictions", len(graph.Restrictions), "places", len(extract.places))
 
 	dir := filepath.Join(root, catalog.TypeDirs[recipe.Type])
@@ -837,9 +840,111 @@ func writeOSMPlaces(ctx context.Context, output, buildID, attribution string, pl
 	if _, err := tx.ExecContext(ctx, "INSERT INTO places_fts(places_fts) VALUES('rebuild')"); err != nil {
 		return err
 	}
+	// Points of interest along a route are found by rank and latitude.
+	if _, err := tx.ExecContext(ctx, "CREATE INDEX places_rank_lat ON places(rank, lat)"); err != nil {
+		return err
+	}
 	if err := tx.Commit(); err != nil {
 		return err
 	}
 	_, err = out.ExecContext(ctx, "VACUUM")
 	return err
+}
+
+// ── Heights ────────────────────────────────────────────────────────────
+
+// sampleHeights gives every junction and shape point of g a height from the
+// recipe's height model: GDAL warps the model's tiles over the bbox to a
+// WGS84 grid, read here and sampled bilinearly. The National Land Survey's
+// model holds decimetres. Sea and gaps are 0 m.
+func sampleHeights(ctx context.Context, root, workdir string, b *catalog.BuildSpec, bbox [4]float64, g *routegraph.Graph) error {
+	base, tiles := strings.TrimSuffix(b.Config["dem"], "/"), strings.Split(b.Config["dem_tiles"], ",")
+	if base == "" || len(tiles) == 0 || tiles[0] == "" {
+		return nil
+	}
+	// About 28 m cells for a region, 55 m for the whole country.
+	latStep := 0.00025
+	if (bbox[2]-bbox[0])*(bbox[3]-bbox[1]) > 10 {
+		latStep = 0.0005
+	}
+	lonStep := latStep * 2
+	// GDAL_DISABLE_READDIR_ON_OPEN must stay unset: with it the warp of the
+	// tile mosaic silently writes nothing.
+	config := []string{"--config", "VSI_CACHE", "TRUE", "--config", "CPL_VSIL_CURL_CHUNK_SIZE", "1048576", "--config", "GDAL_HTTP_MAX_RETRY", "4"}
+	vrt, grid := filepath.Join(workdir, "dem.vrt"), filepath.Join(workdir, "dem.bil")
+	args := append([]string{"-q", "-overwrite"}, config...)
+	args = append(args, vrt)
+	for _, tile := range tiles {
+		args = append(args, "/vsicurl/"+base+"/"+strings.TrimSpace(tile)+"_DEM2.TIF")
+	}
+	slog.Info("height model: listing tiles", "tiles", len(tiles))
+	if _, err := runToolCommand(ctx, root, workdir, BaseToolsImage, "gdalbuildvrt", args); err != nil {
+		return err
+	}
+	slog.Info("height model: warping", "cell_degrees", latStep)
+	args = append([]string{"-q", "-overwrite"}, config...)
+	args = append(args, "-t_srs", "EPSG:4326", "-te", fmt.Sprint(bbox[0]), fmt.Sprint(bbox[1]), fmt.Sprint(bbox[2]), fmt.Sprint(bbox[3]),
+		"-tr", fmt.Sprint(lonStep), fmt.Sprint(latStep), "-r", "bilinear", "-ot", "Int16", "-dstnodata", "-32768",
+		"-wo", "NUM_THREADS=ALL_CPUS", "-multi", "-of", "EHdr", vrt, grid)
+	if _, err := runToolCommand(ctx, root, workdir, BaseToolsImage, "gdalwarp", args); err != nil {
+		return err
+	}
+	defer func() {
+		for _, name := range []string{"dem.vrt", "dem.bil", "dem.hdr", "dem.prj", "dem.bil.aux.xml"} {
+			_ = os.Remove(filepath.Join(workdir, name))
+		}
+	}()
+	data, err := os.ReadFile(grid)
+	if err != nil {
+		return err
+	}
+	// The grid's size and byte order are in GDAL's header beside it.
+	header, err := os.ReadFile(filepath.Join(workdir, "dem.hdr"))
+	if err != nil {
+		return err
+	}
+	fields := map[string]string{}
+	for _, line := range strings.Split(string(header), "\n") {
+		if key, value, ok := strings.Cut(strings.TrimSpace(line), " "); ok {
+			fields[strings.ToUpper(key)] = strings.TrimSpace(value)
+		}
+	}
+	rows, _ := strconv.Atoi(fields["NROWS"])
+	cols, _ := strconv.Atoi(fields["NCOLS"])
+	if fields["BYTEORDER"] != "I" || rows == 0 || cols == 0 || len(data) != rows*cols*2 {
+		return fmt.Errorf("height grid is %d bytes, want %d × %d cells", len(data), rows, cols)
+	}
+	cell := func(r, c int) (float64, bool) {
+		if r < 0 || c < 0 || r >= rows || c >= cols {
+			return 0, false
+		}
+		v := int16(uint16(data[2*(r*cols+c)]) | uint16(data[2*(r*cols+c)+1])<<8)
+		return float64(v), v != -32768
+	}
+	sample := func(lat, lon int32) int16 {
+		x := (float64(lon)/1e6-bbox[0])/lonStep - 0.5
+		y := (bbox[3]-float64(lat)/1e6)/latStep - 0.5
+		c0, r0 := int(math.Floor(x)), int(math.Floor(y))
+		fx, fy := x-float64(c0), y-float64(r0)
+		var sum, weight float64
+		for _, k := range [4][3]float64{{0, 0, (1 - fx) * (1 - fy)}, {0, 1, fx * (1 - fy)}, {1, 0, (1 - fx) * fy}, {1, 1, fx * fy}} {
+			if v, ok := cell(r0+int(k[0]), c0+int(k[1])); ok && k[2] > 0 {
+				sum += v * k[2]
+				weight += k[2]
+			}
+		}
+		if weight == 0 {
+			return 0
+		}
+		return int16(math.Round(sum / weight / 10))
+	}
+	g.Elevation = make([]int16, g.Nodes())
+	for i := range g.Elevation {
+		g.Elevation[i] = sample(g.NodeLat[i], g.NodeLon[i])
+	}
+	g.ShapeElevation = make([]int16, len(g.ShapeLat))
+	for i := range g.ShapeElevation {
+		g.ShapeElevation[i] = sample(g.ShapeLat[i], g.ShapeLon[i])
+	}
+	return nil
 }

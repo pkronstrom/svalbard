@@ -125,3 +125,35 @@ func TestSearchRefusesANewerIndexAndReopensAChangedOne(t *testing.T) {
 		t.Fatalf("after update: %+v %v", found, err)
 	}
 }
+
+// Along a route: OpenStreetMap points of interest within the corridor, in
+// the order the route passes them; addresses and map names are not listed.
+func TestAlongListsPointsOfInterestInRouteOrder(t *testing.T) {
+	root := t.TempDir()
+	writeIndex(t, root, "places-osm-test.db", "1", [][]any{
+		{1, "Laavu", "", 410, 49, 60.2005, 24.9450, 3, nil},  // 55 m north of the route, half way
+		{2, "Lähde", "", 410, 49, 60.2000, 24.9410, 2, nil},  // on the route, near its start
+		{3, "Kauppa", "", 410, 49, 60.2100, 24.9450, 2, nil}, // 1.1 km away
+		{4, "Katu 1", "", 410, 49, 60.2001, 24.9460, 0, nil}, // an address
+	})
+	writeIndex(t, root, "mml.db", "1", finnishPlaces)
+	db, err := sql.Open("sqlite3", filepath.Join(root, "maps", "places-osm-test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec("INSERT INTO meta VALUES ('source', 'OpenStreetMap')"); err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	writeList(t, root, `{"places":[{"id":"o","name":"OSM","path":"maps/places-osm-test.db"},{"id":"m","name":"MML","path":"maps/mml.db"}]}`)
+	searcher := NewSearcher(root)
+	defer searcher.Close()
+	line := [][2]float64{{24.9400, 60.2000}, {24.9500, 60.2000}}
+	found, err := searcher.Along(context.Background(), Listed(root), line, 300, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(found) != 2 || found[0].Name != "Lähde" || found[1].Name != "Laavu" || found[1].Off < 50 || found[1].Off > 60 || found[1].Along < 270 || found[1].Along > 290 {
+		t.Fatalf("along = %+v", found)
+	}
+}

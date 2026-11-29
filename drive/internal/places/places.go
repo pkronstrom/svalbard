@@ -217,3 +217,91 @@ func (s *Searcher) Search(ctx context.Context, indexes []Index, query string, ne
 	}
 	return results, nil
 }
+
+// Nearby is a point of interest beside a route: Off metres from it, Along
+// metres from its start.
+type Nearby struct {
+	Place
+	Off   float64 `json:"off"`
+	Along float64 `json:"along"`
+}
+
+// Along lists the points of interest (OpenStreetMap shelters, water, huts,
+// shops and the like; not addresses or map names) within corridor metres of
+// line, a route's [longitude, latitude] points, in the order the route
+// passes them.
+func (s *Searcher) Along(ctx context.Context, indexes []Index, line [][2]float64, corridor float64, limit int) ([]Nearby, error) {
+	if len(line) < 2 {
+		return []Nearby{}, nil
+	}
+	south, north, west, east := 90.0, -90.0, 180.0, -180.0
+	for _, p := range line {
+		west, east = math.Min(west, p[0]), math.Max(east, p[0])
+		south, north = math.Min(south, p[1]), math.Max(north, p[1])
+	}
+	pad := corridor / 111000
+	padLon := pad / math.Cos((south+north)/2*math.Pi/180)
+	var found []Nearby
+	for _, index := range indexes {
+		db, err := s.database(index)
+		if err != nil {
+			continue
+		}
+		var source string
+		if db.QueryRowContext(ctx, "SELECT value FROM meta WHERE key = 'source'").Scan(&source); source != "OpenStreetMap" {
+			continue
+		}
+		rows, err := db.QueryContext(ctx, `SELECT p.name, coalesce(k.fi, ''), coalesce(k.en, ''), p.lat, p.lon, p.rank
+			FROM places p LEFT JOIN kinds k ON k.code = p.kind
+			WHERE p.rank >= 1 AND p.lat BETWEEN ? AND ? AND p.lon BETWEEN ? AND ?`, south-pad, north+pad, west-padLon, east+padLon)
+		if err != nil {
+			return nil, err
+		}
+		for rows.Next() {
+			var n Nearby
+			if err := rows.Scan(&n.Name, &n.Kind, &n.KindEn, &n.Lat, &n.Lon, &n.Rank); err != nil {
+				rows.Close()
+				return nil, err
+			}
+			n.Source = index.Name
+			n.Off, n.Along = offRoute(line, n.Lat, n.Lon)
+			if n.Off <= corridor {
+				found = append(found, n)
+			}
+		}
+		rows.Close()
+	}
+	sort.SliceStable(found, func(i, j int) bool { return found[i].Along < found[j].Along })
+	if limit > 0 && len(found) > limit {
+		found = found[:limit]
+	}
+	if found == nil {
+		found = []Nearby{}
+	}
+	return found, nil
+}
+
+// offRoute is how far a point lies from a line and how far along the line
+// its nearest point is, in metres, on a local flat projection.
+func offRoute(line [][2]float64, lat, lon float64) (off, along float64) {
+	k := math.Cos(lat * math.Pi / 180)
+	const metres = 111320.0
+	off = math.Inf(1)
+	walked := 0.0
+	for i := 1; i < len(line); i++ {
+		ax, ay := line[i-1][0]*k*metres, line[i-1][1]*metres
+		bx, by := line[i][0]*k*metres, line[i][1]*metres
+		px, py := lon*k*metres, lat*metres
+		dx, dy := bx-ax, by-ay
+		length := math.Hypot(dx, dy)
+		t := 0.0
+		if length > 0 {
+			t = math.Max(0, math.Min(1, ((px-ax)*dx+(py-ay)*dy)/(length*length)))
+		}
+		if d := math.Hypot(px-(ax+t*dx), py-(ay+t*dy)); d < off {
+			off, along = d, walked+t*length
+		}
+		walked += length
+	}
+	return math.Round(off), math.Round(along)
+}
