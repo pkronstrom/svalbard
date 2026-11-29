@@ -146,18 +146,30 @@ func TestFailedReplaceUpdateLeavesTheItemPending(t *testing.T) {
 func TestApplyRestoresACopySetAsideByAnInterruptedUpdate(t *testing.T) {
 	root, m := installV1(t, "item.zim")
 	path := filepath.Join(root, "zim", "item.zim")
-	// An update died after moving the copy aside and half-writing a new one.
-	if err := os.Rename(path, path+asideSuffix); err != nil {
-		t.Fatal(err)
+	record := read(t, path+".download.json")
+	// An update died after setting the copy and its download record aside
+	// and half-writing a new one.
+	for _, p := range []string{path, path + ".download.json"} {
+		if err := os.Rename(p, p+asideSuffix); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if err := os.WriteFile(path, []byte("half"), 0o644); err != nil {
-		t.Fatal(err)
+	for p, body := range map[string]string{path: "half", path + ".part": "new transfer", path + ".download.json": `{"url":"v2"}`} {
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if err := Run(context.Background(), root, &m, planner.Plan{}, zimCatalog(t, "http://example.test/v1.zim", "item.zim")); err != nil {
 		t.Fatal(err)
 	}
 	if got := read(t, path); got != "v1" {
 		t.Errorf("content = %q, want the installed copy back", got)
+	}
+	if got := read(t, path+".download.json"); got != record {
+		t.Errorf("download record = %q, want the installed copy's %q", got, record)
+	}
+	if _, err := os.Stat(path + ".part"); !os.IsNotExist(err) {
+		t.Errorf("the abandoned download's partial file is left: %v", err)
 	}
 	if left := leftovers(t, filepath.Join(root, "zim")); len(left) != 0 {
 		t.Errorf("set-aside copies left behind: %v", left)

@@ -575,6 +575,13 @@ func (s updateSwap) run(root, id string, job func() downloadResult) downloadResu
 					err = nil // already missing; nothing to keep
 				}
 			}
+			// The download record describes the installed copy; the new
+			// download writes its own, so it goes aside and returns too.
+			if err == nil {
+				if err = os.Rename(path+".download.json", path+".download.json"+asideSuffix); os.IsNotExist(err) {
+					err = nil
+				}
+			}
 		}
 		if err != nil {
 			recoverAsides(root, old)
@@ -603,10 +610,9 @@ func (s updateSwap) run(root, id string, job func() downloadResult) downloadResu
 		if err := os.RemoveAll(bintree.UnpackedDir(path) + asideSuffix); err != nil {
 			slog.Warn("removing the previous unpacked tree", "id", id, "error", err)
 		}
-		// A file the new copy does not replace keeps no download record.
-		if !slices.ContainsFunc(result.entries, func(n manifest.RealizedEntry) bool { return n.RelativePath == e.RelativePath }) {
-			os.Remove(path + ".download.json")
-		}
+		// The old copy's download record goes with it; a file the new copy
+		// replaced has the new download's record.
+		os.Remove(path + ".download.json" + asideSuffix)
 	}
 	if id == "web-launcher" && len(old) > 0 {
 		if err := weblauncher.CleanBundle(root); err != nil {
@@ -636,13 +642,26 @@ func recoverAsides(root string, entries []manifest.RealizedEntry) {
 				}
 			}
 		}
+		record := path + ".download.json"
 		if _, err := os.Lstat(path + asideSuffix); err != nil {
+			// The update finished; only its old record may be left.
+			os.Remove(record + asideSuffix)
 			continue
 		}
 		if err := os.RemoveAll(path); err == nil {
 			err = os.Rename(path+asideSuffix, path)
 			if err != nil {
 				slog.Warn("restoring the previous copy", "id", e.ID, "error", err)
+				continue
+			}
+		}
+		// What the abandoned download left goes: its partial file and its
+		// record, which the old copy's own record replaces.
+		os.Remove(path + ".part")
+		os.Remove(record)
+		if exists(record + asideSuffix) {
+			if err := os.Rename(record+asideSuffix, record); err != nil {
+				slog.Warn("restoring the previous download record", "id", e.ID, "error", err)
 			}
 		}
 	}
