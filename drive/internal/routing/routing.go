@@ -124,26 +124,30 @@ func (s *Service) Route(profile string, points []routegraph.Point) (*Result, err
 	if len(graphs) == 0 {
 		return nil, fmt.Errorf("no routing data on this drive. Add routes with the Svalbard host: svalbard add osm-routing-uusimaa")
 	}
-	var chosen *loadedGraph
-	var source string
+	// Choose by the files' headers; load only the chosen graph.
+	var chosenGraph *Graph
 	area := int64(-1)
 	var problems []string
-	for _, graph := range graphs {
-		loaded, err := s.load(graph)
+	for i, graph := range graphs {
+		info, err := routegraph.ReadInfo(filepath.Join(s.root, "maps", path.Base(graph.Path)))
+		if errors.Is(err, routegraph.ErrVersion) {
+			problems = append(problems, graph.Name+" was built by a newer Svalbard. Update Svalbard on this drive to route with it")
+			continue
+		}
 		if err != nil {
-			problems = append(problems, err.Error())
+			problems = append(problems, graph.Name+" cannot be read: "+err.Error())
 			continue
 		}
 		all := true
 		for _, point := range points {
-			all = all && covers(loaded.bounds, point)
+			all = all && covers(info.Bounds, point)
 		}
-		size := int64(loaded.bounds[2]-loaded.bounds[0]) * int64(loaded.bounds[3]-loaded.bounds[1])
+		size := int64(info.Bounds[2]-info.Bounds[0]) * int64(info.Bounds[3]-info.Bounds[1])
 		if all && (area < 0 || size < area) {
-			chosen, source, area = loaded, graph.Name, size
+			chosenGraph, area = &graphs[i], size
 		}
 	}
-	if chosen == nil {
+	if chosenGraph == nil {
 		if len(problems) > 0 {
 			return nil, errors.New(strings.Join(problems, "; "))
 		}
@@ -153,6 +157,11 @@ func (s *Service) Route(profile string, points []routegraph.Point) (*Result, err
 		}
 		return nil, fmt.Errorf("no routing data covers all these points (this drive has %s). Add osm-routing-finland with the Svalbard host for the whole country", strings.Join(names, ", "))
 	}
+	chosen, err := s.load(*chosenGraph)
+	if err != nil {
+		return nil, err
+	}
+	source := chosenGraph.Name
 	route, err := chosen.router.Route(points, p)
 	switch {
 	case errors.Is(err, routegraph.ErrNoRoad):

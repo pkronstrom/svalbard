@@ -334,3 +334,26 @@ func Open(path string) (*Graph, error) {
 	defer file.Close()
 	return Read(file)
 }
+
+// Info is a graph file's header: what it covers and which build made it.
+type Info struct {
+	BuildID string
+	Bounds  [4]int32
+}
+
+// ReadInfo reads only the header of the graph file at path.
+func ReadInfo(path string) (Info, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return Info{}, err
+	}
+	defer file.Close()
+	var h header
+	if err := binary.Read(file, binary.LittleEndian, &h); err != nil || string(h.Magic[:]) != Magic {
+		return Info{}, errors.New("not a routing graph")
+	}
+	if h.Version != Version {
+		return Info{}, ErrVersion
+	}
+	return Info{BuildID: string(trimZero(h.BuildID[:])), Bounds: h.Bounds}, nil
+}

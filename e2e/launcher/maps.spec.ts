@@ -240,6 +240,70 @@ test('a print frame fits an area tapped on the map', async ({ page }) => {
   await expect(page.locator('.map-card')).toHaveCount(0);
 });
 
+// Routes: a small street grid is installed for this test, as a routing recipe
+// would; two cards set the start and end, and the route saves and exports.
+test.describe('routes', () => {
+  const graph = path.join(fixtureVault, 'maps', 'routing-grid.graph');
+  const list = path.join(fixtureVault, '.svalbard', 'maps.json');
+  let original = '';
+  test.beforeAll(() => {
+    original = fs.readFileSync(list, 'utf8');
+    fs.copyFileSync(new URL('./fixtures/routing-grid.graph', import.meta.url), graph);
+    const maps = JSON.parse(original);
+    maps.routing = [{ id: 'grid', name: 'Test grid', path: 'maps/routing-grid.graph' }];
+    fs.writeFileSync(list, JSON.stringify(maps));
+  });
+  test.afterAll(() => {
+    fs.writeFileSync(list, original);
+    fs.rmSync(graph, { force: true });
+    fs.rmSync(collections, { recursive: true, force: true });
+  });
+
+  async function tapAt(page: Page, lngLat: [number, number]) {
+    const point = await page.evaluate(async (at) => {
+      const map = (window as unknown as { svalbardMap: MapHandle }).svalbardMap;
+      return map.project(at);
+    }, lngLat);
+    const box = (await page.locator('#maps-canvas canvas').boundingBox())!;
+    await page.mouse.click(box.x + point.x, box.y + point.y);
+  }
+
+  test('a route between two tapped places saves and exports as GPX', async ({ page }, testInfo) => {
+    fs.rmSync(collections, { recursive: true, force: true });
+    await page.addInitScript(captureMap);
+    await open(page, '#maps?at=60.201,24.942,15');
+    await expect(page.getByRole('tab', { name: 'Route' })).toBeVisible({ timeout: 30_000 });
+    await tapAt(page, [24.9401, 60.2000]);
+    await page.locator('.map-card').getByRole('button', { name: 'Route from' }).click();
+    // With the Route tab open, the next tap is the end; no card opens.
+    await tapAt(page, [24.9439, 60.2020]);
+    await expect(page.locator('.map-card')).toHaveCount(0);
+    const result = page.getByRole('region', { name: 'Route result' });
+    await expect(result).toContainText('min', { timeout: 30_000 });
+    const directions = result.getByRole('list', { name: 'Directions' });
+    await expect(directions).toContainText(/Rantakatu|Länsitie/);
+    await expect(result).toContainText('Test grid');
+
+    await page.getByRole('group', { name: 'Way of travel' }).getByRole('button', { name: 'By car' }).click();
+    await expect(page.getByRole('group', { name: 'Way of travel' }).getByRole('button', { name: 'By car' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(result).toContainText('min');
+
+    await result.getByRole('button', { name: 'Save' }).click();
+    await expect(result.getByRole('button', { name: 'Saved to Routes' })).toBeVisible();
+    const saved = JSON.parse(fs.readFileSync(path.join(collections, 'Routes.geojson'), 'utf8'));
+    expect(saved.features[0].geometry.type).toBe('LineString');
+    expect(saved.features[0].properties).toMatchObject({ kind: 'route', profile: 'car' });
+
+    const download = page.waitForEvent('download');
+    await result.getByRole('button', { name: 'GPX' }).click();
+    const file = testInfo.outputPath('route.gpx');
+    await (await download).saveAs(file);
+    const gpx = fs.readFileSync(file, 'utf8');
+    expect(gpx).toContain('<gpx version="1.1"');
+    expect(gpx).toContain('<trkpt lat="60.2');
+  });
+});
+
 test('a launch can open the atlas at Maps', async ({ page }) => {
   launch();
   const reply = await control(socket(), 'open maps');

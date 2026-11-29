@@ -15,7 +15,7 @@ function node(tag, className, text) {
 // Each exports attach(maps, api) and adds what it offers through api: panel
 // tabs {id, label, render(panel, maps)}, card actions {label, run(lngLat,
 // feature, maps)}, and taps it wants before the card {(lngLat) => handled}.
-const extensions = ["/pins.js", "/map-search.js", "/print.js"];
+const extensions = ["/route.js", "/pins.js", "/map-search.js", "/print.js"];
 export const tabs = [];
 export const cardActions = [];
 export const tapHandlers = [];

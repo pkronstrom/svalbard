@@ -384,3 +384,19 @@ export function findPins(query) {
   }
   return found.slice(0, 10);
 }
+
+// addToCollection adds a feature to the named collection, creating it when
+// it is new, saves it and shows it in the Pins tab.
+export async function addToCollection(name, feature) {
+  feature = {...feature, id: feature.id || newID()};
+  if (!open.has(name)) {
+    if (list.some(c => c.name === name && !c.problem)) await load(name, true);
+    else await create(name);
+  }
+  const entry = open.get(name);
+  entry.visible = true;
+  entry.data.features.push(feature);
+  active = name;
+  await save(name);
+  return !entry.conflict;
+}
