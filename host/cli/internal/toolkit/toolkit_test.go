@@ -1,7 +1,9 @@
 package toolkit
 
 import (
+	"crypto/sha256"
 	"encoding/json"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -11,8 +13,10 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/pkronstrom/svalbard/host/cli/internal/buildinfo"
 	"github.com/pkronstrom/svalbard/host/cli/internal/catalog"
 	"github.com/pkronstrom/svalbard/host/cli/internal/manifest"
+	"github.com/pkronstrom/svalbard/lib/bintree"
 )
 
 // Local structs matching the drive RuntimeConfig JSON format,
@@ -930,4 +934,45 @@ func TestRuntimeDirIsUsedInsteadOfABuild(t *testing.T) {
 	if _, err := loadRuntimeBinaries(); err == nil {
 		t.Error("a runtime folder missing a platform was accepted")
 	}
+}
+
+// Every apply records which Svalbard installed the drive's runtime, and the
+// host can tell whether the drive's runtime is the one it carries.
+func TestRuntimeVersionIsRecordedAndCompared(t *testing.T) {
+	stubRuntimeBinarySources(t)
+	previous := buildinfo.Version
+	buildinfo.Version = "1.2.3"
+	t.Cleanup(func() { buildinfo.Version = previous })
+	root := t.TempDir()
+	if err := Generate(root, nil, "", GenerateOpts{}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(filepath.Join(root, svalbardDir, "runtime", "version")); string(got) != "1.2.3\n" {
+		t.Fatalf("runtime version file = %q", got)
+	}
+
+	hostRuntime := filepath.Join(root, svalbardDir, "runtime", bintree.Platform(), runtimeBinaryName)
+	previousHash := hostRuntimeHash
+	t.Cleanup(func() { hostRuntimeHash = previousHash })
+	hostRuntimeHash = func() (string, bool) { return sha256File(t, hostRuntime), true }
+	if st := RuntimeStatus(root); st.Version != "1.2.3" || st.Behind || !st.Known {
+		t.Fatalf("a drive with this computer's runtime: %+v", st)
+	}
+	hostRuntimeHash = func() (string, bool) { return "something newer", true }
+	if st := RuntimeStatus(root); !st.Behind || !st.Known {
+		t.Fatalf("a drive with another runtime: %+v", st)
+	}
+	hostRuntimeHash = func() (string, bool) { return "", false }
+	if st := RuntimeStatus(root); st.Known {
+		t.Fatalf("a dev build without its own runtime claims to know: %+v", st)
+	}
+}
+
+func sha256File(t *testing.T, path string) string {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return fmt.Sprintf("%x", sha256.Sum256(data))
 }

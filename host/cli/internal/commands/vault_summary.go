@@ -10,6 +10,7 @@ import (
 	"github.com/pkronstrom/svalbard/host/cli/internal/index"
 	"github.com/pkronstrom/svalbard/host/cli/internal/manifest"
 	"github.com/pkronstrom/svalbard/host/cli/internal/searchdb"
+	"github.com/pkronstrom/svalbard/host/cli/internal/toolkit"
 	"github.com/pkronstrom/svalbard/host/cli/internal/volumes"
 )
 
@@ -24,6 +25,9 @@ type VaultSummary struct {
 	LastApplied                                    string
 	Platforms                                      []string
 	IndexStrategy                                  string
+	// Runtime is the drive's own Svalbard against this computer's, for a
+	// vault that has been applied.
+	Runtime toolkit.RuntimeState
 }
 
 // SummarizeVault reads the vault at root. With a nil catalog the counts are
@@ -54,6 +58,9 @@ func SummarizeVault(root string, cat *catalog.Catalog) (VaultSummary, error) {
 	}
 	if len(m.Desired.Presets) > 0 {
 		s.Preset = m.Desired.Presets[0]
+	}
+	if s.LastApplied != "" {
+		s.Runtime = toolkit.RuntimeStatus(root)
 	}
 	s.Desired = len(m.Desired.Items)
 	s.Pending = s.Desired - s.Realized

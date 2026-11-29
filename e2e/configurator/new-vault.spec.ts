@@ -110,4 +110,12 @@ async function clearSelection(page: Page) {
     await expect.poll(() => ticked.count()).toBeLessThan(n);
   }
   await expect(page.getByText('No changes staged.')).toBeVisible();
+  // Essentials holds toybox, which has only Linux builds: on a Mac it is
+  // selected but Not for these computers, no change, so the Changes view
+  // leaves it.
+  if (!(await footer(page).textContent())?.includes('0 recipes')) {
+    await page.getByRole('button', { name: 'All', exact: true }).click();
+    await tick(page, 'toybox', false);
+    await page.getByRole('searchbox', { name: 'Search recipes' }).fill('');
+  }
 }

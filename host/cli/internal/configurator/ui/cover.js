@@ -152,9 +152,19 @@ export async function renderCover() {
             el("a", { class: "link", href: "#", onclick: (e) => { e.preventDefault(); createDraft({ step: "edition" }); } }, "Compare the editions", icon("arrow"))))),
       el("footer", { class: "cover-foot" },
         el("span", { class: "italic" }, "A tool for building and preserving your offline archive."),
-        el("span", { class: "meta" }, plural((app.state.vaults || []).length, "vault") + " connected"))),
+        el("span", { class: "meta" }, plural((app.state.vaults || []).length, "vault") + " connected · ", versionLine()))),
   ];
   return { indexed: false, nodes };
+}
+
+// versionLine names this computer's Svalbard and, when GitHub has a newer
+// release, links to it.
+function versionLine() {
+  const latest = app.state.latest || {};
+  return el("span", {}, "Svalbard " + (app.state.version || "dev"),
+    latest.newer ? [" · ", el("a", { class: "link", href: latest.url, target: "_blank", rel: "noopener" }, latest.version + " is out")]
+      // A development build is no release to compare; it still names the newest.
+      : latest.version && !/^\d/.test(app.state.version || "") ? [" · newest release ", el("a", { class: "link", href: latest.url, target: "_blank", rel: "noopener" }, latest.version)] : null);
 }
 
 // renderOpen lists vaults to open: on connected drives, recently opened, or

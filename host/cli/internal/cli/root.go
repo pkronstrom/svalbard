@@ -11,6 +11,7 @@ import (
 	"strings"
 	"syscall"
 
+	"github.com/pkronstrom/svalbard/host/cli/internal/buildinfo"
 	"github.com/pkronstrom/svalbard/host/cli/internal/catalog"
 	"github.com/pkronstrom/svalbard/host/cli/internal/commands"
 	"github.com/pkronstrom/svalbard/host/cli/internal/index"
@@ -29,6 +30,7 @@ var Version = "dev"
 // NewRootCommand returns the top-level svalbard CLI command with all
 // hard-reset subcommands registered.
 func NewRootCommand() *cobra.Command {
+	buildinfo.Version = Version
 	root := &cobra.Command{
 		Use:     "svalbard",
 		Short:   "Provision and reconcile offline knowledge vaults",

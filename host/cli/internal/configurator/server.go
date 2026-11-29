@@ -22,6 +22,7 @@ type Server struct {
 	jobs   *Runner
 	// redeem serves the launcher's browser handoff; nil without a launcher.
 	redeem http.HandlerFunc
+	latest latestRelease
 }
 
 // New returns a server whose API answers requests carrying key, with the

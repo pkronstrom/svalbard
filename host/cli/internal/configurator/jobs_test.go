@@ -785,3 +785,24 @@ func TestEditsMadeWhileAVaultIsCreatedStayStaged(t *testing.T) {
 		t.Fatalf("draft after create: edited %v base %v, want the later addition still staged", d.Edited, d.Base)
 	}
 }
+
+// With nothing staged, a sync still applies: that is how the drive gets this
+// computer's Svalbard ("Update Svalbard on the drive").
+func TestSyncWithNothingStagedStillApplies(t *testing.T) {
+	var synced []string
+	vaults := vaultWith("zim-wikem", "kiwix-serve")
+	vaults.installed["/v"] = []string{"zim-wikem", "kiwix-serve"}
+	c := newTestServer(t, syncDeps(vaults, &synced))
+	d := c.open("/v")
+	if d.Changes != 0 {
+		t.Fatalf("setup: %d changes", d.Changes)
+	}
+	if code := c.do("POST", "/api/jobs", fmt.Sprintf(`{"draft":%q,"kind":"sync","rev":%d}`, d.ID, d.Rev), nil); code != 200 {
+		t.Fatalf("sync with nothing staged: %d", code)
+	}
+	for deadline := time.Now().Add(2 * time.Second); len(synced) == 0 && time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+	}
+	if len(synced) == 0 || synced[0] != "/v" {
+		t.Fatalf("synced %v, want the vault applied", synced)
+	}
+}

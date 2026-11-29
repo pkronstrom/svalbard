@@ -53,6 +53,8 @@ export function svalbardEnv(extra: Record<string, string> = {}): NodeJS.ProcessE
     SVALBARD_CACHE_DIRS: cacheDirs,
     SVALBARD_NO_TRAY: '1',
     SVALBARD_LAUNCH_DIR: launchDir,
+    // The configurator asks GitHub for the newest release; tests stay offline.
+    SVALBARD_NO_UPDATE_CHECK: '1',
     ...extra,
   };
 }

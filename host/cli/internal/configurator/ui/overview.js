@@ -18,6 +18,15 @@ export function downloadOnly(d) {
 export const platformNames = { "macos-arm64": "Mac, Apple silicon", "macos-x86_64": "Mac, Intel", "linux-x86_64": "Linux, x86-64", "linux-arm64": "Linux, ARM" };
 export const strategyNames = { keyword: "Keyword search", semantic: "Keyword and meaning search", full: "Full search with all embeddings", none: "No search index" };
 
+// runtimeLine says which Svalbard is on the drive against this computer's.
+function runtimeLine(runtime) {
+  const host = /^\d/.test(app.state.version || "") ? app.state.version : "a development build";
+  const drive = runtime.version ? "Svalbard " + runtime.version : "An earlier Svalbard";
+  if (!runtime.known) return drive + " is on the drive.";
+  if (!runtime.behind) return (runtime.version ? "Svalbard " + runtime.version : "This computer's Svalbard") + ", the same as this computer.";
+  return drive + " is on the drive; this computer has " + host + "." + (app.draft.changes ? " Synchronizing updates it." : "");
+}
+
 // hasAtlas reports whether the vault has its atlas (web-launcher) on the
 // drive, which the atlas action opens.
 export function hasAtlas(d) {
@@ -91,6 +100,7 @@ export function renderOverview() {
   const disk = app.vault && app.vault.disk;
   const preset = presetOf(d.preset);
   const strategy = sum.IndexStrategy || "keyword";
+  const runtime = sum.Runtime || {};
   const intents = [
     d.available.length ? [`#/d/${d.id}/updates`, plural(d.available.length, "update") + " available", "Newer versions of installed recipes.", "warn"] : null,
     [`#/d/${d.id}/recipes`, "Add or remove recipes", "Change what the vault holds; nothing is written until you review it."],
@@ -121,7 +131,8 @@ export function renderOverview() {
           el("dt", { class: "label" }, "Recipes"), el("dd", {}, plural(sum.Realized || 0, "installed item") + (sum.Pending ? " · " + sum.Pending + " not installed yet" : "")),
           el("dt", { class: "label" }, "Runs on"), el("dd", {}, (sum.Platforms || d.platforms || []).map((p) => platformNames[p] || p).join("; ")),
           el("dt", { class: "label" }, "Search"), el("dd", {}, searchLine(strategy, index)),
-          el("dt", { class: "label" }, "Last written"), el("dd", {}, date(sum.LastApplied))),
+          el("dt", { class: "label" }, "Last written"), el("dd", {}, date(sum.LastApplied)),
+          runtime.known || runtime.version ? [el("dt", { class: "label" }, "Svalbard"), el("dd", {}, runtimeLine(runtime))] : null),
         el("nav", { class: "intents", "aria-label": "Next actions" },
           el("h2", { class: "label" }, "Next actions"),
           el("ul", {}, intents.map(([href, title, sub, kind]) => el("li", {},
@@ -129,7 +140,9 @@ export function renderOverview() {
           hasAtlas(d) ? el("button", { class: "link", type: "button", onclick: openAtlas }, "Open the vault's atlas", icon("arrow")) : null)),
     ],
     status: draftStatus(),
-    actions: !d.changes ? []
+    // An apply installs this computer's Svalbard on the drive, so a drive
+    // behind it is one action away even with nothing else to change.
+    actions: !d.changes ? (runtime.behind ? [el("button", { class: "btn", type: "button", onclick: () => startJob("sync") }, "Update Svalbard on the drive", icon("arrow"))] : [])
       : downloadOnly(d) ? [action(`#/d/${d.id}/review`, "See the list"),
         el("button", { class: "btn", type: "button", onclick: () => startJob("sync") },
           "Download " + plural((d.plan.Detail.download || []).length, "item") + " · " + gb(d.plan.Detail.download_gb || 0), icon("arrow"))]

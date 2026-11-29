@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/pkronstrom/svalbard/host/cli/internal/buildinfo"
 	"github.com/pkronstrom/svalbard/host/cli/internal/commands"
 	"github.com/pkronstrom/svalbard/host/cli/internal/manifest"
 	"github.com/pkronstrom/svalbard/host/cli/internal/volumes"
@@ -162,7 +163,8 @@ func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 			recents = append(recents, info)
 		}
 	}
-	writeJSON(w, 200, map[string]any{"volumes": vols, "vaults": vaults, "recents": recents, "drafts": drafts, "host_platform": bintree.Platform()})
+	writeJSON(w, 200, map[string]any{"volumes": vols, "vaults": vaults, "recents": recents, "drafts": drafts, "host_platform": bintree.Platform(),
+		"version": buildinfo.Version, "latest": s.latest.get(buildinfo.Version)})
 }
 
 func (s *Server) catalog(w http.ResponseWriter, r *http.Request) {

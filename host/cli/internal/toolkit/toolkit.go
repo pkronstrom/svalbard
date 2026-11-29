@@ -15,6 +15,8 @@ import (
 	"sync"
 	"unicode"
 
+	"github.com/pkronstrom/svalbard/host/cli/internal/atomicfile"
+	"github.com/pkronstrom/svalbard/host/cli/internal/buildinfo"
 	"github.com/pkronstrom/svalbard/host/cli/internal/catalog"
 	"github.com/pkronstrom/svalbard/host/cli/internal/manifest"
 )
@@ -657,7 +659,8 @@ func installRuntimeBinaries(root string) error {
 			return err
 		}
 	}
-	return nil
+	// Which Svalbard installed these, for the configurator to show.
+	return atomicfile.Write(filepath.Join(root, svalbardDir, "runtime", runtimeVersionFile), []byte(buildinfo.Version+"\n"), 0o644)
 }
 
 func writeRootScripts(root string, envVars map[string]string) error {
