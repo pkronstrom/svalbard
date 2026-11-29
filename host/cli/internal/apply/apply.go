@@ -760,7 +760,9 @@ func executeJob(
 	var lastReport time.Time
 	dlProgress := func(downloaded, total int64) {
 		now := time.Now()
-		if now.Sub(lastReport) < 250*time.Millisecond {
+		// The last bytes always report: writing them out and checking them
+		// can take a while on a slow drive, and the page says so.
+		if now.Sub(lastReport) < 250*time.Millisecond && (total <= 0 || downloaded < total) {
 			return
 		}
 		lastReport = now

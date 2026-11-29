@@ -125,12 +125,14 @@ function opsRows(job, d) {
     const it = job.items.get(row.id) || {};
     const total = it.total || row.size;
     const got = it.status === "done" ? total : Math.min(it.downloaded || 0, total || Infinity);
-    const state = it.status === "done" ? "done" : it.status === "failed" ? "failed" : it.status === "active" ? (it.step && !it.total ? "building" : "active") : "waiting";
+    // All bytes in but not done yet: being written out to the drive and checked.
+    const state = it.status === "done" ? "done" : it.status === "failed" ? "failed"
+      : it.status === "active" ? (it.step && !it.total ? "building" : it.total && it.downloaded >= it.total ? "finishing" : "active") : "waiting";
     return { ...row, total, got, state, step: it.step, error: it.error };
   });
 }
 
-const STATE_TEXT = { done: "Done", failed: "Failed", active: "Downloading", building: "Building", waiting: "Waiting" };
+const STATE_TEXT = { done: "Done", failed: "Failed", active: "Downloading", building: "Building", finishing: "Finishing", waiting: "Waiting" };
 
 export function renderOps() {
   const d = app.draft;
@@ -166,7 +168,8 @@ export function renderOps() {
         return el("li", { class: "download " + r.state },
           kindIcon(r.id, item.Type),
           el("span", { class: "download-name" }, el("span", { class: "title" }, item.Label || r.id),
-            r.state === "failed" ? el("span", { class: "desc error-text" }, r.error || "failed") : r.state === "building" && r.step ? el("span", { class: "desc" }, r.step) : null),
+            r.state === "failed" ? el("span", { class: "desc error-text" }, r.error || "failed") : r.state === "building" && r.step ? el("span", { class: "desc" }, r.step)
+              : r.state === "finishing" ? el("span", { class: "desc" }, "Writing it to the vault, then checking it") : null),
           el("span", { class: "state-word" }, r.replace && r.state === "waiting" ? "Update waiting" : STATE_TEXT[r.state]),
           el("div", { class: "bar small", role: "progressbar", "aria-label": item.Label || r.id, "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": Math.round(p) }, el("span", { style: `width:${p}%` })),
           el("span", { class: "num" }, r.state === "done" || !r.got ? bytes(r.total) : bytes(r.got) + " / " + bytes(r.total)));

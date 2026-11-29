@@ -999,3 +999,33 @@ func TestBareBinaryIsReusedFromAnotherVault(t *testing.T) {
 		t.Fatalf("installed %q", got)
 	}
 }
+
+// The last bytes of a download always report, so the page can say the
+// file is being written out and checked rather than stall short of its size.
+func TestDownloadReportsItsLastBytes(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Length", "3")
+		_, _ = w.Write([]byte("a"))
+		w.(http.Flusher).Flush()
+		time.Sleep(50 * time.Millisecond) // well within the 250 ms between reports
+		_, _ = w.Write([]byte("bc"))
+	}))
+	defer server.Close()
+	cat := newTestCatalogWithURL(t, "guide", "zim", server.URL+"/guide.zim")
+	recipe, ok := cat.RecipeByID("guide")
+	if !ok {
+		t.Fatal("missing test recipe")
+	}
+	var full []ProgressEvent
+	result := executeJob(context.Background(), t.TempDir(), downloadJob{id: "guide", recipe: recipe}, cat, nil, map[string]bool{"guide": true}, func(ev ProgressEvent) {
+		if ev.Total == 3 && ev.Downloaded == 3 {
+			full = append(full, ev)
+		}
+	})
+	if result.err != nil {
+		t.Fatal(result.err)
+	}
+	if len(full) == 0 || full[0].Status != "active" {
+		t.Fatalf("no report of all 3 bytes while active: %+v", full)
+	}
+}

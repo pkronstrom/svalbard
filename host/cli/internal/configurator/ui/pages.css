@@ -256,7 +256,7 @@ fieldset.regional legend { width: 100%; margin-bottom: 6px; }
 .download-name .desc { display: block; font: .9rem/1.3 var(--serif); color: var(--muted); }
 .download .error-text { color: var(--error); }
 .state-word { font: var(--label)/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
-.download.active .state-word, .download.building .state-word { color: var(--accent); }
+.download.active .state-word, .download.building .state-word, .download.finishing .state-word { color: var(--accent); }
 .download.done .state-word { color: var(--spine); }
 .download.failed .state-word { color: var(--error); }
 .bar.small { height: 6px; margin: 0; }
