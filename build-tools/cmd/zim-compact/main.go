@@ -29,9 +29,9 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"golang.org/x/image/draw"
 	_ "golang.org/x/image/webp"
 
-	"github.com/pkronstrom/svalbard/build-tools/pkg/imaging"
 	"github.com/stazelabs/gozim/zim"
 )
 
@@ -295,7 +295,9 @@ func resizeImage(data []byte, maxWidth uint, jpegQuality int) ([]byte, error) {
 		return data, nil // already small enough
 	}
 
-	resized := imaging.Resize(img, maxWidth)
+	height := max(1, bounds.Dy()*int(maxWidth)/bounds.Dx())
+	resized := image.NewRGBA(image.Rect(0, 0, int(maxWidth), height))
+	draw.CatmullRom.Scale(resized, resized.Bounds(), img, bounds, draw.Src, nil)
 
 	var buf bytes.Buffer
 	if err := jpeg.Encode(&buf, resized, &jpeg.Options{Quality: jpegQuality}); err != nil {

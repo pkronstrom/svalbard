@@ -1,6 +1,10 @@
 package main
 
 import (
+	"bytes"
+	"image"
+	"image/jpeg"
+	"image/png"
 	"os"
 	"path/filepath"
 	"testing"
@@ -74,5 +78,27 @@ func TestOutputPathForImagePreservesOriginalAssetPath(t *testing.T) {
 	want := "/tmp/_assets_/Hookworms.JPG"
 	if got != want {
 		t.Fatalf("got %q, want %q", got, want)
+	}
+}
+
+func TestResizeImageScalesToMaxWidthKeepingAspect(t *testing.T) {
+	src := image.NewRGBA(image.Rect(0, 0, 400, 200))
+	for i := range src.Pix {
+		src.Pix[i] = byte(i)
+	}
+	var data bytes.Buffer
+	if err := png.Encode(&data, src); err != nil {
+		t.Fatal(err)
+	}
+	out, err := resizeImage(data.Bytes(), 100, 80)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := jpeg.Decode(bytes.NewReader(out))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b := got.Bounds(); b.Dx() != 100 || b.Dy() != 50 {
+		t.Errorf("resized to %dx%d, want 100x50", b.Dx(), b.Dy())
 	}
 }
