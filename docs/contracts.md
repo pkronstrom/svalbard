@@ -80,9 +80,18 @@ here. Read the section for the area you touch before planning a change to it.
 - **Servers bind loopback only.** The atlas and the configurator check the exact Host and Origin;
   every change is a same-origin POST. The session key comes from a one-use launch handoff (a
   local file that POSTs a grant) and never appears in a URL or a log.
-- **App, map and document servers are read-only and confined:** GET and HEAD only, a Host of
+- **App and document servers are read-only and confined:** GET and HEAD only, a Host of
   `localhost` or `127.0.0.1` with the server's port, no dot segments, files read through
   `os.Root`. The drive's file server never serves `wiki/`, `workspace/` or hidden folders.
+- **Maps open in the atlas.** Apply lists the installed map layers in `.svalbard/maps.json`
+  (version 1) and writes no viewer page. The atlas serves tile archives directly under `maps/`
+  with byte ranges and the three `maplibre-vendor` files by name, all through `os.Root` and its
+  usual Host checks. Its content security policy allows `worker-src 'self' blob:` and
+  `img-src 'self' data: blob:`, which MapLibre needs and nothing else uses. Basemap cartography
+  is code in the atlas page, chosen from the tile schema; recipes style overlays. A runtime that
+  finds an atlas page without `maps.js` says to update web-launcher instead of offering Maps.
+- **A launch may name a route.** The control socket's `open <route>` takes one lowercase word
+  (at most 16 letters); the redeemed page opens at `/#<route>`.
 - **One app server, one origin, per app.** `{item_url}` is the item's absolute URL, escaped as a
   query value, and valid only in a launch path's query. `{origin}` is filled by the drive
   (`apps.LaunchURL`, `appAddress` in `frontpage.js`), never by the host.

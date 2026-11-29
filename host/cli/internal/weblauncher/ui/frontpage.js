@@ -164,10 +164,14 @@ function sizeOf(item) {
   const power = Math.min(3, Math.floor(Math.log(item.bytes) / Math.log(1024)));
   return sizeNumber.format(item.bytes / 1024 ** power) + " " + ["B","KiB","MiB","GiB"][power];
 }
+// A map entry opens the Maps view with its layer shown and fitted.
+function mapRoute(item) {
+  return "maps?" + new URLSearchParams({layer:item.id});
+}
 function overviewRow(item, level) {
   const row = node("li", "overview-row");
   const link = node("a", "register-link");
-  link.href = "#" + item.route;
+  link.href = "#" + (actionOf(item, "map") ? mapRoute(item) : item.route);
   // A library or skill's id is a path; its version says more.
   const accession = item.kind === "source" ? item.note || "" : item.id || item.savedPath?.replace(/\/index\.html?$/i, "") || "—";
   const id = node("span", "register-id", accession.length>18 ? accession.slice(0,10)+"…"+accession.slice(-7) : accession);
@@ -204,6 +208,7 @@ function buildNavigation(data) {
   byId("vault").textContent = data.drive + (data.preset ? " · " + data.preset : "");
   // Search always finds the drive's items; its articles too when indexed.
   byId("search-nav").hidden = false;
+  byId("maps-nav").hidden = !data.hasMaps;
 
   data.groups.forEach((group, index) => {
     const items = group.items.filter(item => item.kind !== "search");
@@ -701,6 +706,11 @@ function renderItem() {
   // A tool listed under "Open with" is not offered twice.
   const offered = new Set(openWithActions(item).map(({action}) => action.service));
   for (const action of item.actions || []) {
+    if (action.kind === "map") {
+      const open = node("a", "button primary", action.label);
+      open.href = "#" + mapRoute(item);
+      controls.append(open);
+    }
     if (action.kind === "open" && !offered.has(action.service)) controls.append(button(action.label, "secondary", () => openWith(action)));
     if (action.kind === "download") {
       const original=node("a","button secondary", action.label);
@@ -825,17 +835,19 @@ function renderRoute() {
   selection = route === "terminal" ? shellItem : entries.get(route);
   articleOpen = Boolean((inventory.hasSearch || selection?.icon === "browse") && params.has("source") && params.has("path") && (route==="read" || (selection?.source===params.get("source") || (selection?.source?.endsWith(".zim") && params.get("source").startsWith(selection.source+"/")))));
   const inSearch = route === "search" || (inventory.hasSearch && articleOpen);
-  if (!selection && !inSearch && route !== "overview" && route !== "services") route = "cover";
+  const inMaps = route === "maps" && inventory.hasMaps;
+  if (!selection && !inSearch && !inMaps && route !== "overview" && route !== "services") route = "cover";
   // Focus view belongs to a resource; the catalogue and search keep the shell.
   if (!selection && !articleOpen && document.body.classList.contains("reader-focus")) { document.body.classList.remove("reader-focus"); syncFocusLabels(); }
-  updateRail(route === "cover" || (indexCollapsed ?? false));
+  // The map panel takes the margin, so Maps opens with it showing.
+  updateRail(route === "cover" || (!inMaps && (indexCollapsed ?? false)) || (inMaps && previousRoute === "maps" && document.body.classList.contains("rail")));
   byId("cover").hidden = route !== "cover";
   byId("crumbs").hidden = route === "cover";
   const parent = selection && collections.find(group => group.types.includes(overviewType(selection)));
   const crumb = byId("crumb-leaf");
-  crumb.hidden = !parent && !inSearch;
-  crumb.textContent = parent?.name || (inSearch ? "Search" : "");
-  crumb.href = parent ? collectionURL(parent) : "#search";
+  crumb.hidden = !parent && !inSearch && !inMaps;
+  crumb.textContent = parent?.name || (inSearch ? "Search" : inMaps ? "Maps" : "");
+  crumb.href = parent ? collectionURL(parent) : inMaps ? "#maps" : "#search";
   byId("source-view").classList.remove("error");
   byId("source-view").hidden = true;
 
@@ -858,6 +870,11 @@ function renderRoute() {
   byId("search-panel").hidden = route !== "search";
   markSelection();
   toggleSidebar(false);
+  if (inMaps) {
+    import("/maps.js").then(view => { if (route === "maps") view.open(params); }).catch(error => note(byId("maps-status"), error.message, true));
+    return;
+  }
+  if (previousRoute === "maps") import("/maps.js").then(view => view.close());
 
   if (articleOpen) {
     openArticle(params,searchRead);

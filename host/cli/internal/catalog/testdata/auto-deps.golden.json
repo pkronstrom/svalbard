@@ -167,7 +167,8 @@
   "fi-maps": {
     "auto": [
       "go-pmtiles",
-      "kiwix-serve"
+      "kiwix-serve",
+      "web-launcher"
     ],
     "missing": []
   },
@@ -609,7 +610,8 @@
     "auto": [
       "dufs",
       "go-pmtiles",
-      "maplibre-vendor"
+      "maplibre-vendor",
+      "web-launcher"
     ],
     "missing": []
   },
@@ -627,6 +629,10 @@
     "auto": [
       "kiwix-serve"
     ],
+    "missing": []
+  },
+  "recipe:freesewing-editor": {
+    "auto": [],
     "missing": []
   },
   "recipe:fzf": {
@@ -751,7 +757,8 @@
     "auto": [
       "dufs",
       "go-pmtiles",
-      "maplibre-vendor"
+      "maplibre-vendor",
+      "web-launcher"
     ],
     "missing": []
   },
@@ -913,7 +920,8 @@
     "auto": [
       "dufs",
       "go-pmtiles",
-      "maplibre-vendor"
+      "maplibre-vendor",
+      "web-launcher"
     ],
     "missing": []
   },
@@ -943,7 +951,8 @@
     "auto": [
       "dufs",
       "go-pmtiles",
-      "maplibre-vendor"
+      "maplibre-vendor",
+      "web-launcher"
     ],
     "missing": []
   },
@@ -963,7 +972,8 @@
   "recipe:maplibre-vendor": {
     "auto": [
       "dufs",
-      "go-pmtiles"
+      "go-pmtiles",
+      "web-launcher"
     ],
     "missing": []
   },
@@ -1019,7 +1029,8 @@
     "auto": [
       "dufs",
       "go-pmtiles",
-      "maplibre-vendor"
+      "maplibre-vendor",
+      "web-launcher"
     ],
     "missing": []
   },
@@ -1027,11 +1038,84 @@
     "auto": [],
     "missing": []
   },
+  "recipe:mml-topo-finland": {
+    "auto": [
+      "dufs",
+      "go-pmtiles",
+      "maplibre-vendor",
+      "web-launcher"
+    ],
+    "missing": []
+  },
+  "recipe:mml-topo-park-koli": {
+    "auto": [
+      "dufs",
+      "go-pmtiles",
+      "maplibre-vendor",
+      "web-launcher"
+    ],
+    "missing": []
+  },
+  "recipe:mml-topo-park-lemmenjoki": {
+    "auto": [
+      "dufs",
+      "go-pmtiles",
+      "maplibre-vendor",
+      "web-launcher"
+    ],
+    "missing": []
+  },
+  "recipe:mml-topo-park-oulanka": {
+    "auto": [
+      "dufs",
+      "go-pmtiles",
+      "maplibre-vendor",
+      "web-launcher"
+    ],
+    "missing": []
+  },
+  "recipe:mml-topo-park-pallas-yllastunturi": {
+    "auto": [
+      "dufs",
+      "go-pmtiles",
+      "maplibre-vendor",
+      "web-launcher"
+    ],
+    "missing": []
+  },
+  "recipe:mml-topo-park-pyha-luosto": {
+    "auto": [
+      "dufs",
+      "go-pmtiles",
+      "maplibre-vendor",
+      "web-launcher"
+    ],
+    "missing": []
+  },
+  "recipe:mml-topo-park-repovesi": {
+    "auto": [
+      "dufs",
+      "go-pmtiles",
+      "maplibre-vendor",
+      "web-launcher"
+    ],
+    "missing": []
+  },
+  "recipe:mml-topo-park-urho-kekkonen": {
+    "auto": [
+      "dufs",
+      "go-pmtiles",
+      "maplibre-vendor",
+      "web-launcher"
+    ],
+    "missing": []
+  },
   "recipe:mml-topo-uusimaa": {
     "auto": [
       "dufs",
       "go-pmtiles",
-      "maplibre-vendor"
+      "maplibre-vendor",
+      "web-launcher"
     ],
     "missing": []
   },
@@ -1111,7 +1195,8 @@
     "auto": [
       "dufs",
       "go-pmtiles",
-      "maplibre-vendor"
+      "maplibre-vendor",
+      "web-launcher"
     ],
     "missing": []
   },
@@ -1119,7 +1204,8 @@
     "auto": [
       "dufs",
       "go-pmtiles",
-      "maplibre-vendor"
+      "maplibre-vendor",
+      "web-launcher"
     ],
     "missing": []
   },
@@ -1195,7 +1281,8 @@
     "auto": [
       "dufs",
       "go-pmtiles",
-      "maplibre-vendor"
+      "maplibre-vendor",
+      "web-launcher"
     ],
     "missing": []
   },
@@ -1627,7 +1714,8 @@
     "auto": [
       "dufs",
       "go-pmtiles",
-      "maplibre-vendor"
+      "maplibre-vendor",
+      "web-launcher"
     ],
     "missing": []
   },
@@ -1635,7 +1723,8 @@
     "auto": [
       "dufs",
       "go-pmtiles",
-      "maplibre-vendor"
+      "maplibre-vendor",
+      "web-launcher"
     ],
     "missing": []
   },
@@ -1767,7 +1856,8 @@
     "auto": [
       "dufs",
       "go-pmtiles",
-      "maplibre-vendor"
+      "maplibre-vendor",
+      "web-launcher"
     ],
     "missing": []
   },
@@ -2050,7 +2140,8 @@
       "js-core",
       "py-docs",
       "svalbard-python",
-      "uv"
+      "uv",
+      "web-launcher"
     ],
     "missing": []
   },

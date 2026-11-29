@@ -30,6 +30,10 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
         <span class="tab-label" aria-hidden="true">Search</span>
       </a>
+      <a href="#maps" class="work-tab" id="maps-nav" hidden aria-label="Maps">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-2.5 6 2.5 6-2.5v14.5l-6 2.5-6-2.5-6 2.5z"/><path d="M9 3.5v14.5m6-12v14.5"/></svg>
+        <span class="tab-label" aria-hidden="true">Maps</span>
+      </a>
       <a href="#terminal" class="work-tab" aria-label="Terminal">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4" width="19" height="16" rx="2"/><path d="m6 9 3 3-3 3m6 0h4"/></svg>
         <span class="tab-label" aria-hidden="true">Terminal</span>
@@ -48,6 +52,10 @@
       <h2 id="margin-heading">Collections</h2><ol class="index-groups" id="margin-collections"></ol><h2 id="system-heading">System</h2><ul class="index-groups" id="system-collections"></ul>
       <a class="all-collections" href="#overview">Full catalogue →</a>
     </nav>
+    <section id="map-panel" class="map-panel" aria-label="Map tools" hidden>
+      <div id="map-tabs" class="map-tabs" role="tablist" aria-label="Map tools" hidden></div>
+      <div id="map-tab-panel" class="map-tab-panel" role="tabpanel"></div>
+    </section>
     <footer class="margin-foot"><a href="#services" id="service-summary">Services</a><span id="connection" class="local"><i aria-hidden="true"></i><span>Local session</span></span></footer>
     <div id="index-resize" role="separator" tabindex="0" aria-label="Index width" aria-orientation="vertical" aria-valuemin="220" aria-valuemax="340" aria-valuenow="232"></div>
   </aside>
@@ -109,6 +117,12 @@
         <div class="register-labels" aria-hidden="true"><span>Accession</span><span>Title</span><span>Format</span><span>Size</span></div>
         <div id="home-links" class="overview-list"></div>
         <noscript><p>Enable JavaScript to browse this dashboard, or open <code>./run</code> in a terminal.</p></noscript>
+      </section>
+
+      <section id="maps-view" class="maps-view" aria-label="Map" hidden>
+        <div id="maps-canvas" class="maps-canvas"></div>
+        <output id="maps-position" class="maps-position" aria-label="Map centre"></output>
+        <p id="maps-status" class="maps-status" role="status"></p>
       </section>
 
       <section id="services-panel" class="page" aria-labelledby="services-title" hidden>

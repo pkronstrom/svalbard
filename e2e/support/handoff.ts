@@ -27,7 +27,7 @@ export function directoryKey(dir: string): string {
 export const configuratorSocket = () => socketFor('svalbard-configurator', 'configurator');
 export const desktopSocket = (vault: string) => socketFor('svalbard-desktop', directoryKey(vault));
 
-export function request(socket: string, command: 'open' | 'status' | 'stop'): Promise<Reply> {
+export function request(socket: string, command: 'open' | 'status' | 'stop' | `open ${string}`): Promise<Reply> {
   return new Promise((resolve, reject) => {
     const conn = net.connect(socket);
     let data = '';

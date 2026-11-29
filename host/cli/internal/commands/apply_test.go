@@ -296,7 +296,7 @@ func TestEmptyApplyRepairsRuntimeAfterAllRecipesWereCheckpointed(t *testing.T) {
 	if err := InitVaultWithOptions(context.Background(), root, []string{"map"}, "chosen", "fi", nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := ApplyVault(context.Background(), root, cat); err == nil || !strings.Contains(err.Error(), "generating map viewer") {
+	if err := ApplyVault(context.Background(), root, cat); err == nil || !strings.Contains(err.Error(), "writing the map layer list") {
 		t.Fatalf("expected late runtime generation failure: %v", err)
 	}
 	saved, err := manifest.Load(filepath.Join(root, "manifest.yaml"))
@@ -325,7 +325,7 @@ func TestEmptyApplyRepairsRuntimeAfterAllRecipesWereCheckpointed(t *testing.T) {
 	if final.Realized.AppliedAt == "" || downloads.Load() != 1 {
 		t.Fatalf("empty-plan repair did not finish without redownload: %+v count=%d", final.Realized, downloads.Load())
 	}
-	if info, err := os.Stat(filepath.Join(root, "apps", "map", "index.html")); err != nil || info.Size() == 0 {
-		t.Fatalf("viewer not repaired: %v", err)
+	if info, err := os.Stat(filepath.Join(root, ".svalbard", "maps.json")); err != nil || info.Size() == 0 {
+		t.Fatalf("map layer list not repaired: %v", err)
 	}
 }

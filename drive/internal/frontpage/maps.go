@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"io/fs"
+	"mime"
 	"net/http"
 	"os"
 	"path"
@@ -21,6 +22,12 @@ const (
 	mapsManifestVersion = 1
 	maxMapsManifest     = 4 << 20
 )
+
+// Label glyphs are served from the atlas's zip, whose entries cannot seek, so
+// their type must be known rather than sniffed from the content.
+func init() {
+	_ = mime.AddExtensionType(".pbf", "application/x-protobuf")
+}
 
 var mapVendorFiles = map[string]string{
 	"maplibre-gl.js":  "text/javascript; charset=utf-8",

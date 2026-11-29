@@ -25,7 +25,7 @@ svalbard index --vault /Volumes/MyDrive
 cd /Volumes/MyDrive && ./run
 ```
 
-Run `./run web` from the vault for a browser dashboard. The sidebar lists installed actions and HTML pages under the vault's `workspace/`. In the catalogue, filter installed items by name, description, tag, or format and view them by collection, under the menu's headings, or A–Z. Archives, documents, maps and apps open in the page when selected. AI clients and models open in the dashboard's terminal with their own command, such as `./run opencode` or `./run qwen-4b`; a model's **Chat in browser** opens it in Open WebUI. **Wiki** opens the SilverBullet Markdown editor when installed. **Serve everything** starts the vault's available services and provides a local link to browse drive files. **Share on local network** starts the file server on the network.
+Run `./run web` from the vault for a browser dashboard. The sidebar lists installed actions and HTML pages under the vault's `workspace/`. In the catalogue, filter installed items by name, description, tag, or format and view them by collection, under the menu's headings, or A–Z. Archives, documents and apps open in the page when selected. Maps open in the dashboard's **Maps** view: the margin becomes the layer panel (basemap, overlays grouped by kind with their descriptions and sizes, the graticule), tapping the map shows what is there with its WGS84 and ETRS-TM35FIN coordinates, and the locate button asks the browser for this computer's position. `./run maps` opens the dashboard at Maps. AI clients and models open in the dashboard's terminal with their own command, such as `./run opencode` or `./run qwen-4b`; a model's **Chat in browser** opens it in Open WebUI. **Wiki** opens the SilverBullet Markdown editor when installed. **Serve everything** starts the vault's available services and provides a local link to browse drive files. **Share on local network** starts the file server on the network.
 
 `./run <name>` opens any menu entry directly, by one of its aliases or its id. `./run --help` lists the commands and each entry's name.
 
@@ -125,7 +125,7 @@ After `apply`, a vault typically contains:
 - `wiki/`: your own wiki pages, one Markdown file per page, created the first time the wiki is used
 - `.svalbard/`: runtime metadata, embedded runtime binaries, and generated action config
 - `run` and `activate`: launcher scripts for the on-drive runtime
-- `apps/map/index.html`: offline PMTiles viewer when map content is present
+- `.svalbard/maps.json`: the map layers the dashboard's Maps view draws, when map content is present
 
 ## Commands
 
@@ -191,7 +191,7 @@ Execute the reconciliation plan:
 - regenerate runtime metadata and launch scripts
 - print one line per item as it starts, finishes or fails
 - build the vault's configured search index
-- generate or remove the offline map viewer based on realized PMTiles
+- list the realized PMTiles layers for the dashboard's Maps view, and say when web-launcher has an update to match the drive's runtime
 
 ### `svalbard update [item...] [--all] [--replace] [--mark-current] [--json]`
 

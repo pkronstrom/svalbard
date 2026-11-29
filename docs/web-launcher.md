@@ -16,7 +16,7 @@ svalbard --vault /path/to/vault plan
 svalbard --vault /path/to/vault apply
 ```
 
-If a managed launcher has an update, run `svalbard --vault /path/to/vault update web-launcher`. Prior drives with the foreground dashboard can also use `./run web`. The optional recipe installs the atlas, fonts, viewer scripts and wrappers. The download contains only the graphical entry points. Copying one onto a prepared drive leaves its manifest, settings and personal files intact.
+If a managed launcher has an update, run `svalbard --vault /path/to/vault update web-launcher`; `apply` says so when it does. The atlas page must match the drive's runtime: a drive whose page predates the Maps view lists its maps with that instruction instead of opening them. `maplibre-vendor`, which every map pack installs, brings web-launcher with it. Prior drives with the foreground dashboard can also use `./run web`. The optional recipe installs the atlas, fonts, viewer scripts and wrappers. The download contains only the graphical entry points. Copying one onto a prepared drive leaves its manifest, settings and personal files intact.
 
 Standard default and Finland presets select the recipe. Clear it in the wizard or pass `--remove web-launcher` during vault creation for terminal-only use. Existing saved selections remain authoritative.
 

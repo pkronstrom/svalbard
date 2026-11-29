@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fixtureVault, hostPlatform, scratch } from '../support/env';
-import { expect, items, launch, open, runningRecord, stopAtlas, test } from './atlas';
+import { expect, items, launch, open, stopAtlas, test } from './atlas';
 
 const vault = path.join(scratch, 'browse-vault');
 const kiwixTree = `bin/${hostPlatform()}/kiwix-tools_macos-arm64-3.8.2.tar.gz.unpacked`;
@@ -115,10 +115,8 @@ test('browsing writes nothing to the stick', async ({ page }, testInfo) => {
   await page.waitForTimeout(2_500);
 
   // The map, with its layer off and on again.
-  await page.goto(url + '#resource/maps/hsy-vesipostit');
-  await expect(page.getByRole('region', { name: items.waterPosts.title }).getByText('● Served')).toBeVisible({ timeout: 30_000 });
-  expect(await runningRecord(url, 'maps')).toBeTruthy();
-  const layer = page.frameLocator('#reader-frame').getByRole('checkbox', { name: items.waterPosts.layer });
+  await page.goto(url + '#maps?layer=hsy-vesipostit');
+  const layer = page.getByRole('checkbox', { name: items.waterPosts.layer });
   await expect(layer).toBeEnabled({ timeout: 30_000 });
   await layer.uncheck();
   await layer.check();

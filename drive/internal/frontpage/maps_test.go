@@ -2,6 +2,7 @@ package frontpage
 
 import (
 	"io"
+	"mime"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -112,6 +113,9 @@ func TestMapTilesServeByteRangesFromMapsOnly(t *testing.T) {
 	// MapLibre starts its workers from blob: URLs and decodes images from data: and blob:.
 	if csp := header.Get("Content-Security-Policy"); !strings.Contains(csp, "worker-src 'self' blob:") || !strings.Contains(csp, "img-src 'self' data: blob:") {
 		t.Fatalf("csp = %q", csp)
+	}
+	if !strings.HasPrefix(mime.TypeByExtension(".pbf"), "application/x-protobuf") {
+		t.Fatal("glyph ranges need a known type: the atlas's zip cannot seek to sniff one")
 	}
 	if code, body, _ := get(t, server, "/api/maps", nil); code != http.StatusOK || !strings.Contains(body, `"url":"/map-tiles/water.pmtiles"`) {
 		t.Fatalf("/api/maps = %d %s", code, body)
