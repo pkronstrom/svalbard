@@ -12,8 +12,8 @@ import (
 	"github.com/pkronstrom/svalbard/host/cli/internal/vaultlock"
 )
 
-// ImportAndMaybeAdd imports a local file into the workspace library or a
-// selected ZIM into the vault's archive directory.
+// ImportAndMaybeAdd imports a local file into the workspace library, or a
+// selected ZIM or GGUF model into the vault's archive or model directory.
 // If add is true it also appends the resulting id to the vault manifest's
 // desired items list and records a realized entry for it, so plan/apply
 // treat the import as reconciled instead of an unknown recipe to download.
@@ -27,8 +27,11 @@ func ImportAndMaybeAdd(ctx context.Context, workspace string, source string, out
 		defer release()
 	}
 	target, dir, copyFile := workspace, "library", importer.ImportLocalFile
-	if add && strings.EqualFold(filepath.Ext(source), ".zim") {
+	switch ext := filepath.Ext(source); {
+	case add && strings.EqualFold(ext, ".zim"):
 		target, dir, copyFile = vaultRoot, "zim", importer.ImportZIM
+	case add && strings.EqualFold(ext, ".gguf"):
+		target, dir, copyFile = vaultRoot, "models", importer.ImportModel
 	}
 	if add {
 		m, err := manifest.Load(filepath.Join(vaultRoot, "manifest.yaml"))

@@ -319,7 +319,7 @@ func terminalEntry(item config.MenuItem) entry {
 		}
 		view.Command += " " + alias
 	} else if item.ID != "" && !strings.ContainsFunc(item.ID, func(r rune) bool {
-		return !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune("-_.", r))
+		return !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune("-_:.", r))
 	}) {
 		view.Command += " " + item.ID
 	}

@@ -892,3 +892,13 @@ func TestInstallRuntimeBinariesRemovesItsScratchDirectory(t *testing.T) {
 		t.Errorf("a source directory the package did not create was removed: %v", err)
 	}
 }
+
+// An imported item is labelled by its own name, without the local: prefix
+// its id carries.
+func TestHumanizeLabelsAnImportedItemByItsName(t *testing.T) {
+	for id, want := range map[string]string{"wikipedia-en-nopic": "Wikipedia En Nopic", "local:field-notes": "Field Notes"} {
+		if got := humanize(id); got != want {
+			t.Errorf("humanize(%q) = %q, want %q", id, got, want)
+		}
+	}
+}

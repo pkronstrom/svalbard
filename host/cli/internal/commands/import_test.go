@@ -124,6 +124,28 @@ func TestImportAndAddZIMUsesSearchableArchiveDirectory(t *testing.T) {
 	}
 }
 
+// An imported model goes where the drive's chat and agents look for models.
+func TestImportAndAddModelUsesTheModelsDirectory(t *testing.T) {
+	root := t.TempDir()
+	if err := manifest.Save(filepath.Join(root, "manifest.yaml"), manifest.New("test")); err != nil {
+		t.Fatal(err)
+	}
+	source := filepath.Join(t.TempDir(), "tiny-4B.gguf")
+	if err := os.WriteFile(source, []byte("gguf"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ImportAndMaybeAdd(context.Background(), root, source, "", true, root); err != nil {
+		t.Fatal(err)
+	}
+	m, err := manifest.Load(filepath.Join(root, "manifest.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(m.Realized.Entries) != 1 || m.Realized.Entries[0].RelativePath != "models/tiny-4B.gguf" || m.Realized.Entries[0].Type != "gguf" {
+		t.Fatalf("realized import = %+v", m.Realized.Entries)
+	}
+}
+
 // An import never replaces a file another installed item holds.
 func TestImportRefusesAFileAnotherItemHolds(t *testing.T) {
 	vault := t.TempDir()

@@ -95,6 +95,11 @@ func TestChatHonoursContextAndDefaultModelSettings(t *testing.T) {
 	if got := argAfter(args, "--ctx-size"); got != "32768" {
 		t.Errorf("--ctx-size = %q, want 32768", got)
 	}
+	// The page is opened at the address llama-server binds, not localhost,
+	// which a browser may try as ::1 first.
+	if !strings.Contains(output, "LLM: http://127.0.0.1:") {
+		t.Errorf("output names no 127.0.0.1 address:\n%s", output)
+	}
 	if got, want := argAfter(args, "-m"), filepath.Join(driveRoot, "models", "beta-12B.gguf"); got != want {
 		t.Errorf("-m = %q, want the default model %q", got, want)
 	}

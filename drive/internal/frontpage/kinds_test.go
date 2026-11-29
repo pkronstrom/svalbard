@@ -59,7 +59,7 @@ func TestInventoryDescribesEntriesFromTheirActions(t *testing.T) {
 	}
 	model := findEntry(t, inv, "qwen-4b")
 	if model.Format != "MODEL" || model.Command != "./run qwen-4b" ||
-		!slices.Equal(actionKinds(model), []string{"terminal:Chat in terminal", "open:Chat in browser"}) ||
+		!slices.Equal(actionKinds(model), []string{"terminal:Start chat", "open:Chat in browser"}) ||
 		model.Actions[1].Service != webUI.Service || model.Actions[1].Model != "Qwen-4B.gguf" {
 		t.Errorf("model = %s %q %+v", model.Format, model.Command, model.Actions)
 	}
@@ -158,4 +158,16 @@ func twoDatasetsMenu() config.RuntimeConfig {
 			{ID: "sqliteviz", Label: "SQLiteViz", Action: config.BuiltinAction("apps", map[string]string{"app": "sqliteviz"})},
 		}},
 	}}
+}
+
+// An imported item's id carries a colon (local:notes), which ./run accepts and
+// a shell passes through unquoted.
+func TestTerminalEntryRunsAnImportedItem(t *testing.T) {
+	view := terminalEntry(config.MenuItem{ID: "local:mock-chat-4b", Label: "Mock chat"})
+	if view.Command != "./run local:mock-chat-4b" {
+		t.Fatalf("command = %q", view.Command)
+	}
+	if odd := terminalEntry(config.MenuItem{ID: "a b"}); odd.Command != "./run" {
+		t.Fatalf("an id a shell would split got command %q", odd.Command)
+	}
 }

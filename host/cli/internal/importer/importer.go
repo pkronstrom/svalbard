@@ -23,6 +23,11 @@ func ImportZIM(vault, source, outputName string) (string, string, error) {
 	return importInto(vault, source, outputName, "zim")
 }
 
+// ImportModel installs a GGUF model where the drive's chat and agents find it.
+func ImportModel(vault, source, outputName string) (string, string, error) {
+	return importInto(vault, source, outputName, "models")
+}
+
 // Destination returns the id and the file name an import of source gets: the
 // id from outputName, or from the source's name without its extension; the
 // file keeps the source's name unless outputName is given, so two files of

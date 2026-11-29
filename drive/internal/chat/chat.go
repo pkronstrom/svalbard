@@ -47,7 +47,7 @@ func Run(ctx context.Context, stdout io.Writer, driveRoot, selected string, open
 		return err
 	}
 
-	url := fmt.Sprintf("http://localhost:%d", port)
+	url := fmt.Sprintf("http://127.0.0.1:%d", port)
 	if err := opener(url); err != nil {
 		fmt.Fprintf(stdout, "  Open: %s\n", url)
 	}

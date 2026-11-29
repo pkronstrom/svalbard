@@ -95,7 +95,7 @@ func describeAction(view *entry, name string, args map[string]string) {
 		label := "Run in terminal"
 		switch {
 		case view.Format == "MODEL":
-			label = "Chat in terminal"
+			label = "Start chat"
 		case view.Command == "":
 			label = "Open shell"
 		}

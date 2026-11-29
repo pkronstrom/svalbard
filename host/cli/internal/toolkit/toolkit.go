@@ -108,9 +108,10 @@ func builtinAction(name string, args map[string]string) actionSpec {
 	}
 }
 
-// humanize converts an ID like "wikipedia-en-nopic" to "Wikipedia En Nopic".
+// humanize converts an ID like "wikipedia-en-nopic" to "Wikipedia En Nopic",
+// and an imported "local:field-notes" to "Field Notes".
 func humanize(id string) string {
-	words := strings.Split(id, "-")
+	words := strings.Split(strings.TrimPrefix(id, "local:"), "-")
 	for i, w := range words {
 		if len(w) > 0 {
 			runes := []rune(w)
