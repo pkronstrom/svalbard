@@ -1,0 +1,30 @@
+id: osm-routing-finland
+type: routing
+display_group: maps
+tags: [maps, routing, navigation]
+depth: comprehensive
+size_gb: 0.45
+description: "Offline routes on foot, by bike and by car across Finland, with street addresses and points of interest for the map search (OpenStreetMap)"
+strategy: build
+
+# Built from Geofabrik's 1 January Finland extract (700 MB, kept on this
+# computer for the next build): the whole country.
+# Measured 2026-11-29: 3.38 million junctions and 8.4 million edges, a
+# 363 MB graph and 83 MB of addresses; 27 s and 4.5 GB of memory to build.
+# Helsinki to Rovaniemi by car (827 km) takes 2.4 s to find.
+build:
+  family: osm-routing
+  estimated_download_gb: 0.7
+  bbox: "19.0,59.5,31.6,70.1"
+  assets:
+    - url: https://download.geofabrik.de/europe/finland/finland-260101.osm.pbf
+      dest: finland-260101.osm.pbf
+      sha256: fbd7881ea05656b667404a2ca7d058289666a16efc4275890cbd799e85e050c2
+
+viewer:
+  name: Routes and addresses, Finland (OpenStreetMap)
+
+license:
+  id: ODbL-1.0
+  attribution: "© OpenStreetMap contributors"
+  url: https://www.openstreetmap.org/copyright
