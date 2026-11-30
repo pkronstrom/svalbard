@@ -8,7 +8,7 @@
 
 Svalbard fills a drive with what you would want at hand when the internet is gone: encyclopaedias, medical and repair references, survival manuals, maps, textbooks, programming docs, tools, and a local language model that can search all of it for you. You build the drive while you're online. After that, plug it into a Mac or Linux computer and everything works without a connection.
 
-> **Alpha (v0.9.0).** Svalbard is under active development. Presets, datasets and curation still change, so expect rough edges.
+> **Alpha (v0.13.0).** Svalbard is under active development. Presets, datasets and curation still change, so expect rough edges.
 
 <p align="center">
   <img src="docs/images/atlas-cover.webp" alt="The Svalbard atlas front page: a topographic map of the Svalbard archipelago beside an index of seven collections, from Reading room to Settings." width="100%">
@@ -19,8 +19,8 @@ Double-click **Svalbard.app** on the drive and the atlas opens in your browser. 
 ## What you can do with it
 
 - **Read.** Wikipedia, WikiMed, iFixit, Stack Exchange, Project Gutenberg, army field manuals, Khan Academy and hundreds more, in a reading view built for long pages.
-- **Search everything at once.** One search covers the indexed articles and every page of the drive's PDFs, and opens each result at the right page.
-- **Find your way.** Topographic maps and OpenStreetMap basemaps with overlays such as public water posts, protected areas, rivers and flood-risk zones. Pan, zoom and toggle layers with no connection.
+- **Search everything at once.** One search covers the indexed articles and every page of the drive's PDFs, and opens each result at the right page. Turn on meaning search to also find passages that say the same thing in other words.
+- **Find your way.** Topographic maps and OpenStreetMap basemaps with overlays such as public water posts, protected areas, rivers and flood-risk zones. Search about 800 000 Finnish place names, pin your own places, plan routes on foot, by bike or by car, and print true-scale maps, all with no connection.
 - **Ask.** A local model searches the archives, reads the pages it finds and names them in its answer.
 - **Make things.** The assistant writes calculators, charts, maps, CAD parts and ESP32 firmware into the drive's `workspace/` folder, using JavaScript libraries and toolchains already on the drive.
 - **Use the tools.** CyberChef, draw.io, JSCAD, miniPaint, SQLiteViz, DuckDB, a terminal coding agent and a notebook wiki, all running from the stick.
@@ -49,11 +49,11 @@ Each item on a drive comes from a **recipe**: a short YAML file that says where 
 
 | Kind | Examples |
 |---|---|
-| **Reference archives** (189) | Wikipedia in several sizes and languages, WikiMed, WikEM, MedlinePlus, iFixit, Appropedia, CD3WD, Survivor Library, Low-tech Magazine, Project Gutenberg, 39 Stack Exchange sites, LibreTexts, Khan Academy, PhET simulations, TED talk collections, army and NASA manuals, 27 DevDocs sets, the Arch and Gentoo wikis |
-| **Maps** (14) | OpenStreetMap basemaps, Natural Earth, the National Land Survey of Finland topographic map, and Finnish overlays for water posts, protected areas, groundwater, rivers, salmon streams, flood risk and outdoor recreation |
-| **Local models** (20) | Qwen, Gemma, Inkling and MiniCPM from 0.8B to 35B parameters, grouped to fit 8, 16, 24 or 64 GB of memory, plus embedding models for semantic search |
+| **Reference archives** (198) | Wikipedia in several sizes and languages, WikiMed, WikEM, MedlinePlus, iFixit, Appropedia, CD3WD, Survivor Library, Low-tech Magazine, Project Gutenberg, 39 Stack Exchange sites, LibreTexts, Khan Academy, PhET simulations, TED talk collections, army and NASA manuals, 27 DevDocs sets, the Arch and Gentoo wikis |
+| **Maps** (28) | OpenStreetMap basemaps, Natural Earth, the National Land Survey of Finland topographic map and its national parks, Finnish place names, offline routing for Uusimaa or all of Finland, and Finnish overlays for water posts, protected areas, groundwater, rivers, salmon streams, flood risk, foraging habitats and outdoor recreation |
+| **Local models** (20) | Qwen, Gemma, Inkling and MiniCPM from 0.8B to 35B parameters, grouped to fit 8, 16, 24 or 64 GB of memory, plus embedding models for meaning search |
 | **Apps** (9) | Open WebUI, the pi, OpenCode, Goose and omp agents, the SilverBullet wiki, Ghidra, hashcat and the atlas launcher |
-| **Tools** (60) | Kiwix, llama.cpp, ripgrep, DuckDB, SQLite, jq, CyberChef, draw.io, JSCAD, miniPaint, a full offline PlatformIO and ESP-IDF toolchain for ESP32, and a security kit with nmap, nuclei, ffuf, sqlmap and friends |
+| **Tools** (61) | Kiwix, llama.cpp, ripgrep, DuckDB, SQLite, jq, CyberChef, draw.io, JSCAD, miniPaint, a full offline PlatformIO and ESP-IDF toolchain for ESP32, and a security kit with nmap, nuclei, ffuf, sqlmap and friends |
 | **Datasets** (6) | Fimea's Finnish medicine registry, MITRE ATT&CK, Exploit-DB, SecLists |
 | **Libraries and skills** | Pinned Chart.js, D3, Three.js, JSCAD and MapLibre bundles, and tested procedures the assistant follows for dashboards, maps, diagrams, CAD, slides, spreadsheets, PDFs, Word files, research and firmware |
 | **Your own** | Collections of your PDFs and EPUBs, from links, files or whole folders |
@@ -108,11 +108,11 @@ Download the host binary for your Mac or Linux computer from [Releases](https://
 
 ### Prepare the drive
 
-Run `svalbard launch`. It opens the Assembly Room, a page on your computer for building and keeping drives.
+Run `svalbard launch`. It opens the Assembly Room, a page on your computer for building and keeping drives. It keeps running in the background so downloads carry on after you close the tab; **Close the Assembly Room** on the page stops it.
 
 1. **Choose a destination.** Pick a mounted drive or a folder, and the computers you'll use it on. A USB stick works best formatted as exFAT with small (4 KB) clusters.
 2. **Choose the contents.** Start from the edition for your drive's size, then search the catalogue and add or remove recipes. Each one says what it is, what it needs, its license and its size before you tick it, and the page shows whether the selection fits. To ask questions, add Open WebUI and a model that fits your computer's memory; Qwen3.5 4B runs on an 8 GB machine.
-3. **Create and download while online.** Nothing is written until you review it. Downloads run in the background with a bar for each item, then the drive is indexed for search. The drive keeps your selection and a record of what was installed, so you can open it again later to update it, add or remove items, or save a selection to apply another time.
+3. **Create and download while online.** Nothing is written until you review it. Downloads run in the background with a bar for each item, then the drive is indexed for search. Meaning search and speech-to-text for videos are off until you turn them on, and the Search page says what each covers and how long it takes before you do. The drive keeps your selection and a record of what was installed, so you can open it again later to update it, add or remove items, or save a selection to apply another time.
 
 <img src="docs/images/assembly-recipes.webp" alt="The Assembly Room's recipe page for a new Explorer vault: a search for 'water' lists matching recipes grouped by collection, with Water sourcing, purification, and safety reference opened to show its kind, the kiwix-serve it needs, the editions that include it, its license and size." width="100%">
 
@@ -124,7 +124,7 @@ Run `svalbard launch`. It opens the Assembly Room, a page on your computer for b
 
 ### Use it offline
 
-- **Atlas:** double-click **Svalbard.app** on macOS or **Svalbard.desktop** on Linux. A tray icon lets you start and stop services, and unmount the drive safely when you're done. [Launcher guide](docs/web-launcher.md)
+- **Atlas:** double-click **Svalbard.app** on macOS or **Svalbard.desktop** on Linux. A menu bar or tray icon lets you start and stop services, and unmount the drive safely when you're done. **Close Svalbard** in the atlas stops it too. [Launcher guide](docs/web-launcher.md)
 - **Terminal:** run `./run` in the drive folder for a keyboard-driven menu with the same library, search, maps, chat and tools.
 - **Phone or tablet:** use the share action to serve the drive on your local network, or open the ZIM files directly in a Kiwix app.
 
@@ -146,7 +146,7 @@ Give your agent the drive path, a storage budget and the subjects you need, and 
 
 ## Where this is going
 
-The goal is a drive you can hand to someone, or keep in a drawer for years, that just works: every pack usable end to end from the stick, simple to update from the catalog when you're back online, and easy to add to or trim later. Still planned: routing and turn-by-turn directions on the offline maps, and changing a drive's contents from the atlas itself. Windows is not supported yet.
+The goal is a drive you can hand to someone, or keep in a drawer for years, that just works: every pack usable end to end from the stick, simple to update from the catalog when you're back online, and easy to add to or trim later. Still planned: changing a drive's contents from the atlas itself. Windows is not supported yet.
 
 ## License
 
