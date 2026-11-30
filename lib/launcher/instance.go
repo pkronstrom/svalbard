@@ -139,6 +139,54 @@ func (i Instance) StartDetached(exe string, args, env []string, lock *os.File) (
 	return cmd.Process, done, nil
 }
 
+// ProgramDir holds the host copy of a server program that lives on a
+// removable disk. HostCopy writes it and RemoveHostCopy removes it.
+func (i Instance) ProgramDir() string {
+	return strings.TrimSuffix(i.Lock, ".lock") + ".run"
+}
+
+// HostCopy copies exe into ProgramDir and returns the copy's path. macOS
+// revokes a running program's own file when its volume is unmounted, and
+// the process then spins on page-ins that fail instead of exiting, so a
+// server that outlives a sleep or a replug must not run from the disk. Only
+// the holder of the instance lock calls it. The copy is renamed into place,
+// never rewritten, so no running program's file changes under it.
+func (i Instance) HostCopy(exe string) (string, error) {
+	dir := i.ProgramDir()
+	if err := os.Mkdir(dir, 0o700); err != nil && !os.IsExist(err) {
+		return "", err
+	}
+	if info, err := os.Lstat(dir); err != nil || !info.IsDir() {
+		return "", fmt.Errorf("program directory %s is not a directory", dir)
+	}
+	source, err := os.Open(exe)
+	if err != nil {
+		return "", err
+	}
+	defer source.Close()
+	copyFile, err := os.CreateTemp(dir, ".copy-*")
+	if err != nil {
+		return "", err
+	}
+	_, copyErr := io.Copy(copyFile, source)
+	if err := errors.Join(copyErr, copyFile.Chmod(0o700), copyFile.Close()); err != nil {
+		os.Remove(copyFile.Name())
+		return "", err
+	}
+	program := filepath.Join(dir, filepath.Base(exe))
+	if err := os.Rename(copyFile.Name(), program); err != nil {
+		os.Remove(copyFile.Name())
+		return "", err
+	}
+	return program, nil
+}
+
+// RemoveHostCopy removes ProgramDir. The server calls it before it releases
+// the instance lock, so no launch is writing a new copy meanwhile.
+func (i Instance) RemoveHostCopy() {
+	_ = os.RemoveAll(i.ProgramDir())
+}
+
 // VerifyInherited checks that file descriptor 3 is this instance's lock,
 // passed by StartDetached, and still held. The caller closes it on exit.
 func (i Instance) VerifyInherited() (*os.File, error) {

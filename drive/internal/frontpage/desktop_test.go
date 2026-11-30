@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -167,5 +168,75 @@ func TestMissingRecipeExplainsRepair(t *testing.T) {
 	err := Launch(root, nil, io.Discard, func(string) error { opened = true; return nil })
 	if opened || err == nil || !strings.Contains(err.Error(), "Add web-launcher") {
 		t.Fatalf("missing recipe: %v", err)
+	}
+}
+
+// A server that holds the vault but has stopped answering, as one whose
+// program was on a disk macOS remounted does, is named with a way to quit it.
+func TestLaunchNamesAServerThatDoesNotAnswer(t *testing.T) {
+	root := t.TempDir()
+	installTestAtlas(t, root)
+	p, err := pathsFor(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lock, free, err := p.TryLock()
+	if err != nil || !free {
+		t.Fatal("could not reserve test vault lock", err)
+	}
+	defer lock.Close()
+	defer os.Remove(p.Lock)
+	listener, err := net.Listen("unix", p.Socket)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	go func() {
+		for {
+			conn, err := listener.Accept()
+			if err != nil {
+				return
+			}
+			defer conn.Close()
+		}
+	}()
+	err = Launch(root, []string{"--no-open"}, io.Discard, nil)
+	if err == nil || !strings.Contains(err.Error(), "not answering") || !strings.Contains(err.Error(), "pkill -f '"+p.ProgramDir()+"'") {
+		t.Fatalf("silent server: %v", err)
+	}
+}
+
+// The atlas closes when its vault is unmounted, or when another directory
+// is mounted at the same path.
+func TestWatchVaultSeesUnmountAndReplacement(t *testing.T) {
+	for _, replace := range []bool{false, true} {
+		base := t.TempDir()
+		root := filepath.Join(base, "vault")
+		if err := os.Mkdir(root, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		gone := make(chan struct{})
+		ctx, cancel := context.WithCancel(context.Background())
+		go watchVault(ctx, root, 10*time.Millisecond, func() { close(gone) })
+		time.Sleep(30 * time.Millisecond)
+		select {
+		case <-gone:
+			t.Fatal("closed while the vault was still there")
+		default:
+		}
+		if err := os.Rename(root, filepath.Join(base, "away")); err != nil {
+			t.Fatal(err)
+		}
+		if replace {
+			if err := os.Mkdir(root, 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}
+		select {
+		case <-gone:
+		case <-time.After(2 * time.Second):
+			t.Fatalf("replace=%t: the watch did not notice", replace)
+		}
+		cancel()
 	}
 }

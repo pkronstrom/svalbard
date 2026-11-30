@@ -155,6 +155,12 @@ here. Read the section for the area you touch before planning a change to it.
 - **Launchers are found by their socket, never by PID or port.** One instance per vault directory
   (device and inode) for the atlas, one per user for the configurator, each with its lock, socket
   and log in a private directory under `/tmp` (`SVALBARD_LAUNCH_DIR` moves it).
+- **The atlas runs from a copy on this computer.** `./run launch` copies `svalbard-drive` into
+  the instance's `<key>.run/` beside its socket and starts the server from there: macOS revokes a
+  running program's own file when its volume is unmounted, and the process then spins without
+  answering. The server closes when its vault directory is unmounted or replaced (checked every
+  5 s, forced out after 15 s) and removes the copy before it releases the lock. A launch that
+  finds a server holding the lock but not answering says how to quit it.
 - **The drive's own programs come first** in every shell it opens (`./activate`, the sb shell, the
   embedded shell), and that environment is applied after the user's startup files.
 

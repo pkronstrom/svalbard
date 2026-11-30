@@ -6,6 +6,7 @@ package frontpage
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -81,7 +82,14 @@ func Launch(root string, args []string, out io.Writer, open func(string) error) 
 			lock.Close()
 			return exeErr
 		}
-		child, childDone, err = p.StartDetached(exe, []string{"launch", "--serve"}, []string{"DRIVE_ROOT=" + root}, lock)
+		// Run from a copy on this computer, so a sleep or a replug that
+		// remounts the vault cannot take the server's own program away.
+		program, copyErr := p.HostCopy(exe)
+		if copyErr != nil {
+			p.Record("Running from the vault; the copy on this computer failed: " + copyErr.Error())
+			program = exe
+		}
+		child, childDone, err = p.StartDetached(program, []string{"launch", "--serve"}, []string{"DRIVE_ROOT=" + root}, lock)
 		lock.Close()
 		if err != nil {
 			return err
@@ -90,6 +98,9 @@ func Launch(root string, args []string, out io.Writer, open func(string) error) 
 	// A failed first launch must never leave an unready detached child
 	// holding the drive. A caller joining a peer owns none.
 	reply, err := p.Join(command, child, childDone, 12*time.Second)
+	if child == nil && errors.Is(err, os.ErrDeadlineExceeded) {
+		return fmt.Errorf("an earlier Svalbard for this vault is running but not answering. Quit it with: pkill -f '%s', then launch again. Log: %s", p.ProgramDir(), p.Log)
+	}
 	if err != nil {
 		return fmt.Errorf("dashboard: %w", err)
 	}
@@ -113,6 +124,16 @@ func ServeDesktop(ctx context.Context, root string, cfg config.RuntimeConfig) er
 		return fmt.Errorf("%w; use ./run launch", err)
 	}
 	defer inherited.Close()
+	// Before the lock closes, so no launch is writing a new copy meanwhile.
+	defer p.RemoveHostCopy()
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	go watchVault(ctx, root, 5*time.Second, func() {
+		p.Record("The vault was unmounted or replaced; closing.")
+		cancel()
+		// Work stuck on the vault's revoked files must not keep the lock.
+		time.AfterFunc(15*time.Second, func() { os.Exit(1) })
+	})
 	return runDashboard(ctx, io.Discard, root, cfg, nil, newDesktopSession(p, false))
 }
 
@@ -147,6 +168,30 @@ func Foreground(ctx context.Context, out io.Writer, root string, cfg config.Runt
 	}
 	defer lock.Close()
 	return runDashboard(ctx, out, root, cfg, open, newDesktopSession(p, true))
+}
+
+// watchVault calls gone once root is unmounted or replaced by another
+// directory at the same path. A vault that cannot be checked, such as one
+// busy remounting, is not gone.
+func watchVault(ctx context.Context, root string, every time.Duration, gone func()) {
+	original, err := os.Stat(root)
+	if err != nil {
+		return
+	}
+	tick := time.NewTicker(every)
+	defer tick.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
+		current, err := os.Stat(root)
+		if errors.Is(err, os.ErrNotExist) || (err == nil && !os.SameFile(original, current)) {
+			gone()
+			return
+		}
+	}
 }
 
 // validRoute matches the launcher's route names: one lowercase word.

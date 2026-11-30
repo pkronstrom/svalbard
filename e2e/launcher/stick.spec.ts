@@ -7,7 +7,8 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { hostPlatform, launcherHome, svalbard, svalbardEnv } from '../support/env';
-import { corePaths, expect, runInShell, stopAtlas, test } from './atlas';
+import { corePaths, expect, launch, runInShell, socket, stopAtlas, test } from './atlas';
+import { running } from '../support/handoff';
 import { detachStick, stickDir, stickImage, stickMount, stickMounted, stickVault } from './stick';
 
 const run = (...args: string[]) => execFileSync(svalbard, args, { env: svalbardEnv({ HOME: launcherHome }), stdio: 'inherit' });
@@ -59,6 +60,24 @@ test('the sb shell on the stick runs the drive\'s jq', async ({ page }) => {
   const screen = await runInShell(page, `command -v jq; echo '{"a":41}' | jq '.a+1'`, stickVault);
   await expect(screen).toContainText(bin + '/jq');
   await expect(screen).toContainText(/^42\s*$/m);
+});
+
+// The atlas runs from a copy on this computer, so unplugging the stick
+// closes it, where a program run from the stick lost its own code and spun
+// without answering.
+test('unplugging the stick closes its atlas', async () => {
+  launch({}, stickVault);
+  const control = socket(stickVault);
+  const program = control.replace(/\.sock$/, '.run');
+  const servers = execFileSync('ps', ['-axo', 'command'], { encoding: 'utf8' }).split('\n').filter((line) => line.endsWith('launch --serve'));
+  expect(servers.some((line) => line.startsWith(program + '/svalbard-drive '))).toBe(true);
+  expect(servers.some((line) => line.startsWith(stickVault))).toBe(false);
+  const detached = spawnSync('hdiutil', ['detach', stickMount, '-force'], { encoding: 'utf8' });
+  expect(detached.status, detached.stderr).toBe(0);
+  await expect.poll(() => running(control), { timeout: 25_000 }).toBe(false);
+  await expect.poll(() => fs.existsSync(program), { timeout: 5_000 }).toBe(false);
+  expect(fs.readFileSync(control.replace(/\.sock$/, '.log'), 'utf8')).toContain('The vault was unmounted or replaced; closing.');
+  execFileSync('hdiutil', ['attach', '-nobrowse', '-noautoopen', '-mountpoint', stickMount, stickImage]);
 });
 
 // Last, as it remounts the stick: a stick mounted read-only, as a locked

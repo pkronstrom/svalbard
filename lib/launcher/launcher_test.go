@@ -248,3 +248,51 @@ func TestSessionStopCallsCancel(t *testing.T) {
 		t.Fatal("Stop did not call the server's cancel")
 	}
 }
+
+// A server started from the host copy keeps running when the disk its
+// program came from goes away, and a later copy replaces it by rename, so a
+// program already running from the old file keeps its own bytes.
+func TestHostCopyRunsFromThisComputer(t *testing.T) {
+	inst := testInstance(t, t.Name())
+	t.Cleanup(inst.RemoveHostCopy)
+	exe := filepath.Join(t.TempDir(), "svalbard-drive")
+	if err := os.WriteFile(exe, []byte("first"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	program, err := inst.HostCopy(exe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if filepath.Dir(program) != inst.ProgramDir() || filepath.Base(program) != "svalbard-drive" {
+		t.Fatalf("copy at %s, want svalbard-drive in %s", program, inst.ProgramDir())
+	}
+	running, err := os.Open(program)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer running.Close()
+	if err := os.WriteFile(exe, []byte("second"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if again, err := inst.HostCopy(exe); err != nil || again != program {
+		t.Fatalf("second copy %s %v, want %s", again, err, program)
+	}
+	if got, _ := os.ReadFile(program); string(got) != "second" {
+		t.Fatalf("copy holds %q, want the newer program", got)
+	}
+	if old, _ := io.ReadAll(running); string(old) != "first" {
+		t.Fatalf("running program's file changed to %q", old)
+	}
+	info, err := os.Stat(program)
+	if err != nil || info.Mode().Perm() != 0o700 {
+		t.Fatalf("copy mode %v %v, want 0700", info.Mode(), err)
+	}
+	entries, _ := os.ReadDir(inst.ProgramDir())
+	if len(entries) != 1 {
+		t.Fatalf("program directory holds %d files, want only the copy", len(entries))
+	}
+	inst.RemoveHostCopy()
+	if _, err := os.Stat(inst.ProgramDir()); !os.IsNotExist(err) {
+		t.Fatalf("program directory still there: %v", err)
+	}
+}
